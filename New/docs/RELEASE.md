@@ -101,8 +101,19 @@ archive and upload from the command line with Xcode's account.
 
 1. **App Store Connect**: create the app, bundle id `com.HaizStudio.ChakaZulu` (team ZUGMSRF5HZ). Send me its numeric
    Apple ID (App Information) for `config/game_config.cfg` › `app_store_id`.
+   ✅ **Done 2026-11-21** (explicit App ID `com.HaizStudio.ChakaZulu` registered on developer.apple.com; app record
+   "Chaka Zulu", SKU `ChakaZulu`, Apple ID **6837785974**, English (U.S.) primary + French; the id is in
+   `config/game_config.cfg`, so the iOS share and rate links open the App Store page).
+   App Information ✅ **Done 2026-11-21**: subtitle in both languages, Games › Action + Adventure, Content Rights
+   "No" (all art is ours), age rating **13+**. Pricing ✅ **Done 2026-11-21**: free, 174 countries; **China mainland
+   left out** (it needs an AIGC declaration and a Security Assessment); not on Apple Silicon Macs or Vision Pro.
+   If App Review asks for a Korean game rating number, untick Korea in Availability.
 2. **Build**: `tools/build_ios.sh`, open `build/ios/ChakaZulu.xcodeproj` in Xcode, choose *Any iOS Device (arm64)*,
    Product › Archive › Distribute App › App Store Connect.
+   ✅ **Done 2026-11-21** from the command line instead: `xcodebuild … archive` to `build/ios/ChakaZulu.xcarchive`,
+   then `xcodebuild -exportArchive` with an `ExportOptions.plist` (`method` app-store-connect, `destination`
+   upload, team ZUGMSRF5HZ, automatic signing; keep it outside `build/ios/`, which `build_ios.sh` wipes).
+   Build **2.0.0 (10)** processed and attached to version 2.0.0.
    `tools/build_ios.sh --simulator "iPhone 18 Pro Max"` runs it in the Simulator.
    Checked **2026-11-21** with the four worlds: `tools/build_ios.sh --check` exports and compiles for iPhone
    (BUILD SUCCEEDED; bundle id, team, iOS 16, landscape, iPhone + iPad, tracking text in both languages).
@@ -110,11 +121,23 @@ archive and upload from the command line with Xcode's account.
    the Info.plist, BUILD SUCCEEDED): ready to archive once the App Store Connect record exists.
 3. **Screenshots** from `docs/store/appstore/` (6.3" and 6.9" iPhone, 13" iPad, landscape).
    Pictures ✅ **made 2026-11-21** (7 per language and size: `iphone_*` 2868×1320, `iphone63_*` 2622×1206,
-   `ipad_*` 2752×2064). Still to upload on the version page.
+   `ipad_*` 2752×2064). Still to upload on the version page: the built-in browser can't pick files, so you drop them.
+   The 2026 page opens on "Header and Search Results" (optional banners): its menu › **App Previews and
+   Screenshots** shows the boxes. `appstore/en/iphone63_*` go on **iPhone with Dynamic Island (medium display)**
+   (it takes 2622×1206), `appstore/en/ipad_*` on **iPad 13" display**; then the same from `appstore/fr/` with the
+   language menu on French.
 4. **App Privacy**: as in the skill's table (coarse location, device ID, product interaction, advertising data: tracking).
+   Set up **2026-11-21**: policy URL (English) and `…/privacy-policy.html#fr` (French); 6 data types, none linked to
+   the player: coarse location, device ID, product interaction, advertising data (analytics + third-party ads,
+   tracking), performance and other diagnostic data (analytics). Still to press **Publish** (it carries Apple's
+   "your answers are accurate" agreement, so it waits for your yes).
 5. **Already set by the build**: export compliance (no encryption), 120 Hz, the tracking prompt in English and French,
    landscape, iPhone and iPad, iOS 16+.
 6. **Product page, age rating (13+), price (free)**, then submit for review.
+   Version page ✅ **filled 2026-11-21** in English and French: promotional text, description, keywords, support URL,
+   version 2.0.0, copyright, build 10, App Review notes, no sign-in, automatic release after approval.
+   Still to do: the screenshots (step 3), the App Review contact (your first and last name, phone, email), App
+   Privacy **Publish**, then **Add for Review** › **Submit for Review** with your yes.
 
 ## Optional services (off until set up)
 
