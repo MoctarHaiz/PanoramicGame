@@ -13,4 +13,4 @@ A 2D side-scrolling platformer by Haiz Studio, published on Google Play as **Cha
 | Store | Version | Status |
 |---|---|---|
 | Google Play | 2.0.0 (10) | Sent for review 2026-11-21, in review. Goes live by itself once approved. |
-| App Store | 2.0.0 (10) | Submitted 2026-11-21, waiting for review. Released automatically once approved. |
+| App Store | 2.0.0 (10) | Rejected 2026-11-22 (guideline 2.1: Apple asks for information and a screen recording, no fault in the game). Next: record on an iPhone, add the notes, resubmit. |

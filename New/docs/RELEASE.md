@@ -6,7 +6,7 @@ Commands run from `New/`. ✅ = done, with the date.
 
 | Store | State | Next |
 |---|---|---|
-| App Store | Submitted 2026-11-21 19:55, **Waiting for Review** | Wait for Apple's email, then link the iOS app in AdMob |
+| App Store | **Rejected** 2026-11-22: guideline 2.1, information needed (no fault found in the game) | Record the game on your iPhone, then paste the notes, attach the video and resubmit (step 7) |
 | Google Play | Sent 2026-11-21 20:36, **In review** (release 2.0.0 (10), store listing, app content: 13 changes) | Wait for Google's email (up to 7 days), it goes live by itself once approved |
 
 ## Before either store
@@ -76,6 +76,12 @@ Your own step: declare your trader status in Play Console by February 2027.
 5. ✅ 2026-11-21 **Version page** in English and French. Screenshots: `appstore/{en,fr}/iphone63_*` and `ipad_*`.
 6. ✅ 2026-11-21 19:55 **Submitted for review**, released automatically once approved. If Apple asks for a Korean
    rating number, untick Korea and resubmit.
+7. **Answer to the rejection of 2026-11-22** (guideline 2.1, "Information Needed - New App Submission"):
+   - Apple asks for six answers in the review notes and a screen recording made on a real iPhone.
+   - The answers are ready in `docs/store/app_review_notes.txt`; fill in the iPhone model and iOS version.
+   - Record on the iPhone (TestFlight build 2.0.0 (10), from the launch, the four worlds), as `.mp4`.
+   - Version page › *App Review Information*: paste the notes, *Choose File* the video, *Save*, then *Resubmit to
+     App Review*.
 
 ## Optional services (off until set up)
 
