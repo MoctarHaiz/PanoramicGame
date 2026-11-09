@@ -19,6 +19,8 @@ const STAR_STEP := 0.35
 const GOALS_AT := 0.4 + STAR_STEP * 3.0 + 0.5  ## when the goals met this run start to tick
 const GOAL_STEP := 0.4
 const WIDE := 1150.0  ## a screen this wide (units) has the goals beside the result
+const HERO_REACH := 124.0  ## (wide) units his ring reaches right of his feet: the middle column's lines keep off it
+const STATS_MIN := 20  ## the run's tally shrinks to this size on one line before it takes two
 const FILL := 1.0  ## seconds the run's beads take to be strung on the long thread
 const HERO_H := 255.0  ## his height on a wide screen's left
 const HERO_FPS := 14.0
@@ -179,12 +181,27 @@ func _draw() -> void:
 		var a := TAU * k / 36.0 + _clock * 0.25
 		BeadArt.shiny(self, disc + Vector2.from_angle(a) * 64.0, 6.0, OrbitView.BEAD_TONES[k % OrbitView.BEAD_TONES.size()])
 	_text(f, str(int(round(_shown))), 50, disc + Vector2(0, 18), CREAM)
+	# the run's tally under it, kept in the middle column (the polish pass, round 75: on a wide phone "best streak x2"
+	# ran under the goals' panel, and in French the whole line from his ring to past the panel's middle): a size
+	# smaller first, then on two lines, the rest under it a line lower
 	var gap := "    " if wide else "     "
-	var line := "%d / %d %s%s%d %s" % [world.beads_got, world.beads.size(), TranslationServer.translate("W3_BEADS"), gap,
-			world.knocked, TranslationServer.translate("W3_BANISHED")]
+	var stats: Array[String] = ["%d / %d %s" % [world.beads_got, world.beads.size(), TranslationServer.translate("W3_BEADS")],
+			"%d %s" % [world.knocked, TranslationServer.translate("W3_BANISHED")]]
 	if world.best_streak >= 2:
-		line += gap + TranslationServer.translate("W3_BEST_STREAK").format([world.best_streak])
-	_text(Ui.font_strong, line, 24, disc + Vector2(0, 98), Color(CREAM, 0.85))
+		stats.append(TranslationServer.translate("W3_BEST_STREAK").format([world.best_streak]))
+	var room := _room(cx, wide)
+	var fs := _fit(Ui.font_strong, gap.join(stats), 24, STATS_MIN, room)
+	var foot := disc  # (where the lines under it hang from: a line lower when the tally takes two)
+	if fs > 0:
+		_text(Ui.font_strong, gap.join(stats), fs, disc + Vector2(0, 98), Color(CREAM, 0.85))
+	else:
+		var cut := stats.size() - 1  # (the streak alone below, or the banished under the beads)
+		var top := gap.join(stats.slice(0, cut))
+		var under := gap.join(stats.slice(cut))
+		fs = mini(_fit(Ui.font_strong, top, 24, 16, room, 16), _fit(Ui.font_strong, under, 24, 16, room, 16))
+		_text(Ui.font_strong, top, fs, disc + Vector2(0, 92), Color(CREAM, 0.85))
+		_text(Ui.font_strong, under, fs, disc + Vector2(0, 92 + fs + 10), Color(CREAM, 0.85))
+		foot.y += fs + 4.0
 	# how near he came: the way to the Sun Gate (a lost night), or the ancestors left asleep
 	if _clock > 0.4 + STAR_STEP * 3.0:
 		var k := clampf((_clock - (0.4 + STAR_STEP * 3.0)) / 0.3, 0.0, 1.0)
@@ -194,23 +211,24 @@ func _draw() -> void:
 			var words: String = TranslationServer.translate("W3_WAY").format([int(got * 100.0)])
 			if was > got:
 				words = TranslationServer.translate("W3_WAY_BEST").format([int(got * 100.0), int(was * 100.0)])
-			_text(Ui.font_strong, words, 26, disc + Vector2(0, 130), Color(GOLD, k))
+			_text(Ui.font_strong, words, _fit(Ui.font_strong, words, 26, 18, room, 18), foot + Vector2(0, 130), Color(GOLD, k))
 			var long := 460.0 if wide else 600.0
 			var x0 := cx - long * 0.5
 			var n := 32 if wide else 40
 			for j in n + 1:
 				var t := float(j) / n
-				var at := Vector2(x0 + t * long, disc.y + 152.0)
+				var at := Vector2(x0 + t * long, foot.y + 152.0)
 				BeadArt.bead(self, at, 6.0, Color(Color(GOLD) if t <= got else Color(0.3, 0.26, 0.48), k))
 			if was > got:
-				var b := Vector2(x0 + was * long, disc.y + 152.0)
+				var b := Vector2(x0 + was * long, foot.y + 152.0)
 				OrbitView._star(self, b, 15.0, 5.5, 4, Color(INK, k), 4.0)
 				OrbitView._star(self, b, 15.0, 5.5, 4, Color(CREAM, k), 0.0)
 		elif world.stars() < 3:
 			var left := 3 - world.stars()
 			var words: String = TranslationServer.translate("W3_ASLEEP_1") if left == 1 \
 					else TranslationServer.translate("W3_ASLEEP_N").format([left])
-			_text(Ui.font_strong, words, 26, disc + Vector2(0, 130), Color(Color("3fd0c9"), k))
+			_text(Ui.font_strong, words, _fit(Ui.font_strong, words, 26, 18, room, 18), foot + Vector2(0, 130),
+					Color(Color("3fd0c9"), k))
 	if news.get("best", false) and _clock > 0.4 + STAR_STEP * 3.0 + 0.8:
 		# a gold-beaded seal stamped down beside it
 		var at := disc + Vector2(180, -6)
@@ -431,6 +449,26 @@ func _draw_rank_chip(at: Vector2) -> void:
 			BeadArt.shiny(self, b, 10.0, WeaverGoals.MET)
 		else:
 			BeadArt.bead(self, b, 10.0, Color(0.32, 0.28, 0.5))
+
+
+## How wide a line centred at `cx` may be: on a wide screen between his ring on the left and the goals' panel on the
+## right (or the edge when there is none), with a gap to each.
+func _room(cx: float, wide: bool) -> float:
+	if not wide:
+		return size.x - 60.0
+	var lo := _feet().x + HERO_REACH
+	var hi := size.x - 30.0
+	if news.has("goals"):
+		hi = size.x * 0.775 - minf(520.0, size.x * 0.36) * 0.5 - 24.0
+	return 2.0 * minf(cx - lo, hi - cx)
+
+
+## The largest size from `most` down to `least` that `text` fits `room` at; `none` when even `least` is too wide.
+func _fit(f: Font, text: String, most: int, least: int, room: float, none := -1) -> int:
+	for s in range(most, least - 1, -1):
+		if f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, s).x <= room:
+			return s
+	return none
 
 
 func _text(f: Font, text: String, size: int, at: Vector2, colour: Color) -> void:
