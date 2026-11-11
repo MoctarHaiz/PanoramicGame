@@ -57,6 +57,8 @@ var _pops: Array = []  # [text, at (screen), age, colour, size, big]
 var _bob_pop: Array = []  ## the Red Bobs' running "+N" while it shows (one of _pops), pop_bob()
 var _bob_run := 0  ## ... the points it says
 var _bob_punch := -10.0  ## ... when it last grew
+var _tally_off := Vector2.ZERO  ## ... how far it has slid aside, clear of his pop (_tally_clear)
+var _tally_eased := 0.0  ## ... the clock when that last eased
 var _plates := StyleBoxFlat.new()
 var _warn_box := StyleBoxFlat.new()
 var _lost_at := [-10.0, -10.0, -10.0]
@@ -147,6 +149,7 @@ func pop_bob(at: Vector2, pay: int, colour: Color) -> void:
 	if not going:
 		_bob_pop = ["", Vector2.ZERO, 0.0, colour, 30, false]
 		_pops.append(_bob_pop)
+		_tally_off = Vector2.ZERO
 	var n: int = _bob_run / maxi(pay, 1)
 	_bob_pop[0] = "+%d" % _bob_run
 	_bob_pop[1] = to_screen(at)
@@ -686,6 +689,24 @@ func _draw_warning(safe: Rect2) -> void:
 		var bc := to_screen(b.at)
 		if b.alive and bc.x > -hb.x and bc.x < v.x + hb.x:
 			things.append(Rect2(bc - hb, hb * 2.0))
+<<<<<<< HEAD
+=======
+	# (the polish pass, round 69: and the radio masts, a crash as a jet is: it stood over a mast's top just ahead of his
+	# nose. Keeping it off the whole stretch ahead of his nose too was worse: it left the top for the Red Bobs' arcs)
+	for m: Array in world.masts:
+		var mx := float(m[0])
+		var m0 := to_screen(Vector2(mx - 46.0, float(m[2]) - float(m[1]) - 30.0))
+		var m1 := to_screen(Vector2(mx + 46.0, float(m[2])))
+		if m1.x > 0.0 and m0.x < v.x:
+			things.append(Rect2(m0, m1 - m0))
+	# (the polish pass, round 74: and the reticle round him while someone aims, FlightView._draw_sights_on: "SHOTS:
+	# CLIMB!" stood on its arcs, the ring running into the plate, a knot of red round him)
+	var ring := -1.0
+	for sh in world.shooters:
+		if sh.aim > 0.0:
+			ring = maxf(ring, lerpf(195.0, 140.0, 1.0 - sh.aim / FlightWorld.AIM_TIME) + 26.0)
+	ring *= stage_k
+>>>>>>> 4091dbc (Polish pass, round 74: in world 4, the warning plate keeps off the red reticle round him while a villager aims. "SHOTS: CLIMB!" (and "TRAFFIC: CLIMB!" when a jet came by at the same time) stood just under him on the reticle's lower arcs, cutting them off: the ring ran into the plate, a knot of red round the plane. Now the reticle's ring, at its size that instant and a little more for its ticks, counts as a thing the plate keeps off, as a jet or a vulture does: it stands a step aside or lower and the ring shows whole.)
 	var tail := Vector2(64.0, 40.0 if taps >= 0 else 0.0)  # (the arrow beside it, the gear's taps under it)
 	# (the polish pass, round 19: when no band across the middle was free it lay over a vulture or a Red Bob: it may
 	# stand a step or two aside, between the left column and the landing gauge, the middle first)
@@ -707,6 +728,8 @@ func _draw_warning(safe: Rect2) -> void:
 				cost += _warn_at.distance_to(Vector2(x, y)) * 0.01
 			if r.intersects(him):
 				cost += 1000.0
+			if ring > 0.0 and pc.distance_to(pc.clamp(r.position, r.end)) < ring + 12.0:
+				cost += 20.0
 			for i in things.size():
 				if r.intersects(things[i]):
 					cost += 20.0 if i >= jets else 4.0
@@ -745,6 +768,8 @@ func _draw_warning(safe: Rect2) -> void:
 const POP_IN := 0.12  ## s a small pop takes to pop up from half its size, a little past full
 const POP_OUT := 0.12  ## s a pop takes to shrink away whole at its end
 const POP_ROOM := 8.0  ## px a small pop's top keeps under the top plates: it stops rising there
+const POP_GAP := 0.9  ## (round 73) the gap, in the tally's own font sizes, the Red Bobs' "+N" keeps from his pop
+const TALLY_SLIDE := 1400.0  ## px/s it slides aside at (no jump as his pop pops in or it rises against it)
 
 ## The pops, solid from their first frame to their last (the polish pass, round 72: each faded out over its last 0.35 s,
 ## and a small one faded again as it rose near the top plates: see-through "+10"s and "PERFECT!"s over the hills and
@@ -752,14 +777,14 @@ const POP_ROOM := 8.0  ## px a small pop's top keeps under the top plates: it st
 ## plates and shrinks away whole at its end; a big one is stamped down and shrinks away whole.
 func _draw_pops(safe: Rect2) -> void:
 	var v := get_rect().size
+	var f: Font = Ui.font_slant
+	var laid: Array = []  # [pop, at, k, text width]
 	for p: Array in _pops:
 		var age: float = p[2]
 		var big: bool = p[5]
 		var life := 2.0 if big else 1.1
-		var f: Font = Ui.font_slant
 		var fs: int = p[4]
-		var text: String = p[0]
-		var tw := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var tw := f.get_string_size(p[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var at: Vector2
 		var k := 1.0
 		if big:
@@ -775,9 +800,60 @@ func _draw_pops(safe: Rect2) -> void:
 				k = lerpf(0.5, 1.0, u) + 0.12 * sin(u * PI)
 		var out := 1.0 - clampf((life - age) / POP_OUT, 0.0, 1.0)
 		k *= 1.0 - out * out
-		if k < 0.02:
-			continue
+		if k >= 0.02:
+			laid.append([p, at, k, tw])
+	_tally_clear(laid, safe)
+	for l: Array in laid:
+		var p: Array = l[0]
+		var at: Vector2 = l[1]
+		var k: float = l[2]
+		var tw: float = l[3]
+		var fs: int = p[4]
+		var text: String = p[0]
+		var big: bool = p[5]
 		draw_set_transform(at, -0.06 if big and p[1] == Vector2.ZERO else 0.0, Vector2(k, k))
 		draw_string_outline(f, Vector2(-tw * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(8, fs / 5), INK)
 		draw_string(f, Vector2(-tw * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, p[3])
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## A laid-out pop's box on the screen (its text, scaled about its place).
+func _pop_box(l: Array) -> Rect2:
+	var fs: float = l[0][4]
+	var k: float = l[2]
+	var tw: float = l[3]
+	return Rect2(l[1] + Vector2(-tw * 0.5, -fs * 0.65) * k, Vector2(tw, fs) * k)
+
+
+## The Red Bobs' "+N" steps clear of his pop (the polish pass, round 73: it rose from his nose into "DODGED +20" and sat
+## on its end, small and raised like an exponent, "+20+10"). It keeps POP_GAP of its own size away, on the side it is
+## on (ahead of his pop, as the bobs he takes are ahead of his nose), and under his pop when there is no room beside it.
+func _tally_clear(laid: Array, safe: Rect2) -> void:
+	var tally: Array = []
+	for l: Array in laid:
+		if is_same(l[0], _bob_pop):
+			tally = l
+	var step := (_clock - _tally_eased) * TALLY_SLIDE
+	_tally_eased = _clock
+	if tally.is_empty():
+		return
+	var born: Vector2 = tally[1]
+	var gap: float = POP_GAP * float(_bob_pop[4]) * float(tally[2])
+	for l: Array in laid:
+		var p: Array = l[0]
+		if p.size() <= 6 or p[5]:  # (his pops only)
+			continue
+		var his := _pop_box(l).grow(gap)
+		var box := _pop_box(tally)
+		if not his.intersects(box):
+			continue
+		var at: Vector2 = tally[1]
+		if box.get_center().x >= his.get_center().x and his.end.x + box.size.x <= safe.end.x:
+			at.x += his.end.x - box.position.x
+		elif box.get_center().x < his.get_center().x and his.position.x - box.size.x >= safe.position.x:
+			at.x -= box.end.x - his.position.x
+		else:
+			at.y += his.end.y - box.position.y
+		tally[1] = at
+	_tally_off = _tally_off.move_toward(tally[1] - born, step)
+	tally[1] = born + _tally_off
