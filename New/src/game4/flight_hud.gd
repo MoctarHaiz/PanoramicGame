@@ -50,6 +50,7 @@ var _radio := ""
 var _radio_at := -10.0
 var _radio_key := ""  ## the string key of the line shown (a fixed fault sinks its own call: hush())
 var _radio_x := 0.0
+var _radio_hop := -10.0  ## when the radio plate last began a hop aside: it sinks out, then rises at its new place
 var _leave_at := -1.0  ## when leave() was called (-1: playing)
 var _warn_at := Vector2(-1.0, -1.0)  ## the warning plate's place on the screen, eased (y -1: none shown)
 var _pops: Array = []  # [text, at (screen), age, colour, size, big]
@@ -484,21 +485,46 @@ func _draw_radio(safe: Rect2) -> void:
 	var fs := 24
 	var tw := f.get_string_size(_radio, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var box := Rect2(v.x * 0.5 - (tw + 90.0) * 0.5, safe.end.y - 66.0, tw + 90.0, 50.0)
-	# never over the villagers below: aside to the bottom's other end (eased)
-	var want := box.position.x
-	for s in world.shooters:
-		var sx := to_screen(s.at).x
-		if sx > box.position.x - 70.0 and sx < box.end.x + 70.0:
-			want = safe.position.x + 12.0 if sx > v.x * 0.5 else safe.end.x - 12.0 - box.size.x
+	# never over the villagers below: where it stands, else the middle, else the bottom's left or right end, the first
+	# clear of them all, with room on its right for the next one walking in (the polish pass, round 70: the first
+	# villager in reach alone chose its end, and once it walked past the middle the plate slid the whole bottom across
+	# to the other end, over its skirt and its musket: now it sinks out where it stands and rises at its new place)
+	var want := _radio_x if age >= 0.05 else box.position.x
+	var spots: Array[float] = [box.position.x, safe.position.x + 12.0, safe.end.x - 12.0 - box.size.x]
+	if age >= 0.05:
+		spots.push_front(_radio_x)
+	for x0 in spots:
+		var clear := true
+		for s in world.shooters:
+			var sx := to_screen(s.at).x
+			if sx > x0 - 70.0 and sx < x0 + box.size.x + 200.0:
+				clear = false
+				break
+		if clear:
+			want = x0
 			break
-	_radio_x = want if age < 0.05 else lerpf(_radio_x, want, minf(1.0, get_process_delta_time() * 8.0))
+	var hop := _clock - _radio_hop
+	if age < 0.05:
+		_radio_x = want
+		_radio_hop = -10.0
+		hop = 10.0
+	elif hop > RADIO_OUT + RADIO_IN and absf(want - _radio_x) > 1.0:
+		_radio_hop = _clock
+		hop = 0.0
+	if hop >= RADIO_OUT and hop < RADIO_OUT + RADIO_IN:
+		_radio_x = want
 	box.position.x = _radio_x
 	# (its plate just fits the words shown, a word longer with each: round 47, growing it to the next word showed an
 	# empty tail, read as a bug)
 	box.size.x = minf(f.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 90.0, box.size.x)
 	var rise := 1.0 - clampf(age / RADIO_IN, 0.0, 1.0)
 	var sink := clampf((age - (RADIO_LIFE - RADIO_OUT)) / RADIO_OUT, 0.0, 1.0)
-	var down := maxf(rise * rise, sink * sink) * (v.y - box.position.y + 8.0)
+	var off := 0.0  # (the hop aside: out, then in)
+	if hop < RADIO_OUT:
+		off = hop / RADIO_OUT
+	elif hop < RADIO_OUT + RADIO_IN:
+		off = 1.0 - (hop - RADIO_OUT) / RADIO_IN
+	var down := maxf(maxf(rise * rise, sink * sink), off * off) * (v.y - box.position.y + 8.0)
 	draw_set_transform(Vector2(0.0, down), 0.0, Vector2.ONE)
 	var st := _plates.duplicate() as StyleBoxFlat
 	st.bg_color = Color(PLATE, 0.9)
