@@ -199,8 +199,7 @@ func _capture(device: String, shot: String) -> void:
 			await _wait(0.3)
 			var game: Node = Nav.current
 			await _clear_stage(game)
-			_bandit_ahead(game.world, 300.0)
-			var b: World.Bandit = game.world.bandits[-1]
+			var b := _bandit_ahead(game.world, 300.0)
 			b.health = 1
 			await _wait(0.12)
 			game.world.throw()
@@ -220,8 +219,7 @@ func _capture(device: String, shot: String) -> void:
 			# (blind round 21: "the throw goes low right while its target is high right": "stage the throw as one line": a
 			# bandit charging him along the ground, the ring half way to it: thrower, ring and target on one line; it
 			# was a jumper in its leap over the ring)
-			_bandit_ahead(game.world, 520.0)
-			var target: World.Bandit = game.world.bandits[-1]
+			var target := _bandit_ahead(game.world, 520.0)
 			target.jumper = false
 			target.dodges = 0
 			await _wait(0.12)
@@ -341,16 +339,16 @@ func _clear_stage(game: Node) -> void:
 			bob.visible = false
 
 
-## Brings the last bandit (far away) `ahead` units in front of Panoramic, on his ground (closer if a
-## wall stands in the way: never drawn inside a pillar); the others near him go.
-func _bandit_ahead(w: World, ahead: float) -> void:
+## Brings the level's last bandit that is not a strong one (far away) `ahead` units in front of Panoramic, on his
+## ground (closer if a wall stands in the way: never drawn inside a pillar); the others near him go.
+func _bandit_ahead(w: World, ahead: float) -> World.Bandit:
 	var wall := w.wall_ahead(w.x, w.y, ahead + 40.0, w.scroll)
 	if wall >= 0.0:
 		ahead = maxf(wall - w.x - 40.0, 90.0)
 	for b in w.bandits:
 		if absf(b.x - w.scroll - w.x) < 1500.0:
 			b.gone = true
-	var b: World.Bandit = w.bandits[-1]
+	var b: World.Bandit = w.bandits.filter(func(o: World.Bandit) -> bool: return not o.strong)[-1]
 	b.gone = false
 	b.active = true
 	b.health = World.BANDIT_HEALTH
@@ -358,6 +356,7 @@ func _bandit_ahead(w: World, ahead: float) -> void:
 	b.y = w.ground_y + 10.0
 	b.prev_x = b.x
 	b.prev_y = b.y
+	return b
 
 
 ## Waits for the end panel (after his death or his arrival home), then for its whole reveal: the stars,

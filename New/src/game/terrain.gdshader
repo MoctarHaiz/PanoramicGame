@@ -378,7 +378,9 @@ void fragment() {
 		float joint_r = min(8.0 + 10.0 * hash(sid * 3.9 + 1.0), width * 0.3) + (up - 8.0) * mix(-0.5, 0.5, hash(sid * 6.7 + 3.0));
 		float lit_p = 1.0 - smoothstep(-0.4, 0.4, from_left - joint_l);
 		float far_p = 1.0 - smoothstep(-0.4, 0.4, from_right - joint_r);
-		vec3 lc = mix(mix(vec3(0.6, 0.43, 0.39), vec3(0.75, 0.57, 0.46), lit_p), vec3(0.46, 0.33, 0.33), far_p);
+		// (2026-11-13, the blind check: "a plain flat pink-brown slab with only 3 thin ink cracks. It is very flat and low
+		// contrast": the three planes a clear step apart; a bed's seam across it read as a ruled line, a course of stones)
+		vec3 lc = mix(mix(vec3(0.62, 0.43, 0.38), vec3(0.84, 0.64, 0.49), lit_p), vec3(0.4, 0.28, 0.31), far_p);
 		float shade_to = 15.5 + 4.0 * noise(from_left * 0.11 + sid * 7.0);
 		lc = mix(vec3(0.36, 0.25, 0.3), lc, smoothstep(shade_to - 0.5, shade_to + 0.5, depth));
 		// a crack to each stretch of it, each its own lean and length

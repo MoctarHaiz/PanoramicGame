@@ -12,6 +12,10 @@ uniform float water_y = -1.0;  // units from its top to the waterline (< 0: stan
 uniform float fade = 0.0;  // units over which its foot fades out (over a pit; 0: none)
 uniform float seed = 1.0;
 
+const float MOSS_HALF = 19.0;  // units each side of its cap's middle the moss reaches: under its mat, not beside it
+const float SHOULDER_FROM = 8.0;  // units from its cap's middle its shoulders start to fall away from under the mat
+const float SHOULDER_FALL = 1.5;  // how steeply: units down for each unit out (as the mat's rounded end falls: under it)
+
 varying vec2 at;  // where it is drawn (level units)
 varying vec4 drawn;  // the colour it is drawn with (COLOR in fragment() has the texture in it)
 
@@ -54,15 +58,29 @@ void fragment() {
 	c = mix(c, vec3(0.5, 0.38, 0.56), (1.0 - smoothstep(0.0, 0.42, lum)) * 0.34);
 	c = mix(c, vec3(0.44, 0.32, 0.4), (1.0 - smoothstep(0.06, 0.24, lum)) * 0.6);  // (the ink, lifted)
 	c *= vec3(0.85, 0.83, 0.92);  // (blind round 21: "pinker and paler than the rest of the palette": a value down, toward the mesas' lilac)
-	// moss: creeping down from under the grass mat in a few tongues (the painted rock shows through it)
-	float tongue = 13.0 + 16.0 * pow(noise(at.x * 0.13 + seed * 7.0), 2.0) + 30.0 * pow(noise(at.x * 0.21 + seed), 5.0);
-	float moss = 1.0 - smoothstep(tongue - 1.5, tongue + 1.5, y);
+	// moss: a short hem of leaves hanging from under the grass mat
 	// (2026-11-13: two of the turf's own tones, turf.gdshader's FRINGE and FACE, cut flat: it was a yellow olive under a
-	// mat that is a moss green in the plain's shade)
-	vec3 moss_c = mix(vec3(0.21, 0.33, 0.32), vec3(0.29, 0.42, 0.36), smoothstep(0.5, 0.56, lum));
-	c = mix(c, moss_c, moss * 0.9);
+	// mat that is a moss green in the plain's shade. Later that day, the blind check: "the two green drip tongues down
+	// the pinnacle's sides are flat untextured triangles with a soft, non-inked edge": drawn as the mat's fringe is: a
+	// hem of blade tips, an ink line along it, its tips a tone down)
+	// (no thin tongue down its side: inked, it was a black needle; and none on the rock's shoulders beside the mat, where
+	// it was a soft dark blob outside the mat's ink line)
+	// (the blind check of that hem, on the second pinnacle: "a dense curtain of long dark-green vertical strands ... It
+	// reads as hairy and noisy": a few broad leaves, each to a point, short under the mat)
+	float blade = at.x * 0.11 + noise(at.x * 0.05 + seed * 2.0) * 0.6;
+	float leaf = pow(1.0 - abs(fract(blade) - 0.5) * 2.0, 1.5);
+	float tongue = 10.5 + 4.0 * noise(at.x * 0.13 + seed * 7.0) + leaf * (5.0 + 5.0 * hash(floor(blade) + seed * 5.0));
+	tongue = min(tongue, (MOSS_HALF - abs(at.x - mid_x)) * 4.0);
+	float into = tongue - y;  // (units inside the moss, down its fall)
+	float per_unit = max(length(vec2(dFdx(into), dFdy(into))) / max(length(vec2(dFdx(at.x), dFdy(at.x))), 0.0001), 1.0);
+	float moss_d = into / per_unit;  // (units inside it, across its hem)
+	float moss = clamp(moss_d / max(fwidth(moss_d), 0.0001) + 0.5, 0.0, 1.0);
+	vec3 moss_c = mix(vec3(0.21, 0.33, 0.32), vec3(0.29, 0.42, 0.36),
+			clamp((moss_d - 3.2 - 2.0 * noise(at.x * 0.4 + seed)) / max(fwidth(moss_d), 0.0001) + 0.5, 0.0, 1.0));
+	moss_c = mix(vec3(0.14, 0.07, 0.07), moss_c, clamp((moss_d - 1.0) / max(fwidth(moss_d), 0.0001) + 0.5, 0.0, 1.0) * 0.9 + 0.1);
+	c = mix(c, moss_c, moss);
 	// the mat's shade on the cap rock, under its blades
-	c *= 1.0 - 0.45 * (1.0 - smoothstep(7.0, 15.0, y)) * (1.0 - smoothstep(14.0, 24.0, abs(at.x - mid_x)));
+	c *= 1.0 - 0.45 * (1.0 - smoothstep(7.0, 15.0, y)) * (1.0 - smoothstep(10.0, 15.0, abs(at.x - mid_x)));
 	// one key (blind round 14: "one directional sunset key across the whole frame: lit and shadow sides on the
 	// pinnacles"): its side toward the low sun (left) a step warmer and lighter, its side away from it in the dusk's
 	// violet shade, the turn between them a painter's soft edge wandering down it
@@ -72,6 +90,13 @@ void fragment() {
 	// (2026-11-13, the judge: "its foot dissolves into the fog": the foot keeps its value down to the water)
 	c *= mix(1.04, 0.93, smoothstep(0.1, 1.0, down));
 	c = mix(c, c * vec3(0.94, 0.92, 1.0), smoothstep(0.4, 1.0, down) * 0.25);
+	// (its shoulders beside the mat, at the mat's own height: a dark blob outside the mat's ink line on the broadest one.
+	// The blind check of a soft trim there: "The soft un-inked smudges at both ends of the cap, left and right, break
+	// the inked look": the rock falls away from under the mat's ends along a hard inked line)
+	float under = y - (abs(at.x - mid_x) - SHOULDER_FROM) * SHOULDER_FALL - 1.5 * (noise(at.x * 0.35 + seed * 3.0) - 0.5);
+	float under_px = max(fwidth(under), 0.0001);
+	c = mix(c, vec3(0.2, 0.11, 0.13), (1.0 - clamp((under - 1.4) / under_px + 0.5, 0.0, 1.0)) * step(SHOULDER_FROM, abs(at.x - mid_x)));
+	a *= clamp(under / under_px + 0.5, 0.0, 1.0);
 	if (fade > 0.0) {
 		a *= 1.0 - smoothstep(height - fade, height, y);
 	}

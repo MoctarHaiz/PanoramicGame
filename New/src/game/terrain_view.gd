@@ -85,6 +85,7 @@ const LANE_RUN := 5  ## cells: a shorter top keeps its turf (on a floating block
 const LANE_FLOAT := 8  ## ... and a ledge in the air shorter than this (five cells with no room for rock under them: a striped slab on a smear of earth)
 const LANE_FAR := 29.0  ## units over the walking line: its far edge
 const WEDGE_IN := 5.0  ## units a wall's shadow starts inside its cell (its rock is narrower than its cells)
+const STEP_SHADE := Vector2(38.0, 11.0)  ## the pool of shade at the far foot of a stone one cell high
 const WEDGE := Rect2(0, 0, 128, 128)  ## flat_shade(): a wall's shadow on the painted ground,
 const POOL := Rect2(128, 0, 128, 128)  ## ... and a floating ledge's
 const LANE_END := 6.0  ## units its end stands out past a cell's open side (lane.gdshader's end_out)
@@ -491,10 +492,16 @@ func _cell(c: int, r: int, b: Dictionary) -> void:
 			while run < 3 and lane_top(c + run, r):
 				run += 1
 			var lay := HeroView.CAST_LAY
-			var into := WEDGE_IN if tall > 1 else 1.5  # (a step one cell high fills its cells: the shade lay on its end)
-			var up := minf(minf(tall * T * lay.y, LANE_FAR), (run * T + into) * lay.y / lay.x)
-			b[&"flat"].items.append([Rect2(x - into, y - up, up * lay.x / lay.y, up), WEDGE,
-					Color(HeroView.CAST_SHADE, HeroView.CAST_ALPHA)])
+			var up := minf(minf(tall * T * lay.y, LANE_FAR), (run * T + WEDGE_IN) * lay.y / lay.x)
+			if tall > 1:
+				b[&"flat"].items.append([Rect2(x - WEDGE_IN, y - up, up * lay.x / lay.y, up), WEDGE,
+						Color(HeroView.CAST_SHADE, HeroView.CAST_ALPHA)])
+			else:
+				# (2026-11-13, the blind check of the low step: "a hard-edged triangular dark shadow wedge on the right foot
+				# that looks pasted on": a stone one cell high lays a low flat pool of shade round its far foot, as a ledge
+				# does under it)
+				b[&"flat"].items.append([Rect2(x - 4.0, y - STEP_SHADE.y * 0.75, STEP_SHADE.x, STEP_SHADE.y), POOL,
+						Color(HeroView.CAST_SHADE, HeroView.CAST_ALPHA)])
 	elif solid(c + 1, r - 1) and solid(c + 1, r):  # the wall's lit face, on this cell's right: a short occlusion
 		b[&"foot"].items.append([Rect2(x + T - 34.0, y - 26.0, 52.0, 52.0), disc, FOOT_SHADE])
 	if not painted and solid(c - 1, r - 1) and solid(c - 1, r):  # its shaded face, on the left: the shadow falls this way

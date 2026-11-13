@@ -233,8 +233,13 @@ void fragment() {
 	vec3 warm = vec3(0.58, 0.36, 0.31);
 	vec3 cool = vec3(0.43, 0.275, 0.3);
 	float face_sun = smoothstep(-0.12, 0.12, f_slope);
+	// 2026-11-13, the blind check of the rock under a stepping ledge: "a faint vertical ruled seam, with two short vertical
+	// ink ticks and a hard straight diagonal at the lower middle": under a short ledge the rock is one stone in its beds,
+	// no planes, no ridge between them, no crack down its face (a few units of each were ticks and ruled seams)
+	float one_stone = smoothstep(0.4, 0.6, small_k);
+	face_sun = mix(face_sun, 0.62, one_stone);
 	vec3 c = mix(cool, warm, face_sun);
-	c *= 0.88 + 0.22 * hash(seed + facet * 11.3);
+	c *= mix(0.88 + 0.22 * hash(seed + facet * 11.3), 0.99, one_stone);
 	// (its dark core was a soft gradient, an airbrushed pane: the front face's shadow on it is a cel shape, hard-edged
 	// and broken, a step down)
 	float occ_to = 0.2 + 0.2 * noise(p.x * 0.035 + seed * 7.0) + 0.06 * noise(p.x * 0.19 + seed);
@@ -253,7 +258,7 @@ void fragment() {
 	float bed_ink = smoothstep(0.9, 0.95, sb_f) * sb_on * sb_break;  // (the seam under a bed: an ink line, broken)
 	c *= 1.0 - 0.18 * smoothstep(0.87, 0.95, sb_f) * sb_on * sb_break;
 	float ridge = min(abs(p.x - rs[facet_i]), abs(p.x - rs[facet_i + 1]));
-	float ridge_ink = (1.0 - smoothstep(0.6, 1.4, ridge)) * step(lip_y + 3.0, p.y) * smoothstep(0.3, 0.5, noise(sb_n * 0.9 + facet * 2.0 + seed));
+	float ridge_ink = (1.0 - smoothstep(0.6, 1.4, ridge)) * step(lip_y + 3.0, p.y) * smoothstep(0.3, 0.5, noise(sb_n * 0.9 + facet * 2.0 + seed)) * (1.0 - one_stone);
 	// the drips: the plane's colour, darker, lit down their sun side
 	c = mix(c, mix(mix(cool, warm, 0.35) * 0.95, warm * 1.1, drip_lit * 0.85), drip * (1.0 - body));
 	// the front face under the grass: a lit lip of sandstone just under the mat (the only light on it), then the rock
@@ -265,7 +270,7 @@ void fragment() {
 	float slant = p.x + p.y * 0.45;
 	float fcrack = (1.0 - smoothstep(0.4, 1.1, abs(fract(slant / 83.0 + noise(p.y * 0.08 + floor(slant / 83.0)) * 0.25) - 0.5) * 83.0))
 			* step(0.6, hash(floor(slant / 83.0) + seed)) * smoothstep(lit_lip + 1.0, lit_lip + 6.0, p.y);
-	face = mix(face, vec3(0.17, 0.085, 0.06), fcrack * 0.75);
+	face = mix(face, vec3(0.17, 0.085, 0.06), fcrack * 0.75 * (1.0 - one_stone));
 	face *= 1.0 - 0.6 * exp(-max(p.y - 5.0, 0.0) / 6.0);  // in the grass mat's shadow at its top
 	float on_face = 1.0 - smoothstep(lip_y - 0.8, lip_y + 0.8, p.y);
 	c = mix(c, face, on_face * body);

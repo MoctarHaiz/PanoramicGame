@@ -84,7 +84,7 @@ func _ready() -> void:
 		for b in w.bandits:
 			if absf(b.x - w.scroll - w.x) < 1500.0:
 				b.gone = true
-		var b: World.Bandit = w.bandits[w.bandits.size() - 1]
+		var b: World.Bandit = w.bandits.filter(func(o: World.Bandit) -> bool: return not o.strong)[-1]  # (the last plain one)
 		b.gone = false
 		b.active = true
 		b.health = World.BANDIT_HEALTH - int(a.get("hurt", "0"))

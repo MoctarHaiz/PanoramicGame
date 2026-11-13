@@ -101,7 +101,8 @@ func _test_speeds() -> void:
 	_check(_near(World.SCROLL_SPEED / World.TICK, 232.7), "tiles scroll 8 px/tick = 233 u/s")
 	_check(_near(World.GRAVITY / World.TICK / World.TICK, 4266.7), "gravity 3 px/tick² = 4,267 u/s²")
 	_check(_near(World.JUMP_SPEED / World.TICK, 1280.0), "jump H/20 per tick = 1,280 u/s")
-	_check(_near(World.BANDIT_RUN / World.TICK, 290.9), "bandits run 10 px/tick = 291 u/s")
+	_check(_near(World.BANDIT_RUN / World.TICK, 290.9) and World.STRONG_RUN < World.BANDIT_RUN,
+			"bandits run 10 px/tick = 291 u/s, a strong one slower")
 	_check(_near(World.RING_SPEED / World.TICK, 581.8), "rings fly 20 px/tick = 582 u/s")
 	_check(World.HERO_SIZE == Vector2(64, 128), "Panoramic's box is 64 x 128")
 

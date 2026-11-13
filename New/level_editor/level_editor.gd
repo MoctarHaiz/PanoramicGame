@@ -59,9 +59,10 @@ const FILE_LOOK := 1000  ## ms between two looks at level.txt for a change made 
 ## The level the layer was last in step with, kept beside the editor's own files: a script reloaded while the scene
 ## is open has lost what it knew, and the first merge needs it.
 const BASE_PATH := "res://.godot/level_editor_base.txt"
-## About where he meets a bandit that runs straight at him from its start: it is first in the window with him at the
-## window's left, then each runs at its pace.
-const MEET := (World.VIEW_W - World.MIN_X) * World.BANDIT_RUN / (World.BANDIT_RUN + World.SCROLL_SPEED)
+## About where he meets a bandit that runs straight at him from its start, in units left of it: it is first in the
+## window with him at the window's left, then each runs at its pace (a strong one's is slower: World.run_of).
+static func meet(b: World.Bandit) -> float:
+	return (World.VIEW_W - World.MIN_X) * World.run_of(b) / (World.run_of(b) + World.SCROLL_SPEED)
 
 ## The level as the game draws it, under the tiles (off: just the tiles, if it is slow in the editor).
 @export var preview := true:
@@ -418,7 +419,7 @@ func _rebuild() -> void:
 ## the low ground's grass row, a line at every play screen (960 units), the last screen and the x
 ## where Panoramic is home, and each bandit (as the rules place it in this level: World._init) where it waits,
 ## in its kind's colour (red a plain one, orange one that leaps a ring, violet a strong one; grey one with nowhere to
-## stand, which the game leaves out), with a line along its ground to about where he meets it (MEET).
+## stand, which the game leaves out), with a line along its ground to about where he meets it (meet).
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	var guide := Color(1, 1, 1, 0.5)
@@ -446,5 +447,6 @@ func _draw() -> void:
 		draw_rect(Rect2(at + body.position, body.size), colour, false, 2.0)
 		draw_string(font, at + body.position - Vector2(0, 4), "strong" if b.strong else "leaps rings" if b.jumper else "bandit",
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 12, colour)
-		draw_line(Vector2(at.x + body.position.x, feet - 3.0), Vector2(b.x - MEET, feet - 3.0), Color(colour, 0.6), 1.5)
-		draw_line(Vector2(b.x - MEET, feet - 22.0), Vector2(b.x - MEET, feet), colour, 2.0)
+		var met := b.x - meet(b)
+		draw_line(Vector2(at.x + body.position.x, feet - 3.0), Vector2(met, feet - 3.0), Color(colour, 0.6), 1.5)
+		draw_line(Vector2(met, feet - 22.0), Vector2(met, feet), colour, 2.0)

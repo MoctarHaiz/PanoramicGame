@@ -91,6 +91,12 @@ const BANDIT_HEALTH := 2  ## old: sante = 2, one ring takes one
 ## drawn bigger: is_strong()), and take STRONG_HEALTH rings. Jumpers (every strong one, and one in three of the
 ## others) see a ring coming and leap over it, DODGES times each: the player throws again, or as it lands.
 const STRONG_HEALTH := 3
+## New (the owner, 2026-11-13: "propper positionning of the bandits in the whole world to get better user experience ...
+## Be stractegic for best user experience"): a strong one comes at a heavier stride. At the others' pace it reached him
+## 1.5 s after it came into the window like them, and it takes four rings (STRONG_HEALTH, and the one it leaps): at
+## three rings a second the late ones left under 0.8 s to start answering, at two a second under 0.4 s (tests/fair.gd).
+## At this pace it is 2 s in coming: 0.95 s and more to start at three rings a second, 0.4 s at two (run_of).
+const STRONG_RUN := 7.0 * KX
 const BANDIT_JUMP := 28.0 * KY  ## a jumper's leap: its feet rise ~87 units, over a ring thrown from his middle
 const DODGES := 1
 const DODGE_LOOK := 14  ## ticks ahead a jumper on the ground looks for a ring that would hit it
@@ -377,6 +383,11 @@ func _add_bandit(id: int, at_x: float, at_y: float, strong: bool, jumper: bool) 
 	bandits.append(b)
 
 
+## How far bandit `b` runs in a tick against the ground: its kind's stride.
+static func run_of(b: Bandit) -> float:
+	return STRONG_RUN if b.strong else BANDIT_RUN
+
+
 ## New: whether the bandit with this id is of the strong kind: about 3 in 10, scattered along the level.
 static func is_strong(id: int) -> bool:
 	return posmod(id * 7 + 3, 10) < 3
@@ -401,10 +412,10 @@ func _place_bandits() -> void:
 			if not _move_bandit(trial):
 				break
 			var box := bandit_rect(trial)
-			box.position.x += BANDIT_RUN  # (before its step left)
+			box.position.x += run_of(b)  # (before its step left)
 			if not placed and _find(box, Level.Kind.SIDE, SIDE_SHRINK).x < 0:
 				placed = true
-				b.wait_x = trial.x + BANDIT_RUN
+				b.wait_x = trial.x + run_of(b)
 				b.wait_y = trial.y
 				var c := floori(b.wait_x / TILE)
 				for r in range(maxi(floori((trial.y + BANDIT_SIZE.y / 2 - 8.0) / TILE), 0), Level.ROWS):
@@ -766,7 +777,7 @@ func _move_bandit(b: Bandit) -> bool:
 	else:
 		if wall.x >= 0:  # in the air against a wall, or at the foot of one it can't leap: the 2017 hop up its face
 			b.vy = -BANDIT_HOP
-		b.x -= BANDIT_RUN
+		b.x -= run_of(b)
 	b.y += b.vy
 	b.vy += BANDIT_GRAVITY
 	# New (the owner, 2026-11-13: "Work on the gameplay now: collision"): a fall ends on the grass on the tick its feet
@@ -1030,7 +1041,7 @@ func _ring_coming(b: Bandit) -> bool:
 		return false
 	var ground := top.y * TILE - BANDIT_SIZE.y / 2
 	# New: only with grass under the whole of its leap (it dodged off the end of a bank into the pool)
-	for c in range(floori((b.x - BANDIT_SIZE.x / 2 - BANDIT_RUN * DODGE_LOOK) / TILE), floori(b.x / TILE) + 1):
+	for c in range(floori((b.x - BANDIT_SIZE.x / 2 - run_of(b) * DODGE_LOOK) / TILE), floori(b.x / TILE) + 1):
 		if level.kind_at(c, top.y) != Level.Kind.TOP:
 			return false
 	return _ring_meets(b, ground, 0.0) and not _ring_meets(b, ground, -BANDIT_JUMP)
@@ -1057,7 +1068,7 @@ func _ring_meets(b: Bandit, ground: float, vy0: float) -> bool:
 				if xs[i] <= VIEW_W and _hits(ring_box(xs[i], rings[i].y), box):
 					return true
 			sc += ds
-		bx -= BANDIT_RUN
+		bx -= run_of(b)
 		if vy != 0.0 or by < ground:
 			by += vy
 			vy += BANDIT_GRAVITY
@@ -1594,7 +1605,7 @@ func strike(b: Bandit) -> float:
 	if fist.has_area() and fist.end.y > body.position.y and fist.position.y < body.end.y:
 		front = minf(front, fist.position.x)
 	# (New: a guard holds its bank, a staggered one stands: only his own run closes on it)
-	var closing := (0.0 if b.holding or b.stagger > 0 else BANDIT_RUN) + (0.0 if blocked or at_end else SCROLL_SPEED)
+	var closing := (0.0 if b.holding or b.stagger > 0 else run_of(b)) + (0.0 if blocked or at_end else SCROLL_SPEED)
 	if closing <= 0.0:
 		return -1.0
 	var left := (front - body.end.x) / closing - alpha

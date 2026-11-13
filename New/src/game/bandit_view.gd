@@ -120,10 +120,14 @@ const DRAW_SCALE := 1.0
 ## pace is raised by as much (a shorter stride at the same ground speed), so his planted boot doesn't slide. The
 ## rules' body (World.STRONG_BODY, to the top of his wrap at full size) is unchanged: its top now meets his tufts' tips.
 const KIND_SCALE := {&"bandit": 1.0, &"bandit_strong": 0.94, &"bandit_a": 1.0, &"bandit_strong_a": 0.94}
+## A strong one's heavier stride (World.run_of) slows its run cycle with it, to this share of the sheet's pace at
+## most: slower, each drawing is held so long that the run reads as slow motion (its boot slides an eighth of a step).
+const RUN_SLOWEST := 0.8
 
 var _scale := 0.5
 var _last_time := -1.0
 var _run := 0.0  # position in the run cycle (frames)
+var _stride := 1.0  # how fast the cycle plays against its sheet's pace (RUN_SLOWEST)
 var _breath := 0.0
 var _flash := 0.0
 var _jolt := 0.0  # units pushed back by the last ring, springing to 0
@@ -228,6 +232,7 @@ func _init(w: World, b: World.Bandit) -> void:
 	_ground_shadow.draw.connect(_draw_shadow)
 	add_child(_ground_shadow)
 	_run = float(b.id * 3 % _run_frames)
+	_stride = maxf(World.run_of(b) / World.BANDIT_RUN, RUN_SLOWEST)
 	_breath = b.id * 0.7
 	_star_turn = b.id * 1.3
 	_show(int(_d.run) + int(_run))
@@ -357,7 +362,7 @@ func _process(delta: float) -> void:
 				frame = int(_d.hit)
 	else:
 		# dazed, it runs a little slower and rocks on its feet
-		_run = fposmod(_run + dt * float(_d.run_fps) / float(KIND_SCALE[kind]) * (0.85 if bandit.hurt else 1.0), _run_frames)
+		_run = fposmod(_run + dt * float(_d.run_fps) / float(KIND_SCALE[kind]) * _stride * (0.85 if bandit.hurt else 1.0), _run_frames)
 		frame = int(_d.run) + int(_run)
 		if bandit.hurt:
 			rock = DAZE_ROCK * sin(_star_turn * 0.8)

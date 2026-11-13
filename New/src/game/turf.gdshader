@@ -79,10 +79,17 @@ void fragment() {
 	c = mix(c, TOP_LIT, cut(0.765 - 0.03 * patchy, lum));
 	// a narrow pillar's cap ends over its rock (the long fringe hung past its sides): a ragged cut along the mat's face,
 	// inked as its silhouette is (it faded away there, the one soft edge of the mat)
+	// (later that day, the blind check: the cap "sits on a hard straight underside line, which makes it look like a
+	// hat": the cut is a hem of tufts, some of them hanging lower, never a line)
 	if (fringe_trim > 0.5) {
-		float foot = 0.5 + 0.08 * (noise(at.x * 0.33 + 11.0) - 0.5);
-		a *= 1.0 - cut(foot, UV.y);
-		edge = max(edge, a * cut(foot - width * tx.y, UV.y));
+		// (cut in the mat's face, above its fringe's strands: lower, each strand was an inked needle)
+		float tuft = at.x * 0.14 + noise(at.x * 0.09 + 4.0) * 1.5;
+		float foot = 0.46 + 0.06 * noise(at.x * 0.11 + 11.0) + (0.5 - abs(fract(tuft) - 0.5) * 2.0) * (0.02 + 0.05 * hash(floor(tuft) + 2.0));
+		float kept = foot - UV.y;  // (how far inside the mat, in the picture's height)
+		float level = max(fwidth(UV.y), 0.0001);
+		float across = kept / max(fwidth(kept) / level, 1.0);  // (the same, across the cut: its teeth are steep)
+		a *= cut(0.0, kept);
+		edge = max(edge, a * (1.0 - clamp((across - width * tx.y) / level + 0.5, 0.0, 1.0)));
 	}
 	c = mix(c, ink_colour.rgb, edge * 0.9);
 	if (end_piece > 0.5) {
