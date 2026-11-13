@@ -16,7 +16,7 @@ extends Node
 ## 30 s App Store preview at 30 fps. (Recorded at --fixed-fps 60, so the timing is exact.)
 ## --hide hides every node of the game screen with one of those names (wildcards allowed), for A/B
 ## pictures: which layer draws a flaw (e.g. TerrainView's named layers: mass, soil, spires, under,
-## roots, caps, ends, tufts, drape, foot, cast; WorldView's FrontGrass, HomeFront).
+## roots, caps, ends, tufts, foot, cast; WorldView's HomeFront).
 ## Layers mode (--layers=1): one frame, built up layer by layer (the world view's layers in drawing
 ## order, the background's split into its own), one picture per layer added, to check depth, z-order
 ## and what each layer brings; the names are printed and saved next to the sheet (.txt).

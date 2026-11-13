@@ -21,7 +21,7 @@ extends Node2D
 ##   foot   soft shade where a wall rises from a top: a short occlusion on the sun's side, a longer
 ##          one on the far side (the sun is upper left)
 ##   cast   (round 2) each wall's long shadow along the ground away from the sun
-##   front  short blades in front of the runners' feet (WorldView puts it above the actors)
+##   (front: no longer drawn, 2026-11-13: soft blades over an inked mat)
 ## Only how the ground looks: what is solid comes from the 2017 map, as for the rules.
 
 const CHUNK := 16  ## columns per canvas item
@@ -39,17 +39,9 @@ const ROOTS_H := 34.0
 const UNDER_TOP := 6.0  ## underside.png: the cell's bottom edge 6 units below the strip's top
 const UNDER_H := 44.0
 const TUFT := Vector2(64, 48)  ## tufts.png: one row of 8
-const FRONT_H := 24.0  ## front_grass.png: 24 units of blades (48 px)
-## 2026-11-13 (the blind judge: "the foreground … hides the boots and ground contact"): the blades in front of the runners
-## drawn squat, their tips about FRONT_UP units over the walking line (his boots are about 14 tall), down to FRONT_DOWN
-## under it, whole (squashed, never cut), in clumps that come and go along the ground (FRONT_CLUMP units), gaps between
-const FRONT_UP := 5.0
-const FRONT_DOWN := 9.0
-const FRONT_CLUMP := 46.0
 ## (blind round 21: "cream seed-head tufts and lime blades are the lightest, most repeated shapes in the frame and sit
-## exactly on the hero's boots and the ring": the clumps a value lower and fewer, the blades a step more)
+## exactly on the hero's boots and the ring": the clumps a value lower and fewer)
 const TUFT_TONE := Color(0.52, 0.55, 0.57)  ## (round 23: in the plain's evening shade, their seed heads no longer the lightest row)
-const FRONT_TONE := Color(0.45, 0.55, 0.53)  ## 2026-11-13 (the judge: "a neon lime turf edge"): the blades an olive-gold, a value lower
 const FOOT_SHADE := Color(0.14, 0.06, 0.14, 0.78)  ## at the foot of a wall (round 23, the judges: "no contact shadow at its base": darker)
 const CAST_SHADE := Color(0.16, 0.1, 0.2, 0.68)  ## a wall's long shadow on the ground (soft-started: no seam)
 const CAST_K := 0.75  ## its length per unit of the wall's height (a low sun)
@@ -82,8 +74,8 @@ const NARROW_CELLS := 6  ## a wall at most this many cells wide is a pillar (sha
 ## of the frame with crisp cast shadows"): every top in a run of LANE_RUN cells or more (not a stack's) is the painted ground
 ## (lane.png, tools/art/kie/world.py lane(): a ribbon of trodden grass with a worn track along it, seen a little from
 ## above; _lane()): its far half lies behind the line they walk on, LANE_FAR units deep under its tussocks, its near
-## half in front of it, over the top of its cut bank. It takes the place of the turf's strip, its ends, its roots, its
-## clumps and the blades in front there (a stack keeps its turf).
+## half in front of it, over the top of its cut bank. It takes the place of the turf's strip, its ends, its roots and
+## its clumps there (a stack keeps its turf).
 const LANE := preload("res://src/game/lane.gdshader")
 const LANE_PX := 4.0  ## px of lane.png a unit
 const LANE_ABOVE := 40.0  ## units of it over the walking line (its far edge 29.5 units up, its tussocks over that)
@@ -99,7 +91,6 @@ const LANE_END := 6.0  ## units its end stands out past a cell's open side (lane
 const DIR := "res://assets/art/world/"
 
 var level: Level  ## set by build(): the layers exist
-var front: Node2D  ## blades in front of the runners: added by WorldView above them
 var back: Node2D  ## the painted ground's far half (_lane()): added by WorldView under the props and the home, which stand on it
 
 var _layers := {}  # name -> Node2D holding that layer's chunks
@@ -147,11 +138,6 @@ class NoTurf:
 func _init() -> void:
 	back = Node2D.new()
 	back.name = &"GroundFar"
-	front = Node2D.new()  # (made here: WorldView places it before the ground is built)
-	front.name = &"FrontGrass"
-	var front_cast := Node2D.new()  # the walls' shadows over the blades too (above every chunk's)
-	front_cast.z_index = 1
-	front.add_child(front_cast)
 
 
 ## Whether build() has run (WorldView builds the ground a frame after the rest, under the wipe).
@@ -244,10 +230,7 @@ func build(lvl: Level, first_col: int, end_col: int) -> void:
 	_layers[&"tufts"].material = sway
 	# round 22 (the judges, j18: "the sticker look: inked characters on a world with no linework"; "no clean walking
 	# edge"): the turf along every top, its rounded ends and the grass hanging over the sides inked as the characters
-	# and the props are (ink.gdshader), so the edge he runs on is drawn, not airbrushed
-	var ink := ShaderMaterial.new()
-	ink.shader = preload("res://src/game/ink.gdshader")
-	ink.set_shader_parameter(&"width", 2.6)
+	# and the props are, so the edge he runs on is drawn, not airbrushed (2026-11-13: by turf.gdshader, its ends too)
 	# round 23 (the judges, j19: "he runs over the darkest band of the screen"): the turf he runs on lit a value lighter,
 	# a clean light lip along the walking line, its underside in the cool shade (ink.gdshader's `turf`)
 	var turf := ShaderMaterial.new()  # (2026-11-13: turf.gdshader: its lip olive-gold and broken, in the home's light)
@@ -257,15 +240,18 @@ func build(lvl: Level, first_col: int, end_col: int) -> void:
 	pole_turf.shader = turf.shader
 	pole_turf.set_shader_parameter(&"fringe_trim", 1.0)
 	_layers[&"pole_caps"].material = pole_turf
-	# (2026-11-13: the ends are bent from the turf with its light baked in (tools/art/grass_ends_cap.py): lit again by
-	# their rows here, their blades turned into a smooth lime band)
-	_layers[&"ends"].material = ink
-	var pole_ink := ShaderMaterial.new()
-	pole_ink.shader = ink.shader
-	pole_ink.set_shader_parameter(&"fringe_trim", 1.0)
-	_layers[&"pole_ends"].material = pole_ink
-	_layers[&"front"] = front
-	_layers[&"front_cast"] = front.get_child(0)
+	# (2026-11-13: the ends are bent from the turf (tools/art/grass_ends_cap.py) and drawn by the turf's own shader, which
+	# takes its tones from the picture's colours, not from its rows: they had the turf's light baked in and were drawn
+	# with plain ink, and kept an old light each time the strip's moved on)
+	var end_turf := ShaderMaterial.new()
+	end_turf.shader = turf.shader
+	end_turf.set_shader_parameter(&"end_piece", 1.0)
+	_layers[&"ends"].material = end_turf
+	var pole_end_turf := ShaderMaterial.new()
+	pole_end_turf.shader = turf.shader
+	pole_end_turf.set_shader_parameter(&"end_piece", 1.0)
+	pole_end_turf.set_shader_parameter(&"fringe_trim", 1.0)
+	_layers[&"pole_ends"].material = pole_end_turf
 	# (round 24) the painted ground: its near half over the earth and the stacks' rock, under the turf's layers
 	var lane := Node2D.new()
 	lane.name = &"lane"
@@ -305,9 +291,8 @@ func build(lvl: Level, first_col: int, end_col: int) -> void:
 		&"pole_caps": load(DIR + "grass_cap.png"),
 		&"ends": load(DIR + "grass_ends.png"), &"pole_ends": load(DIR + "grass_ends.png"),
 		&"tufts": load(DIR + "tufts.png"),
-		&"front": load(DIR + "front_grass.png"), &"foot": soft_disc(), &"cast": cast_shade(),
+		&"foot": soft_disc(), &"cast": cast_shade(),
 	}
-	textures[&"front_cast"] = textures[&"cast"]
 	textures[&"lane"] = load(DIR + "lane.png")
 	textures[&"lane_far"] = textures[&"lane"]
 	textures[&"flat"] = flat_shade()
@@ -436,7 +421,6 @@ func _cell(c: int, r: int, b: Dictionary) -> void:
 		else:
 			b[&"caps"].items.append([Rect2(x, y - CAP_ABOVE, T, CAP_H),
 					Rect2(fposmod(x * PX, STRIP), 0, T * PX, CAP_H * PX), Color.WHITE])
-			b[&"front"].items.append(_front(c, x, y))
 	if not open_n or _kind(c, r) != Level.Kind.TOP:
 		return
 	var trim_grass := pole or _pillar_top(c, r)
@@ -452,7 +436,7 @@ func _cell(c: int, r: int, b: Dictionary) -> void:
 	if painted:  # (round 24) the painted ground: no turf here
 		_lane(c, r, open_w, open_e, true, b)
 		b = b.duplicate()
-		for name: StringName in [&"caps", &"ends", &"roots", &"tufts", &"front"]:
+		for name: StringName in [&"caps", &"ends", &"roots", &"tufts"]:
 			b[name] = _no_turf
 		_no_turf.items.clear()
 	# the grass cap: a strip that runs on in level x; a cell with an open side gets a rounded end
@@ -485,7 +469,7 @@ func _cell(c: int, r: int, b: Dictionary) -> void:
 	if open_e and not pole_top:
 		b[end_layer].items.append(_lit(Rect2(x - END_FADE, y - CAP_ABOVE, END_W, END_H),
 				Rect2(END_W * PX, 0, END_W * PX, END_H * PX), Color.WHITE))
-	if not open_w and not open_e:
+	if not open_w and not open_e and not _low_step(c, r):  # (a low step is one stone: terrain.gdshader's low_k)
 		# (2026-11-13, the judge: "repeated stones and roots below read as tiles": fewer roots, in runs that come and go)
 		b[&"roots"].items.append([Rect2(x, y, T, ROOTS_H), Rect2(_strip_x(c, x), 0, T * PX, ROOTS_H * PX),
 				Color(1, 1, 1, _roots_k(x)), Color(1, 1, 1, _roots_k(x + T))])
@@ -507,8 +491,9 @@ func _cell(c: int, r: int, b: Dictionary) -> void:
 			while run < 3 and lane_top(c + run, r):
 				run += 1
 			var lay := HeroView.CAST_LAY
-			var up := minf(minf(tall * T * lay.y, LANE_FAR), (run * T + WEDGE_IN) * lay.y / lay.x)
-			b[&"flat"].items.append([Rect2(x - WEDGE_IN, y - up, up * lay.x / lay.y, up), WEDGE,
+			var into := WEDGE_IN if tall > 1 else 1.5  # (a step one cell high fills its cells: the shade lay on its end)
+			var up := minf(minf(tall * T * lay.y, LANE_FAR), (run * T + into) * lay.y / lay.x)
+			b[&"flat"].items.append([Rect2(x - into, y - up, up * lay.x / lay.y, up), WEDGE,
 					Color(HeroView.CAST_SHADE, HeroView.CAST_ALPHA)])
 	elif solid(c + 1, r - 1) and solid(c + 1, r):  # the wall's lit face, on this cell's right: a short occlusion
 		b[&"foot"].items.append([Rect2(x + T - 34.0, y - 26.0, 52.0, 52.0), disc, FOOT_SHADE])
@@ -525,9 +510,6 @@ func _cell(c: int, r: int, b: Dictionary) -> void:
 		var length := minf(tall * T * CAST_K, run * T + 6.0)
 		if length > 40.0:
 			b[&"cast"].items.append([Rect2(x - 4.0, y - 20.0, length, 46.0), Rect2(0, 0, 64, 32), CAST_SHADE])
-			b[&"front_cast"].items.append([Rect2(x - 4.0, y - 8.0, length * 0.8, 18.0), Rect2(0, 0, 64, 32),
-					Color(CAST_SHADE, CAST_SHADE.a * 0.45)])  # (trimmed: only the blades' lower half)
-	b[&"front"].items.append(_front(c, x, y))
 	# some tops get a clump of grass or flowers (never on the edge cells); round 20 (the judges, j16: "the ground
 	# a straight band"): more of them, each its own size, in runs that come and go, so the grass line along the
 	# top rises and falls (drawn only: the ground he runs on is where it was)
@@ -878,24 +860,6 @@ static func _lit(dest: Rect2, src: Rect2, base: Color) -> Array:
 	return [dest, src, base * _home_light_at(dest.position.x), base * _home_light_at(dest.end.x)]
 
 
-## 2026-11-13: the blades in front of the runners over cell c (x, y: its top left): squat (FRONT_UP over the walking
-## line), each end of the cell as thick as the clumps are there (_front_k()), in the home's light (_lit()).
-func _front(c: int, x: float, y: float) -> Array:
-	var it := _lit(Rect2(x, y - FRONT_UP, T, FRONT_UP + FRONT_DOWN), Rect2(fposmod(x * PX, 1024.0), 0, T * PX, FRONT_H * PX), _dry(c) * FRONT_TONE)
-	var left: Color = it[2]
-	var right: Color = it[3] if it.size() > 3 else it[2]
-	return [it[0], it[1], Color(left, left.a * _front_k(x)), Color(right, right.a * _front_k(x + T))]
-
-
-## How thick the front blades stand at level x (0: a gap): clumps of uneven length and gaps between them.
-static func _front_k(x: float) -> float:
-	var u := x / FRONT_CLUMP
-	var i := floori(u)
-	var f := u - i
-	var n := lerpf(_hash(i, 61, 100), _hash(i + 1, 61, 100), f * f * (3.0 - 2.0 * f)) / 100.0
-	return smoothstep(0.38, 0.62, n)
-
-
 ## 2026-11-13: how strongly the roots under the turf show at level x (0: none): runs of them, longer gaps between.
 static func _roots_k(x: float) -> float:
 	var u := x / 150.0
@@ -940,6 +904,25 @@ func _in_pole(c: int, r: int) -> bool:
 		return false
 	var span := _poles[c - _first_col + 1]
 	return span >= 0 and r >= (span % 10000) / 100 and r < span % 100
+
+
+## A step one cell high and up to six cells wide standing on wider ground: drawn as one low stone (terrain.gdshader's
+## low_k).
+func _low_step(c: int, r: int) -> bool:
+	if not solid(c, r) or solid(c, r - 1):
+		return false
+	var left := c
+	while left > 0 and solid(left - 1, r):
+		left -= 1
+	var right := c + 1
+	while right < Level.COLS and solid(right, r):
+		right += 1
+	if right - left > NARROW_CELLS:
+		return false
+	for col in range(left - 1, right + 1):
+		if not solid(col, r + 1):
+			return false
+	return true
 
 
 ## A tall, narrow painted pillar (up to six cells wide) also gets the softened cap: unlike a one-

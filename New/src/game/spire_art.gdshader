@@ -57,8 +57,10 @@ void fragment() {
 	// moss: creeping down from under the grass mat in a few tongues (the painted rock shows through it)
 	float tongue = 13.0 + 16.0 * pow(noise(at.x * 0.13 + seed * 7.0), 2.0) + 30.0 * pow(noise(at.x * 0.21 + seed), 5.0);
 	float moss = 1.0 - smoothstep(tongue - 1.5, tongue + 1.5, y);
-	vec3 moss_c = mix(vec3(0.3, 0.32, 0.15), vec3(0.5, 0.5, 0.24), smoothstep(0.35, 0.75, lum));  // (2026-11-13: the turf's olive, not lime)
-	c = mix(c, moss_c * (0.6 + 0.6 * lum), moss * 0.82);
+	// (2026-11-13: two of the turf's own tones, turf.gdshader's FRINGE and FACE, cut flat: it was a yellow olive under a
+	// mat that is a moss green in the plain's shade)
+	vec3 moss_c = mix(vec3(0.21, 0.33, 0.32), vec3(0.29, 0.42, 0.36), smoothstep(0.5, 0.56, lum));
+	c = mix(c, moss_c, moss * 0.9);
 	// the mat's shade on the cap rock, under its blades
 	c *= 1.0 - 0.45 * (1.0 - smoothstep(7.0, 15.0, y)) * (1.0 - smoothstep(14.0, 24.0, abs(at.x - mid_x)));
 	// one key (blind round 14: "one directional sunset key across the whole frame: lit and shadow sides on the

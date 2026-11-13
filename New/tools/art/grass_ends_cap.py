@@ -28,8 +28,6 @@ RC = 16.0  # px: the radius the walking line turns round at the corner
 CX = END_OUT * PX + 12.0  # px: the corner's centre, 6 units inside the open side
 CY = SURFACE + RC
 THETA_MAX = 1.95  # how far round it wraps (radians from straight up: a little past level)
-SOLID_TO = 46  # px: the end's own turf, then it melts into the strip under it (drawn from 44 px)
-MELT = 14  # px
 
 
 def smooth(a, b, x):
@@ -37,43 +35,13 @@ def smooth(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def mix(a, b, k):
-    return a + (b - a) * k
-
-
-def turf(src: np.ndarray) -> np.ndarray:
-    """the turf's light (turf.gdshader), baked before the bend: the strip gets it by its rows on screen, so a bent end
-    drawn with it had its blades repainted as a smooth band; TerrainView draws the ends with plain ink.
-    (2026-11-13, the owner: "flows in the mapping of the assest in the world": the strip's light had moved on to the
-    plain's evening shade, a moss green (blind rounds 22 and 23), and the ends kept the lime and the straw yellow baked
-    here before that: two yellow flames at the ends of every mat. This is turf.gdshader's fragment() line for line,
-    its patches at their middle value; when that shader's colours change, run this again.)"""
-    out = src.copy()
-    c = out[..., :3] / 255.0
-    v = (np.arange(src.shape[0], dtype=np.float32) / src.shape[0])[:, None, None]
-    grey = np.array([0.3, 0.59, 0.11])
-    lum = (c * grey).sum(-1, keepdims=True)
-    patchy = 0.4
-    out[..., 3] *= smooth(0.05, 0.13, v[..., 0])
-    c = mix(c, mix(lum, c, 0.72) * np.array([0.56, 0.74, 0.66]), 1.0 - smooth(0.2, 0.26, v))
-    band = smooth(0.22, 0.3, v) * (1.0 - smooth(0.5, 0.62, v))
-    c = mix(c, mix(lum, c, 0.6) * np.array([0.8, 0.92, 0.82]), band)
-    top = smooth(0.22, 0.25, v) * (1.0 - smooth(0.31, 0.4, v))
-    upper = 1.0 - smooth(0.34, 0.44, v)
-    c = mix(c, c * np.array([0.62, 0.74, 0.6]) * mix(0.9, 1.04, patchy), upper)
-    c = mix(c, np.array([0.5, 0.6, 0.42]) * (0.8 + 0.3 * lum), top * 0.42 * (0.4 + 0.6 * patchy))
-    lip = smooth(0.235, 0.25, v) * (1.0 - smooth(0.262, 0.28, v))
-    c = mix(c, c * 1.12 + np.array([0.02, 0.03, 0.02]), lip * 0.5 * patchy)
-    under = smooth(0.48, 0.66, v)
-    c = mix(c, mix(lum, c, 0.5) * np.array([0.74, 0.84, 0.86]) * 0.82, under)
-    c = mix((c * grey).sum(-1, keepdims=True), c, 0.58) * np.array([0.83, 0.91, 1.04])
-    out[..., :3] = np.clip(c, 0, 1) * 255.0
-    return out
-
-
 def left_end(cap: np.ndarray, at: int, seed: int) -> np.ndarray:
     rng = np.random.default_rng(seed)
-    src = turf(cap[:, at:at + W].astype(np.float32))
+    # (2026-11-13: the picture's own colours. turf.gdshader's light was baked here before the bend, line for line, and the
+    # ends drawn with plain ink: the strip's light moved on twice and the ends kept the old one (two yellow flames at the
+    # ends of every mat, then a pale band that stopped at them). That shader sorts the picture's colours into its tones
+    # now, whatever its rows, and draws the ends too: no copy of it to keep in step here.)
+    src = cap[:, at:at + W].astype(np.float32)
     ys = np.arange(H, dtype=np.float32)[:, None] * np.ones((1, W), np.float32)
     xs = np.arange(W, dtype=np.float32)[None, :] * np.ones((H, 1), np.float32)
     # the turf wrapped round the corner: left of the corner's centre each pixel reads the strip by its angle (the
@@ -94,15 +62,17 @@ def left_end(cap: np.ndarray, at: int, seed: int) -> np.ndarray:
     under = (xs < CX) & ~wrap
     recede = CX - RC * 0.9 + np.maximum(ys - CY, 0.0) * 0.8 + rng.uniform(-1.5, 1.5, H)[:, None]
     a *= np.where(under, smooth(recede - 2.0, recede + 2.0, xs) * (ys > CY), 1.0)
-    a *= np.where(wrap, 1.0 - smooth(THETA_MAX - 0.3, THETA_MAX + 0.02 + jag, theta) * (ys < CY + 2), 1.0)
+    # (not at the corner's centre itself, where the angle turns right round within a pixel: a slit one pixel high was
+    # cut there, which turf.gdshader's ink line drew as a small cross on the mat's face)
+    a *= np.where(wrap & (rho > 8.0), 1.0 - smooth(THETA_MAX - 0.3, THETA_MAX + 0.02 + jag, theta) * (ys < CY + 2), 1.0)
     # (2026-11-13, the director: "the ragged yellow bits at the two ends of the mat": round the corner the blades over the
     # walking line are left off, the band's clean rounded edge in the turf's own green; they stay where it joins the strip)
     a *= np.where(wrap, 1.0 - smooth(0.3, 0.75, theta) * smooth(RC + 1.0, RC + 3.5, rho), 1.0)
-    # into the strip under it, and nothing reaching the piece's bottom
-    a *= 1.0 - smooth(SOLID_TO, SOLID_TO + MELT, xs)
+    # nothing reaching the piece's bottom (into the strip under it: turf.gdshader's MELT_FROM, MELT_TO, on the screen: an
+    # alpha baked here was cut at its middle by that shader's crisp silhouette, a ruled end across the mat)
     a *= 1.0 - smooth(H - 14, H - 2, ys)
     out[..., 3] = a
-    # the outer face turns from the light a little (the strip's own colours, darker as it turns down)
+    # the outer face turns from the light (darker as it turns down: a tone lower in turf.gdshader's sorting)
     shade = 1.0 - 0.16 * smooth(0.9, THETA_MAX, np.where(xs < CX, theta, 0.0))
     out[..., :3] *= shade[..., None]
     return np.clip(out, 0, 255).astype(np.uint8)

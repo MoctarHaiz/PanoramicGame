@@ -94,6 +94,7 @@ const STRONG_HEALTH := 3
 const BANDIT_JUMP := 28.0 * KY  ## a jumper's leap: its feet rise ~87 units, over a ring thrown from his middle
 const DODGES := 1
 const DODGE_LOOK := 14  ## ticks ahead a jumper on the ground looks for a ring that would hit it
+const LAND_SLACK := 2.0  ## how near the top of its grass a bandit's feet count as on it (standing, or coming down)
 ## New (the user, 2026-11-10: "the interaction of the enemies in the world should be improved"): bandits read the
 ## ground ahead of them (_sense). The 2017 ones ran blind: 12 of the 31 in the level ran off a bank into a pool in
 ## plain view, and a wall slid them up its face on little hops (10 tiles of it at the tower and the tunnel). Now:
@@ -768,6 +769,15 @@ func _move_bandit(b: Bandit) -> bool:
 		b.x -= BANDIT_RUN
 	b.y += b.vy
 	b.vy += BANDIT_GRAVITY
+	# New (the owner, 2026-11-13: "Work on the gameplay now: collision"): a fall ends on the grass on the tick its feet
+	# reach it. They went a move into the ground first and were set back on it the tick after: a dip of up to a cell.
+	# Out of a ring's leap, which comes down over half a cell a tick, they went so deep that it read as a leap into a
+	# ledge from below: it sank into the ground, the wall rule threw it two cells a tick to the right and it hopped
+	# there for ever.
+	if b.vy > BANDIT_GRAVITY:
+		var onto := _find(bandit_rect(b), Level.Kind.TOP)
+		if onto.x >= 0 and feet <= onto.y * TILE + LAND_SLACK:
+			b.y = onto.y * TILE - BANDIT_SIZE.y / 2
 	if feet < SURFACE_Y and b.y + BANDIT_SIZE.y / 2 >= SURFACE_Y and water_at(b.x):
 		splashed.emit(b.x, false)
 		if b.hurt:  # New: a ring knocked it out of its leap into the pool: knocked out, his
@@ -781,13 +791,15 @@ func _move_bandit(b: Bandit) -> bool:
 
 ## The grass tile a bandit's box is on or in ((-1, -1): none). New: the 2017 snap stands it exactly on its grass,
 ## where the strict overlap missed it every other tick (it sank a hair, then was snapped back): standing there
-## counts, so it reads the ground ahead, dodges and is placed on every tick alike.
+## counts, so it reads the ground ahead, dodges and is placed on every tick alike. So does a fall or a leap that
+## has come down exactly onto its grass (_move_bandit ends a fall there; a ring's leap comes back to the height it
+## left to a hair): the strict overlap let it fall a move further, into the ground.
 func _grass_under(b: Bandit) -> Vector2i:
 	var r := bandit_rect(b)
 	var top := _find(r, Level.Kind.TOP)
-	if top.x < 0 and not b.leaping and b.vy >= 0.0 and b.vy <= BANDIT_GRAVITY * 1.01:
-		top = _find(Rect2(r.position.x, r.position.y + 2.0, r.size.x, r.size.y), Level.Kind.TOP)
-		if top.x >= 0 and absf(top.y * TILE - (b.y + BANDIT_SIZE.y / 2)) > 2.0:
+	if top.x < 0 and b.vy >= 0.0:
+		top = _find(Rect2(r.position.x, r.position.y + LAND_SLACK, r.size.x, r.size.y), Level.Kind.TOP)
+		if top.x >= 0 and absf(top.y * TILE - (b.y + BANDIT_SIZE.y / 2)) > LAND_SLACK:
 			top = Vector2i(-1, -1)  # (not the grass under its feet)
 	return top
 

@@ -16,7 +16,6 @@ The ground is drawn by src/game/terrain_view.gd in layers:
   underside.png   hanging roots and shadow under a cell open below, tiles in x
   hanging.png     (round 2) masses of earth and rock hanging under floating ledges, 4 variants
   tufts.png       one row of grass clumps and wild flowers that stand on tops (they sway)
-  front_grass.png short blades drawn in front of the runners' feet, tiles in x
   spires.png      three sandstone spires (96 x 560 units each) drawn for one-cell-wide walls
                   (the poles in the river) instead of their soil (tools/art/material.py)
 
@@ -872,41 +871,6 @@ def tufts() -> Image.Image:
     return dither_rgba(np.clip(rgb, 0, 255), al, rng)
 
 
-def front_grass() -> Image.Image:
-    """Blades seen in front of the runners' feet along a top, tiles in x: 512 x 24 units at 2 px.
-    The surface is 14 units below the top edge; blades rise from 8 units under it (where the
-    boots stand) and fade at their base into the grass band behind."""
-    w, h = 1024, int(24 * PX)
-    rng = np.random.default_rng(43)
-    ss = 3
-    img = Image.new("L", (w * ss, h * ss), 0)
-    tone = Image.new("L", (w * ss, h * ss), 0)
-    d, dt = ImageDraw.Draw(img), ImageDraw.Draw(tone)
-    base = (14 + 8) * PX
-    for _ in range(int(w * 0.16)):  # clumps of 3-6 blades, gaps between them
-        cx = rng.uniform(0, w)
-        for _ in range(int(rng.integers(3, 7))):
-            bx = (cx + rng.normal(0, 3 * PX)) * ss
-            hgt = rng.uniform(7, 20) * PX * ss
-            lean = rng.normal(0.35, 0.3) * hgt
-            bw = rng.uniform(0.9, 1.7) * PX * ss
-            t = int(rng.uniform(70, 255))
-            by = (base + rng.uniform(-2, 2) * PX) * ss
-            for ox in (-w * ss, 0, w * ss):
-                pts = [(bx + ox - bw, by), (bx + ox + bw, by), (bx + ox + lean * 0.6 + bw * 0.2, by - hgt * 0.6),
-                       (bx + ox + lean, by - hgt)]
-                d.polygon(pts, fill=255)
-                dt.polygon(pts, fill=t)
-    a = downsample(np.asarray(img, float) / 255, ss)
-    tn = downsample(np.asarray(tone, float) / 255, ss) / np.maximum(a, 1e-3)
-    yy = np.arange(h)[:, None] * np.ones((1, w))
-    up = np.clip((base - yy) / (18 * PX), 0, 1)
-    col = ramp(up, [(0, GRASS_DEEP), (0.35, GRASS_MID), (0.7, GRASS), (1, GRASS_HI)])
-    col = mix(col * 0.78, col, tn)
-    a *= smooth(base, base - 6 * PX, yy)  # the base melts into the band behind
-    return dither_rgba(np.clip(col, 0, 255), np.clip(a, 0, 1), rng)
-
-
 def main() -> None:
     which = set(sys.argv[1:])
 
@@ -937,7 +901,6 @@ def main() -> None:
         save(hanging(), "hanging.png")
     if want("tufts"):
         save(tufts(), "tufts.png")
-        save(front_grass(), "front_grass.png")
     print("terrain written")
 
 

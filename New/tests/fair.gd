@@ -1,19 +1,22 @@
 extends SceneTree
 ## How fair the level's bandits and water are, measured on the rules (for the gameplay review; not part of the suite):
-##   Godot --headless --path . -s tests/fair.gd -- [--level=FILE] [--fresh=on] [--out=FILE.json]
+##   Godot --headless --path . -s tests/fair.gd -- [--level=FILE] [--fresh=on] [--jumps=off] [--tap=N] [--out=FILE.json]
 ## A bot plays the level with no bandit in it; its input is kept in build/qa, keyed on the level's ground (moving a
 ## bandit keeps it; --fresh=on plays it again). That run is then played again:
 ## - with the level's bandits, him never answering and never dying: for each bandit, when it is first on screen, when and
-##   where its blow reaches him (on the ground, in the air, climbing, on the vine; how long after he landed), and its ring
-##   window: the ticks before that in which a ring thrown would have reached it (or made it leap). A blow with a short
-##   window, or one that lands in the air or just after a landing, is one the player could not answer;
+##   where its blow reaches him (on the ground, in the air, climbing, on the vine; how long after he landed), and its
+##   answer window: the ticks before that at which a player who starts to answer then, a ring at once and one every `tap`
+##   ticks after it, takes no blow from it (one ring reaching it is not an answer: a plain one takes two, a leaper leaps
+##   the first and comes on). A blow with a short window, or one that lands in the air or just after a landing, is one
+##   the player could not answer;
 ## - alone: for each jump, the take-off window (the ticks at which a jump still lands him where the bot's did) and how long
 ##   he has been on the ground when it closes: a narrow window soon after a landing is water as the owner put it: "juste after whe the hero jumps".
-## --level=FILE: that file as the level (tests/level_pack.gd). --out: the numbers as JSON too.
+## --level=FILE: that file as the level (tests/level_pack.gd). --jumps=off: the bandits only. --out: the numbers as JSON too.
 
 const LevelPack := preload("res://tests/level_pack.gd")
-const RING_LOOK := 70  ## ticks a ring thrown is followed
-const RING_EVERY := 2  ## a ring is tried every so many ticks
+const ANSWER_LOOK := 160  ## ticks an answer is followed
+var tap := 10  ## ticks between a player's rings: four a second (--tap=N: another pace)
+const RING_EVERY := 2  ## an answer is tried every so many ticks
 const BACK := 44  ## ticks before the bot's take-off a jump is tried from, and after it
 const ON := 24
 const SHORT := 16  ## ticks (0.4 s): a window under it can't be answered; under twice it, it is tight
@@ -26,8 +29,9 @@ func _initialize() -> void:
 			a[arg.substr(2, arg.find("=") - 2)] = arg.substr(arg.find("=") + 1)
 	if a.has("level"):
 		LevelPack.use(a.level)
+	tap = int(a.get("tap", tap))
 	var inputs := _path(a.get("fresh", "off") == "on")
-	var out := {"bandits": _bandits(inputs), "jumps": _jumps(inputs)}
+	var out := {"bandits": _bandits(inputs), "jumps": _jumps(inputs) if a.get("jumps", "on") == "on" else []}
 	if a.has("out"):
 		var f := FileAccess.open(a.out, FileAccess.WRITE)
 		if f:
@@ -120,7 +124,7 @@ func _bandits(inputs: Dictionary) -> Array:
 			elif row.touch < 0:
 				live = true
 		if live and w.ticks % RING_EVERY == 0:
-			for id: int in _ring_reaches(w, inputs):
+			for id: int in _answered(w, inputs):
 				var row: Dictionary = rows[id]
 				if row.touch < 0:
 					row.window += RING_EVERY
@@ -128,7 +132,7 @@ func _bandits(inputs: Dictionary) -> Array:
 						row.first_ring = w.ticks - row.wake
 	var list := rows.values()
 	list.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p.col < q.col)
-	print("\nbandit | start | kind   | seen at (he is)   | blow at (he is)          | after landing | ring window | verdict")
+	print("\nbandit | start | kind   | seen at (he is)   | blow at (he is)          | after landing | answer window | verdict")
 	var count := {"fair": 0, "tight": 0, "UNFAIR": 0, "no blow": 0, "not placed": 0}
 	for row: Dictionary in list:
 		row.verdict = _verdict(row)
@@ -138,7 +142,7 @@ func _bandits(inputs: Dictionary) -> Array:
 		var blow := "none (%s)" % ("holds at col %d" % row.held if row.held >= 0 and row.end == "" else row.end if row.end != "" else "runs on")
 		if row.touch >= 0:
 			blow = "col %3d %-6s dy %+4.0f%s" % [row.touch_col, row.touch_doing, row.dy, " (holding)" if row.held >= 0 else ""]
-		print("%6d | %5d | %-6s | col %3d %-6s    | %-24s | %-13s | %4.2f s      | %s" % [row.id, row.col, row.kind, row.wake_col,
+		print("%6d | %5d | %-6s | col %3d %-6s    | %-24s | %-13s | %4.2f s        | %s" % [row.id, row.col, row.kind, row.wake_col,
 				row.wake_doing, blow, "%.2f s" % (row.since_land * World.TICK) if row.touch >= 0 else "", row.window * World.TICK, row.verdict])
 	print("bandits: %d placed of %d; %s" % [list.size() - count["not placed"], list.size(), count])
 	return list
@@ -154,28 +158,33 @@ static func _verdict(row: Dictionary) -> String:
 	return "tight" if row.window < SHORT * 2 or row.since_land < SHORT * 2 else "fair"
 
 
-## The bandits a ring thrown now would reach before their blow reaches him (hit, or made to leap over it).
-func _ring_reaches(w: World, inputs: Dictionary) -> Array:
+## The bandits in play now whose blow never reaches him if the player starts to answer now: a ring now and one every
+## `tap` ticks until none of them is left. (2026-11-13: it counted a ring that reached a bandit or made it leap. A bandit
+## that leapt a ring then fell into the ground and was thrown back by the wall rule, so every leaper and strong one
+## measured fair on its first ring; with that rule closed they leap it and come on, as they should.)
+func _answered(w: World, inputs: Dictionary) -> Array:
 	var c := w.clone()
-	var got := []
-	var dodges := {}
+	var mine: Array[World.Bandit] = []
 	for b in c.bandits:
-		if b.active and not b.gone:
-			dodges[b.id] = b.dodges
-	c.bandit_hit.connect(func(b: World.Bandit, _out: bool) -> void:
-		if not b.touched_hero:
-			got.append(b.id))
-	c.throw()
-	for t in RING_LOOK:
+		if b.active and not b.gone and not b.touched_hero:
+			mine.append(b)
+	for t in ANSWER_LOOK:
 		_act(c, inputs)
+		if t % tap == 0:
+			c.throw()
 		c.lives = 99
+		c.mercy = 0
 		c.tick()
-		if t > 0 and c.rings.is_empty():
+		var open := false
+		for b in mine:
+			open = open or not (b.gone or b.touched_hero)
+		if not open or c.state != World.State.RUNNING:
 			break
-	for b in c.bandits:
-		if dodges.has(b.id) and b.dodges < dodges[b.id] and not b.touched_hero and b.id not in got:
-			got.append(b.id)
-	return got
+	var saved := []
+	for b in mine:
+		if not b.touched_hero:
+			saved.append(b.id)
+	return saved
 
 
 ## Every jump of the bot's run, alone in the level: its take-off window and the ground he had before it.

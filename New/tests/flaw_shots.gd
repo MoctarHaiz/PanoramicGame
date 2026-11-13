@@ -63,7 +63,6 @@ func _ready() -> void:
 	view._vine = VineView.new()
 	view._vine.view_width = Level.WIDTH
 	view.add_child(view._vine)
-	view.add_child(view._ground.front)
 	view._home.front.visible = false
 	view.add_child(view._home.front)
 	var span := Vector2(-12.0, Level.COLS + WorldView.EXTRA_COLUMNS) * Level.TILE

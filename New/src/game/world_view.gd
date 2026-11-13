@@ -99,7 +99,6 @@ func setup(w: World) -> void:
 	add_child(_actors)
 	_hero = HeroView.new()
 	_actors.add_child(_hero)
-	add_child(_ground.front)
 	w.landed.connect(_hero.landed)
 	w.jumped.connect(_hero.jumped)
 	w.thrown.connect(func(_r: World.Ring) -> void: _hero.threw())
@@ -402,7 +401,6 @@ func refresh(delta := 0.0) -> void:
 	_background.snap = _hero.swung_back() if world.hanging and world.state == World.State.RUNNING else 0.0
 	_level_root.position.x = -scroll
 	_keep_bobs_whole(scroll)
-	_ground.front.position.x = -scroll
 	_ground.ensure(scroll - view_left - 96.0, scroll - view_left + view_width + 96.0)
 	_ground.build_ahead(scroll - view_left + view_width)
 	if _ground.is_built():  # (round 24: a prop asks the ground where its painted top lies: PropView.lane)

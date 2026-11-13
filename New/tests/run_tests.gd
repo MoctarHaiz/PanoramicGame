@@ -363,25 +363,30 @@ func _test_bandits() -> void:
 		b.gone = true
 	for t in 30:
 		j.tick()
-	var jb := _bandit_ahead(j, 500.0)
+	var jb := _bandit_ahead(j, 600.0)
 	jb.jumper = true
 	jb.dodges = World.DODGES
+	for t in 5:  # (it drops onto its grass)
+		j.tick()
 	var struck := []
 	j.bandit_hit.connect(func(_b: World.Bandit, _out: bool) -> void: struck.append(j.ticks))
 	var leapt := false
+	# (2026-11-13) it comes down onto the grass it left, not a move into it: its fall is over half a cell a tick, and
+	# from deep in the rock the wall rule threw it two cells a tick to the right, where the next ring still found it
+	var stood := jb.y
+	var sank := 0.0
 	j.throw()
 	for t in 60:
 		j.tick()
 		leapt = leapt or jb.vy < -World.BANDIT_HOP
-		if leapt and j.rings.is_empty():
+		sank = maxf(sank, jb.y - stood)
+		if leapt and not jb.leaping:
 			break
-	var dodged := leapt and struck.is_empty() and j.rings.is_empty()
-	for t in 10:  # (it lands)
-		j.tick()
+	var dodged := leapt and struck.is_empty() and absf(jb.y - stood) < 0.01 and sank < 0.01
 	j.throw()
 	for t in 30:
 		j.tick()
-	_check(dodged and struck.size() == 1, "a jumper leaps over the first ring and the next one hits it (leapt %s, hits %s)" % [leapt, struck])
+	_check(dodged and struck.size() == 1, "a jumper leaps over the first ring, lands on the grass it left (%.1f into it) and the next one hits it (leapt %s, hits %s)" % [sank, leapt, struck])
 
 
 ## A bandit's club (drawn out in front of it) hurts him as it reaches him, not once its body is in

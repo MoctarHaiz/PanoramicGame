@@ -359,13 +359,46 @@ void fragment() {
 	float low_k = pillar_k * (1.0 - step(40.0, depth + to_foot));
 	pillar_k *= 1.0 - low_k;
 	if (low_k > 0.5) {
-		float shade_to = 19.0 + 5.0 * noise(from_left * 0.11 + pillar_id * 7.0);
-		vec3 lc = mix(vec3(0.36, 0.25, 0.3), vec3(0.6, 0.43, 0.39), smoothstep(shade_to - 0.5, shade_to + 0.5, depth));
-		lc *= 1.0 - 0.1 * step(0.55, noise(from_left * 0.045 + pillar_id));  // a slab or two a step darker
-		float crack_x = fract(from_left / 37.0 + hash(pillar_id * 2.3)) * 37.0;
-		float crack = (1.0 - smoothstep(0.5, 1.3, abs(crack_x - 18.0 - (depth - shade_to) * 0.35))) * step(shade_to, depth);
+		// (2026-11-13, later: one rock, not a slab: each side leans in to its top with a chip knocked out of it, its
+		// foot leaves the ground in places, and it has three planes of the one stone, lit toward the sun, the front,
+		// its far end a value down, their joints leaning; cracks and a few hatch strokes that thin to a point. The
+		// cells' own baked light is not drawn on it: it started again at every cell, a ruled seam down the step.)
+		float up = to_foot;  // units over the ground it stands on
+		float sid = pillar_id;
+		float lean_l = 1.0 + (1.5 + 4.0 * hash(sid * 1.7)) * smoothstep(0.0, 28.0, up)
+				+ (2.0 + 2.5 * hash(sid * 5.9)) * max(1.0 - abs(up - 5.0 - 8.0 * hash(sid * 3.3)) / 3.5, 0.0);
+		float lean_r = 1.0 + (1.5 + 4.0 * hash(sid * 2.9 + 4.0)) * smoothstep(0.0, 28.0, up)
+				+ (2.0 + 2.5 * hash(sid * 4.3 + 1.0)) * max(1.0 - abs(up - 5.0 - 8.0 * hash(sid * 6.1 + 2.0)) / 3.5, 0.0);
+		float gap = 2.2 * noise(from_left * 0.06 + sid * 3.0) * smoothstep(0.0, 6.0, min(from_left, from_right));
+		float inside = min(min(from_left - lean_l, from_right - lean_r), up - gap);
+		erode = 1.0 - smoothstep(-0.5, 0.5, inside);
+		side_d = 99.0;  // (its own ink and planes, none of a wall's)
+		lit_d = 99.0;
+		float joint_l = min(7.0 + 9.0 * hash(sid * 2.1), width * 0.28) + (up - 8.0) * mix(-0.5, 0.5, hash(sid * 8.3));
+		float joint_r = min(8.0 + 10.0 * hash(sid * 3.9 + 1.0), width * 0.3) + (up - 8.0) * mix(-0.5, 0.5, hash(sid * 6.7 + 3.0));
+		float lit_p = 1.0 - smoothstep(-0.4, 0.4, from_left - joint_l);
+		float far_p = 1.0 - smoothstep(-0.4, 0.4, from_right - joint_r);
+		vec3 lc = mix(mix(vec3(0.6, 0.43, 0.39), vec3(0.75, 0.57, 0.46), lit_p), vec3(0.46, 0.33, 0.33), far_p);
+		float shade_to = 15.5 + 4.0 * noise(from_left * 0.11 + sid * 7.0);
+		lc = mix(vec3(0.36, 0.25, 0.3), lc, smoothstep(shade_to - 0.5, shade_to + 0.5, depth));
+		// a crack to each stretch of it, each its own lean and length
+		float seg = from_left / 43.0 + hash(sid * 2.3);
+		float si = floor(seg);
+		float from_up = 2.0 + 6.0 * hash(si * 5.3 + sid);
+		float along = clamp((up - from_up) / (5.0 + 6.0 * hash(si * 9.1 + sid)), 0.0, 1.0);
+		float thick = 0.75 * sin(3.14159 * along);
+		float crack_x = (fract(seg) - 0.25 - 0.5 * hash(si * 7.7 + sid)) * 43.0 - (up - from_up) * mix(-0.55, 0.55, hash(si * 3.1 + sid * 1.3));
+		float crack = (1.0 - smoothstep(thick - 0.3, thick + 0.3, abs(crack_x))) * step(0.01, thick);
+		// its far plane hatched, as the ink shades a rock elsewhere
+		float hu = (from_right * 0.8 + up * 0.6) / 2.7;
+		float hl = clamp((up - 2.0) / (3.5 + 5.0 * hash(floor(hu) * 3.7 + sid)), 0.0, 1.0);
+		float hatch = (1.0 - smoothstep(0.1, 0.5, abs(fract(hu) - 0.5) * 2.7 - 0.5 * sin(3.14159 * hl) + 0.3))
+				* step(0.01, sin(3.14159 * hl)) * far_p * step(lean_r + 2.5, from_right);
+		// where the lit plane and the far one turn into the front, an ink line up from the ground, not all the way
+		float turn_l = (1.0 - smoothstep(0.3, 0.8, abs(from_left - joint_l))) * (1.0 - smoothstep(6.0, 11.0, up));
+		float turn_r = (1.0 - smoothstep(0.3, 0.8, abs(from_right - joint_r))) * (1.0 - smoothstep(9.0, 14.0, up));
 		c = lc;
-		ink = max(crack * 0.8, 1.0 - smoothstep(1.2, 2.2, to_foot));
+		ink = max(max(crack * 0.8, hatch * 0.7), max(max(turn_l * 0.6, turn_r * 0.85), 1.0 - smoothstep(1.1, 1.7, inside)));
 	}
 	if (pillar_k > 0.5) {
 		float pw = max(width - pel - per, 8.0);
@@ -497,9 +530,9 @@ void fragment() {
 	c = mix(c, murk * (0.7 + 0.5 * dot(c, vec3(0.33))), sub * by_water * 0.82);
 	// edges: the shape's light (R) and rim (B) kept as cel steps; ink (G and the eroded edge) thick
 	float l = shape.r - 0.5;
-	c = l > 0.0 ? mix(c, c * lit_colour * 1.35, step(0.12, l) * 0.8 * (1.0 - pillar_k)) : c * (1.0 - step(0.12, -l) * 0.3);  // (round 22: a pillar's planes are its own light)
-	c = mix(c, min(c * 1.3 + rim_colour * 0.1, vec3(1.0)), step(0.35, shape.b) * 0.5);
-	ink = max(ink, step(0.3, shape.g));
+	c = l > 0.0 ? mix(c, c * lit_colour * 1.35, step(0.12, l) * 0.8 * (1.0 - pillar_k) * (1.0 - low_k)) : c * (1.0 - step(0.12, -l) * 0.3 * (1.0 - low_k));  // (round 22: a pillar's planes are its own light; so are a low step's)
+	c = mix(c, min(c * 1.3 + rim_colour * 0.1, vec3(1.0)), step(0.35, shape.b) * 0.5 * (1.0 - low_k));
+	ink = max(ink, step(0.3, shape.g) * (1.0 - low_k));
 	float edge_line = (1.0 - smoothstep(mix(2.4, 2.2, pillar_k), mix(3.4, 3.2, pillar_k), side_d)) * step(side_d, 98.0);
 	float sun_edge = (1.0 - smoothstep(4.0, 5.0, lit_d)) * step(lit_d, 98.0) * (1.0 - edge_line);
 	c = mix(c, min(c * 1.45 + rim_colour * 0.2, vec3(1.0)), sun_edge * 0.7 * (1.0 - 0.6 * pillar_k));
