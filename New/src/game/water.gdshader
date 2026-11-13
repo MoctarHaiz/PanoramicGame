@@ -41,6 +41,13 @@ float noise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+// A noise along rows that flow into each other (u along the row, v counting rows): the next row's value comes in
+// smoothly, where floor(v) alone ran one row into the next in a square step.
+float rows(float u, float v, float apart) {
+	float k = floor(v);
+	return mix(noise(vec2(u, k * apart)), noise(vec2(u, (k + 1.0) * apart)), smoothstep(0.0, 1.0, fract(v)));
+}
+
 void fragment() {
 	vec2 p = UV * rect_size;
 	float x = p.x + x_offset;
@@ -64,7 +71,9 @@ void fragment() {
 	} else {
 		// Round 5: water in the hero's style: flat bands (the warm sky reflected in a light band under
 		// the surface, a mid teal, the deep blue), ripple dashes drifting in them, a foam line on top
-		float ripple = noise(vec2(x * 0.03 + t * 0.35, floor(d / 5.0) * 3.7));
+		// (2026-11-13, the same check: "ragged blocky breaks in the mid-water highlights": a row of ripples ran into the
+		// next in a square step: the rows flow into each other)
+		float ripple = rows(x * 0.03 + t * 0.35, d / 5.0, 3.7);
 		float band_y = d + (ripple - 0.5) * 5.0;
 		vec3 c = deep.rgb;
 		c = mix(c, mix(shallow.rgb, deep.rgb, 0.45), step(band_y, 32.0));
@@ -72,8 +81,9 @@ void fragment() {
 		// (round 10: the low sun's sky lies on the surface in a warm gold sheen, broken by the ripples)
 		vec3 sky_band = mix(sky_tint.rgb, vec3(1.0, 0.66, 0.36), 0.3);
 		float row = floor(d / 2.6);
-		float streak = smoothstep(0.48, 0.56, noise(vec2(x * 0.022 - t * 0.3 + row * 3.1, row * 1.7)))
-				* (1.0 - smoothstep(0.3, 0.5, abs(fract(d / 2.6) - 0.5) * 2.0 - 0.35));
+		// (2026-11-13: each streak was a rectangle: it thins to a point at both ends, a brush stroke)
+		float streak_in = 0.85 * smoothstep(0.48, 0.62, noise(vec2(x * 0.022 - t * 0.3 + row * 3.1, row * 1.7)));
+		float streak = 1.0 - smoothstep(streak_in - 0.3, streak_in, abs(fract(d / 2.6) - 0.5) * 2.0);
 		float sheen = streak * (1.0 - smoothstep(3.0, 16.0, d));
 		c = mix(c, sky_band, sheen * 0.7);
 		c *= mix(1.0, 0.8, smoothstep(6.0, 60.0, d));  // (round 6: deeper is darker within the bands; round 23: less)
@@ -93,7 +103,7 @@ void fragment() {
 		vec3 tinted = mix(c * (0.45 + 1.1 * luma), mirrored * vec3(0.8, 0.95, 1.0), 0.34);
 		c = mix(c, tinted, refl);
 		// round 23: the far bank's shade mirrored just under its waterline, its lower edge broken into ripple dashes
-		float shade_low = 5.0 + 3.0 * noise(vec2(x * 0.05 - t * 0.2, 1.0)) + (noise(vec2(x * 0.3 - t * 0.9, floor(d / 1.6))) - 0.5) * 4.0;
+		float shade_low = 5.0 + 3.0 * noise(vec2(x * 0.05 - t * 0.2, 1.0)) + (rows(x * 0.3 - t * 0.9, d / 1.6, 1.0) - 0.5) * 4.0;
 		c = mix(c, c * vec3(0.5, 0.55, 0.62), (1.0 - smoothstep(shade_low - 0.6, shade_low + 0.6, d)) * smoothstep(0.4, 1.4, d) * 0.85);
 		// light in the water: slanting shafts down from the surface, drifting
 		float shaft = smoothstep(0.55, 0.95, sin((x + d * 0.7) * 0.07 + noise(vec2(x * 0.01 + t * 0.15, 2.0)) * 5.0 + t * 0.4));
@@ -114,8 +124,12 @@ void fragment() {
 		c = mix(c, c * 1.18 + vec3(0.02, 0.05, 0.06), face * 0.45);
 		c = mix(c, mix(c, vec3(0.86, 0.95, 0.96), 0.7), on_crest * (1.0 - smoothstep(30.0, 70.0, d) * 0.5));
 		// ripple dashes: short light strokes along the bands, sliding with the current
-		float dash_row = fract(d / 7.0);
-		float dash = step(0.7, noise(vec2(x * 0.06 - t * 0.5, floor(d / 7.0) * 5.3))) * (1.0 - smoothstep(0.0, 0.18, abs(dash_row - 0.5)));
+		// (2026-11-13: "The ripple streaks sit in near-regular rows": their rows rise and fall along the pool, and each
+		// stroke thins to a point at both ends: it was a rectangle)
+		float dash_d = d + (noise(vec2(x * 0.013 + 3.0, 7.0)) - 0.5) * 7.0;
+		float dash_row = fract(dash_d / 7.0);
+		float dash_in = 0.2 * smoothstep(0.66, 0.8, noise(vec2(x * 0.06 - t * 0.5, floor(dash_d / 7.0) * 5.3)));
+		float dash = 1.0 - smoothstep(dash_in - 0.07, dash_in, abs(dash_row - 0.5));
 		c = mix(c, mix(c, vec3(1.0, 0.97, 0.9), 0.45), dash * (1.0 - smoothstep(10.0, 44.0, d)));
 		// round 8: the grassy banks mirrored just under the surface near them (the pool reads as water
 		// between banks, not a cyan box)
@@ -130,9 +144,13 @@ void fragment() {
 		vec2 fq = fract(q) - 0.5;
 		float star = smoothstep(0.32, 0.0, length(fq * vec2(1.0, 1.6)));
 		c += vec3(1.0, 0.97, 0.85) * step(0.9, h) * flash * star * (1.0 - smoothstep(2.0, 12.0, d));
-		float col = floor(x / 23.0);
-		float glint = step(0.8, hash(vec2(col, 9.0))) * (1.0 - smoothstep(0.0, 1.2, abs(fract(x / 23.0) - 0.5) * 23.0 - 0.6))
-				* smoothstep(3.0, 6.0, d) * (1.0 - smoothstep(10.0, 26.0 + 14.0 * hash(vec2(col, 4.0)), d))
+		// (2026-11-13, the owner: "flows in the mapping of the assest in the world": each was a ruled dotted line straight
+		// down the pool, up to 40 units long: in a still, a seam between two cells. It slides sideways with the ripples
+		// and is short: a streak of sky on the water)
+		float gx = x + wob * 1.6;
+		float col = floor(gx / 23.0);
+		float glint = step(0.8, hash(vec2(col, 9.0))) * (1.0 - smoothstep(0.0, 1.2, abs(fract(gx / 23.0) - 0.5) * 23.0 - 0.6))
+				* smoothstep(3.0, 6.0, d) * (1.0 - smoothstep(8.0, 13.0 + 7.0 * hash(vec2(col, 4.0)), d))
 				* step(0.5, fract(d / 3.0 + hash(vec2(col, 1.0)) - t * 0.6));
 		c = mix(c, vec3(0.92, 0.96, 0.94), glint * 0.5);
 		// the waterline: a thin wet line of sky under the far bank (no white rim along it), foam only in drifting patches
@@ -140,7 +158,11 @@ void fragment() {
 		float thick = 0.9 + 2.2 * patch + 0.6 * noise(vec2(x * 0.11 - t * 0.8, 4.2));
 		vec3 top_col = mix(mix(sky_band, vec3(0.62, 0.78, 0.8), 0.5), foam.rgb, patch * 0.75);
 		c = mix(c, top_col, (1.0 - smoothstep(thick - 0.5, thick + 0.5, d)) * mix(0.55, 1.0, patch));
-		float flecks = step(0.72, noise(vec2(x * 0.22 - t * 0.5, floor((d - thick) / 2.0) * 7.0))) * patch
+		// (2026-11-13, a blind check on the pool: "pixel-stair artefacts along the white foam line": the flecks were
+		// square blocks in rows two units tall: each thins to a point at both ends)
+		float fleck_row = fract((d - thick) / 2.0);
+		float fleck_in = 0.5 * smoothstep(0.64, 0.86, noise(vec2(x * 0.22 - t * 0.5, floor((d - thick) / 2.0) * 7.0)));
+		float flecks = (1.0 - smoothstep(fleck_in - 0.25, fleck_in, abs(fleck_row - 0.5))) * patch
 				* step(thick, d) * (1.0 - smoothstep(thick, thick + 6.0, d));
 		c = mix(c, foam.rgb, flecks * 0.6);
 		// banks: the earth slopes in under the water (flat, lit at its rim, an ink edge), foam curls at it

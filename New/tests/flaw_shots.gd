@@ -4,13 +4,18 @@ extends Node
 ## seams, cut sprites and pieces drawn in another language than their neighbours.
 ##
 ## Godot --path . res://tests/flaw_shots.tscn -- --out=build/flaws/before [--x0=-200] [--x1=25800]
-##     [--step=800] [--w=960] [--scale=2] [--y0=0]
+##     [--step=800] [--w=960] [--scale=2] [--y0=0] [--cells=on]
 ## Each window is --w units wide and the level's 640 tall, at --scale pixels a unit, saved as
 ## <out>/x<left>.png. --y0 is the window's top in level units (-180: the vine and the canopy over it).
+## --cells=on: the cells the rules test drawn over the pictures (Cells), to check each picture against
+## what it stands for: where he lands, what stops him, where the water is.
+## --editor=on: the level editor's own scene in the window (level_editor.tscn: its preview, its guides, its
+## tiles), as the 2D editor shows it at a zoom of --scale: what the person painting the level sees.
 
 
 func _ready() -> void:
-	var a := {"out": "build/flaws/shots", "x0": "-200", "x1": "25800", "step": "800", "w": "960", "scale": "2", "y0": "0"}
+	var a := {"out": "build/flaws/shots", "x0": "-200", "x1": "25800", "step": "800", "w": "960", "scale": "2", "y0": "0",
+			"cells": "off", "editor": "off"}
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--") and "=" in arg:
 			var kv := arg.substr(2).split("=", true, 1)
@@ -23,6 +28,15 @@ func _ready() -> void:
 	vp.transparent_bg = false
 	add_child(vp)
 	var level := Level.load_default()
+	if a.editor == "on":
+		var editor: Node2D = load("res://level_editor/level_editor.tscn").instantiate()
+		vp.add_child(editor)
+		editor.remove_child(editor._camera)  # (run as a scene, it has a camera: the window is placed here)
+		editor._camera.free()
+		for i in 40:  # (its preview is built a moment after the layer is filled)
+			await get_tree().process_frame
+		await _shoot(vp, a, k)
+		return
 	var view := WorldView.new()  # (assembled as the level editor's preview: level_editor.gd _rebuild())
 	view.world = World.new(level, false)
 	view.view_width = Level.WIDTH
@@ -61,6 +75,14 @@ func _ready() -> void:
 	view._background._process(0.0)
 	view._background.set_process(false)
 	view._vine.set_process(false)
+	if a.cells == "on":
+		var cells := Cells.new()
+		cells.level = level
+		view.add_child(cells)
+	await _shoot(vp, a, k)
+
+
+func _shoot(vp: SubViewport, a: Dictionary, k: float) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://" + a.out))
 	var x := float(a.x0)
 	while x < float(a.x1):
@@ -72,3 +94,28 @@ func _ready() -> void:
 		x += float(a.step)
 	print("flaw_shots: done")
 	get_tree().quit()
+
+
+## The level's cells as the rules meet them, over the pictures: green a grass top (its top edge is where
+## he and the bandits stand), brown a wall (SIDE_SHRINK smaller on its right and bottom, as they are
+## tested), light blue a pool's surface (World.SURFACE_Y), gold a Red Bob; every tenth column numbered.
+class Cells extends Node2D:
+	var level: Level
+
+	func _draw() -> void:
+		var t := Level.TILE
+		var font := ThemeDB.fallback_font
+		for c in Level.COLS:
+			if c % 10 == 0:
+				draw_string(font, Vector2(c * t + 2.0, 12.0), str(c), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(1, 1, 1, 0.9))
+			for r in Level.ROWS:
+				match level.kind_at(c, r):
+					Level.Kind.TOP:
+						draw_rect(Rect2(c * t, r * t, t, t), Color(0.3, 1.0, 0.3, 0.8), false, 1.5)
+						draw_line(Vector2(c * t, r * t), Vector2((c + 1) * t, r * t), Color(0.1, 1.0, 0.1), 2.5)
+					Level.Kind.SIDE:
+						draw_rect(Rect2(c * t, r * t, t - World.SIDE_SHRINK, t - World.SIDE_SHRINK), Color(0.85, 0.45, 0.2, 0.8), false, 1.5)
+					Level.Kind.WATER:
+						draw_line(Vector2(c * t, World.SURFACE_Y), Vector2((c + 1) * t, World.SURFACE_Y), Color(0.5, 0.9, 1.0), 2.5)
+					Level.Kind.BOB:
+						draw_rect(Rect2(c * t, r * t, t, t), Color(1.0, 0.8, 0.1, 0.9), false, 1.5)

@@ -109,9 +109,9 @@ func _test_speeds() -> void:
 func _test_level() -> void:
 	var l := Level.load_default()
 	_check(l.ids.size() == Level.COLS * Level.ROWS, "the map is 800 x 20 tiles")
-	_check(l.bobs_total == 104, "104 Red Bobs (found %d)" % l.bobs_total)
+	_check(l.bobs_total == 95, "95 Red Bobs (found %d)" % l.bobs_total)
 	_check(l.kind_at(0, 18) == Level.Kind.TOP, "the level starts on grass at row 18")
-	_check(l.kind_at(75, 18) == Level.Kind.WATER, "water at column 75")
+	_check(l.kind_at(76, 18) == Level.Kind.WATER, "water at column 76")
 	_check(l.kind_at(33, 8) == Level.Kind.TOP and l.kind_at(33, 12) == Level.Kind.SIDE, "a 10-tile wall at column 33")
 	_check(Level.kind_of(89) == Level.Kind.NONE, "ids above 85 draw nothing (old Tile.java)")
 	var bare := []
@@ -205,8 +205,11 @@ func _test_climb_wall() -> void:
 	_check(w.blocked and _near(w.scroll + w.x, level_x), "swiping right doesn't walk him through the wall")
 	var face := w.wall_ahead(w.x, w.y, 80.0, w.scroll)
 	_check(face > w.x and _near(face + w.scroll, 33 * 32.0), "views find the face of the wall he is pushing on")
-	# the tower is two tiles wide (columns 33 and 34): a bandit meets its far face
-	_check(_near(w.wall_behind(face + 100.0, w.y, 40.0, 40.0, w.scroll), face + 64.0), "and the face a bandit coming the other way meets")
+	# the tower is a few tiles wide (from column 33): a bandit meets its far face
+	var wide := 0
+	while w.level.kind_at(33 + wide, 12) == Level.Kind.SIDE:
+		wide += 1
+	_check(_near(w.wall_behind(face + wide * 32.0 + 36.0, w.y, 40.0, 40.0, w.scroll), face + wide * 32.0), "and the face a bandit coming the other way meets")
 	w.jump()
 	var on_top := false
 	var lift := 0.0
@@ -284,7 +287,16 @@ func _test_fall() -> void:
 		w.tick()
 		if w.hanging:
 			break
-	_check(w.state == World.State.RUNNING and w.lives == World.LIVES - 1, "a fall costs one life (%d left)" % w.lives)
+	# (2026-11-13: and in a pool four cells wide, where he springs back under its far bank: up through it onto its grass)
+	var n := _standing_world()
+	n.falls_cost_life = true
+	n.scroll = 76 * 32.0 - n.x
+	n.y = 380.0
+	n.on_ground = false
+	for i in 120:
+		n.tick()
+	_check(w.state == World.State.RUNNING and w.lives == World.LIVES - 1 and n.state == World.State.RUNNING and n.lives == World.LIVES - 1
+			and n.on_ground, "a fall costs one life, over the river and in a narrow pool (%d and %d left)" % [w.lives, n.lives])
 	_check(events == [&"splash", World.LIVES - 1, &"sprang", &"hung"], "splash, a life, the spring, the vine (%s)" % [events])
 	_check(w.hanging and w.mercy >= World.FALL_MERCY - 2, "back on the vine and still safe (%d ticks)" % w.mercy)
 	_check(w.x >= World.SPRING_X, "clear of the hearts in the corner (x=%.0f)" % w.x)
@@ -627,6 +639,8 @@ func _standing_world() -> World:
 
 ## Brings a bandit back `ahead` units in front of Panoramic, on his ground.
 func _bandit_ahead(w: World, ahead: float, index := 10) -> World.Bandit:
+	while w.bandits.size() <= index:  # (a level with few bandit cells)
+		w._add_bandit(w.bandits.size() + 1, 0.0, 0.0, false, false)
 	var b: World.Bandit = w.bandits[index]
 	b.gone = false
 	b.active = true
@@ -1688,7 +1702,7 @@ func _gp_collisions() -> void:
 ## appears at the window's edge only to drop into a pool, the others run as in 2017.
 func _gp_level_fixes() -> void:
 	var w := _standing_world()
-	w.scroll = 360 * 32.0 - w.x  # on the tunnel's floor (row 8), under its roof (row 3)
+	w.scroll = 360 * 32.0 - w.x  # on the tunnel's floor (row 8), under its roof (the bough, row 2)
 	w.y = 8 * 32 - 64.0
 	w.prev_y = w.y
 	w.ground_y = w.y
@@ -1700,9 +1714,31 @@ func _gp_level_fixes() -> void:
 	for i in 20:
 		w.tick()
 		highest = minf(highest, w.y)
-	_check(bumps.size() == 1 and highest - 64.0 >= 4 * 32.0 - 0.01 and not w.hanging and w.on_ground,
-			"in the tunnel a jump bumps the roof and comes down (head at %.0f, %d bumps)" % [highest - 64.0, bumps.size()])
-	_check(_near(w.ceiling_above(w.x, w.y - 64.0, w.scroll), 4 * 32.0) and w.ceiling_above(w.x, 400.0, 100.0 * 32.0 - w.x) < 0.0,
+	# (2026-11-13) a jumper has no room for its leap under the bough: the ring hits it. And the bough knocks him off the
+	# vine before he hangs in its wood: he drops onto the tunnel's floor
+	var low := _bandit_ahead(w, 400.0)
+	low.jumper = true
+	low.dodges = World.DODGES
+	w.throw()
+	var leapt_low := false
+	for i in 40:
+		w.tick()
+		leapt_low = leapt_low or low.vy < -World.BANDIT_HOP
+	var v := _standing_world()
+	v.scroll = 322 * 32.0 - v.x
+	v.y = 0.0
+	v.vy = 0.0
+	var off := [-1.0]
+	v.let_go.connect(func() -> void: off[0] = v.scroll + v.x)
+	v.tick()
+	var hung := v.hanging
+	for i in 80:
+		v.tick()
+	_check(bumps.size() == 1 and highest - 64.0 >= 3 * 32.0 - 0.01 and not w.hanging and w.on_ground and not leapt_low and low.health < World.BANDIT_HEALTH
+			and hung and off[0] > 330 * 32.0 and off[0] + 32.0 <= 334 * 32.0 + World.SCROLL_SPEED and v.on_ground and _near(v.y, 8 * 32 - 64.0),
+			"in the tunnel a jump bumps the roof and comes down (head at %.0f, %d bumps), a jumper can't leap a ring (%s), and the bough drops him from the vine onto its floor (let go at %.0f, y %.0f)"
+			% [highest - 64.0, bumps.size(), leapt_low, off[0] / 32.0, v.y])
+	_check(_near(w.ceiling_above(w.x, w.y - 64.0, w.scroll), 3 * 32.0) and w.ceiling_above(w.x, 400.0, 100.0 * 32.0 - w.x) < 0.0,
 			"the roof is found over him, open sky elsewhere")
 	var e := _standing_world()
 	e.scroll = World.SCROLL_END
@@ -1736,15 +1772,20 @@ func _gp_level_fixes() -> void:
 	_check(hops.is_empty() and n.rings.is_empty(), "by the doorway he only goes in: no hop, no ring at the hut")
 	var st := World.new()
 	st.state = World.State.WON
-	st.bobs = 68
-	_check(st.stars() == 3, "3 stars for 80 %% of the %d Red Bobs that can be taken alive (68), not all of them" % World.BOBS_REACHABLE)
-	st.bobs = 67
-	_check(st.stars() == 2, "and 2 for 67")
-	var b := World.new()
+	st.bobs = 64
+	_check(st.stars() == 3, "3 stars for 80 %% of the %d Red Bobs that can be taken alive (64), not all of them" % World.BOBS_REACHABLE)
+	st.bobs = 63
+	_check(st.stars() == 2, "and 2 for 63")
+	# (2026-11-13: the level says where its bandits start now, each at the end of a long flat run: they meet no pool.
+	# What bandits do at pools and walls is checked on the level without its bandit cells: the 2017 rule, one every
+	# 16 columns)
+	var bare := Level.load_default().copy()
+	bare.spawns = []
+	var b := World.new(bare.copy())
 	var drowned := b.bandits.filter(func(x: World.Bandit) -> bool: return x.gone)
 	# (2026-11-10) bandits read the ground: with the level scrolling by, none of the others runs into a pool any more
 	# (12 of 31 did): they leap the pools and walls in their way, or hold their bank as guards
-	var c := World.new()
+	var c := World.new(bare.copy())
 	c.mercy = 1 << 30
 	c.y = 5000.0  # (out of every blow's reach, and under every leap: none holds back for him)
 	var sunk := []
@@ -1765,7 +1806,7 @@ func _gp_level_fixes() -> void:
 			if x.gone and x.active and c.bandit_rect(x).position.y > World.VIEW_H and x.id not in sunk:
 				sunk.append(x.id)
 	# a ring on one in the middle of its leap over a pool knocks it out of the air: into the water, his knock-out
-	var k := World.new()
+	var k := World.new(bare.copy())
 	k.mercy = 1 << 30
 	k.y = 5000.0
 	var outs := []
@@ -1785,9 +1826,21 @@ func _gp_level_fixes() -> void:
 		k.ticks += 1
 		k._update_rings()
 		k._update_bandits()
-	_check(drowned.size() == 20 and sunk.is_empty() and leapt.size() >= 9 and guards.size() >= 6 and outs == [false, true] and k.knocked_out == 1,
-			"the 20 bandits with nowhere to stand aren't placed (%d); none of the others runs into a pool (%s): %d leap, %d hold a bank; one ringed over a pool drops in, knocked out (%s)"
-			% [drowned.size(), sunk, leapt.size(), guards.size(), outs])
+	# (2026-11-13) the level's own bandits: one for each cell painted in the level editor, each on its grass at the end of
+	# 24 flat columns: he meets it on ground he has run on for a second, never as he lands (tests/fair.gd measures it)
+	var own := World.new()
+	var short := []
+	for x: World.Bandit in own.bandits:
+		var col := floori(x.x / 32.0)
+		var row := roundi((x.y + World.BANDIT_SIZE.y / 2) / 32.0)
+		for at in range(col - 24, col + 1):
+			if x.gone or own.level.kind_at(at, row) != Level.Kind.TOP:
+				short.append(col)
+				break
+	_check(drowned.size() == 17 and sunk.is_empty() and leapt.size() >= 9 and guards.size() >= 6 and outs == [false, true] and k.knocked_out == 1
+			and own.bandits.size() == own.level.spawns.size() and own.bandits.size() >= 10 and short.is_empty(),
+			"spaced as in 2017, the 17 bandits with nowhere to stand aren't placed (%d); none of the others runs into a pool (%s): %d leap, %d hold a bank; one ringed over a pool drops in, knocked out (%s); the level's own %d bandits stand where its cells say, each after 24 flat columns (not: %s)"
+			% [drowned.size(), sunk, leapt.size(), guards.size(), outs, own.bandits.size(), short])
 	var odd := []
 	for x: World.Bandit in b.bandits:
 		if x.gone:
@@ -1805,9 +1858,13 @@ func _gp_level_fixes() -> void:
 	var read: String = editor.fill(file)
 	var same: bool = editor.level_text() == file
 	editor.tiles.set_cell(Vector2i(2, 0), 1, Vector2i(4, 0))  # a Red Bob brush: id 84 in the file
+	editor.tiles.set_cell(Vector2i(3, 0), 1, Vector2i(11, 0))  # a bandit brush: Level.BANDIT
 	var brushed: String = editor.level_text()
-	_check(read == "" and same and brushed.begins_with("-1,-1,84,-1,") and brushed.substr(9) == file.substr(9),
-			"the level editor's tiles give back level.txt byte for byte, a brush its 2017 id (%s)" % read)
+	# (2026-11-13) a level.txt changed outside the editor is taken in, but for the cells painted in the editor since
+	var both: PackedInt32Array = editor.merged(PackedInt32Array([1, 2, 3]), PackedInt32Array([1, 9, 5]), PackedInt32Array([1, 9, 3]))
+	_check(read == "" and same and brushed.begins_with("-1,-1,84,%d," % Level.BANDIT) and brushed.substr(12) == file.substr(12)
+			and both == PackedInt32Array([1, 2, 5]),
+			"the level editor's tiles give back level.txt byte for byte, a brush its id; a file changed outside is taken in, cells painted here kept (%s)" % read)
 	editor.free()
 
 

@@ -18,6 +18,17 @@ extends Node2D
 ## each writes its thing's id (BRUSHES). Cells read from the file keep their exact ids, so an
 ## untouched level is written back byte for byte. Run as a scene (F6), the same picture with a
 ## camera the arrow keys move (Shift: faster).
+##
+## Bandits (the owner, 2026-11-13: "propper positionning of the bandits in the whole world"): three brushes of
+## "Current world" say where a bandit starts and of which kind (Level.BANDIT, BANDIT_LEAPS, BANDIT_STRONG: ids over
+## the 2017 picture's, kept in level.txt as the others); it stands on the grass under its cell. The guides show
+## each one where it waits, and about where he meets it if it runs straight at him. A level with no bandit cell
+## keeps the 2017 rule (one every 16 columns): the guides show those.
+##
+## level.txt changed outside the editor while the scene is open (by hand, by a tool, by another session) is
+## taken in cell by cell (_merge()): a cell painted here since the layer was last in step with the file keeps
+## what was painted, every other cell takes the file's id; saving does the same first, so neither side's work is
+## written over.
 
 const PATH := Level.PATH
 const COLUMNS := 12  ## the 2017 picture's columns
@@ -37,10 +48,20 @@ const BRUSHES := [
 	[9, "rock"],
 	[31, "reeds"],
 	[43, "bush"],
+	[Level.BANDIT, "bandit"],
+	[Level.BANDIT_LEAPS, "bandit that leaps over a ring"],
+	[Level.BANDIT_STRONG, "strong bandit"],
 ]
 const REBUILD_DELAY := 300  ## ms after the last change before the preview is rebuilt
 const LOOK_EVERY := 150  ## ms between two looks at the layer for changes
 const PAN_SPEED := 1200.0  ## units a second the camera moves when run (F6)
+const FILE_LOOK := 1000  ## ms between two looks at level.txt for a change made outside the editor
+## The level the layer was last in step with, kept beside the editor's own files: a script reloaded while the scene
+## is open has lost what it knew, and the first merge needs it.
+const BASE_PATH := "res://.godot/level_editor_base.txt"
+## About where he meets a bandit that runs straight at him from its start: it is first in the window with him at the
+## window's left, then each runs at its pace.
+const MEET := (World.VIEW_W - World.MIN_X) * World.BANDIT_RUN / (World.BANDIT_RUN + World.SCROLL_SPEED)
 
 ## The level as the game draws it, under the tiles (off: just the tiles, if it is slow in the editor).
 @export var preview := true:
@@ -68,6 +89,11 @@ var _rebuild_at := -1  # msec time to rebuild it at (-1: none due)
 var _seen_cells := PackedByteArray()  # the layer's cells at the last look (TileMapLayer's `changed`
 var _look_at := 0  # signal doesn't come for painted cells: the layer is looked at instead)
 var _camera: Camera2D  # run as a scene only
+var _base := PackedInt32Array()  # level.txt's ids when the layer was last in step with it (_merge())
+var _file_time := 0  # ... and its modified time then
+var _file_look := 0
+var _bandits: Array[World.Bandit] = []  # the level's bandits as the rules place them (for the guides)
+var _guide_text := ""  # the level they were worked out from
 
 var tiles: TileMapLayer:
 	get:
@@ -95,6 +121,10 @@ func _notification(what: int) -> void:
 
 func _process(delta: float) -> void:
 	var now := Time.get_ticks_msec()
+	if _loaded and now >= _file_look and Engine.is_editor_hint():
+		_file_look = now + FILE_LOOK
+		if FileAccess.get_modified_time(PATH) != _file_time:
+			_merge()
 	if now >= _look_at:  # a change: the preview is rebuilt once it has stopped changing for a moment
 		_look_at = now + LOOK_EVERY
 		var cells := tiles.tile_map_data
@@ -125,6 +155,8 @@ func save() -> bool:
 	if not _loaded:
 		push_error("Level editor: %s was not loaded, so it is not saved (press Reload from level.txt)." % PATH)
 		return false
+	if FileAccess.get_modified_time(PATH) != _file_time:
+		_merge()  # (changed outside since the layer was filled: taken in first, not written over)
 	var text := level_text()
 	if text.is_empty():
 		return false
@@ -136,8 +168,101 @@ func save() -> bool:
 		return false
 	file.store_string(text)
 	file.close()
+	_in_step(text)
 	print("Level editor: saved %s." % PATH)
 	return true
+
+
+## The layer and level.txt hold the same level now (`text`): what the next merge starts from.
+func _in_step(text: String) -> void:
+	_base = _ids_of(text)
+	_file_time = FileAccess.get_modified_time(PATH)
+	if Engine.is_editor_hint():  # (run as a scene, it has painted nothing: the editor's own layer may be behind the file)
+		var file := FileAccess.open(BASE_PATH, FileAccess.WRITE)
+		if file:
+			file.store_string(text)
+
+
+## level.txt was changed outside the editor while the layer was open: its changes are taken into the layer cell by
+## cell. A cell painted here since the layer was last in step with the file (_base) keeps what was painted; every
+## other cell takes the file's id. Nothing is written: the next save writes the two together.
+func _merge() -> void:
+	var text := FileAccess.get_file_as_string(PATH)
+	var theirs := _ids_of(text)
+	var mine := _layer_ids(false)
+	_file_time = FileAccess.get_modified_time(PATH)
+	if theirs.is_empty() or mine.is_empty():  # (a file half written, or the layer emptied while the scene is saved)
+		return
+	if _base.size() != mine.size():  # (the script was reloaded with the scene open)
+		_base = _ids_of(FileAccess.get_file_as_string(BASE_PATH))
+		if _base.size() != mine.size():
+			_base = theirs.duplicate()  # (nothing known: everything in the layer counts as painted here)
+	var both := merged(theirs, mine, _base)
+	var taken := 0
+	var kept := 0
+	for i in mine.size():
+		if both[i] != mine[i]:
+			@warning_ignore("integer_division")
+			_set_id(Vector2i(i % Level.COLS, i / Level.COLS), both[i])
+			taken += 1
+		elif mine[i] != theirs[i]:
+			kept += 1
+	_base = theirs
+	var file := FileAccess.open(BASE_PATH, FileAccess.WRITE)
+	if file:
+		file.store_string(text)
+	if taken or kept:
+		print("Level editor: %s was changed outside: %d cells taken in, %d cells painted here kept." % [PATH, taken, kept])
+		queue_redraw()
+
+
+## What the layer's ids become when the file was changed outside the editor: each cell the file's (`theirs`) where the
+## layer (`mine`) is as it was last read or written (`base`), the layer's own where it was painted here since.
+static func merged(theirs: PackedInt32Array, mine: PackedInt32Array, base: PackedInt32Array) -> PackedInt32Array:
+	var out := mine.duplicate()
+	for i in mine.size():
+		if mine[i] == base[i]:
+			out[i] = theirs[i]
+	return out
+
+
+## The ids of a level.txt text, row after row; empty if it isn't 20 lines of 800 ids the editor has a tile for.
+func _ids_of(text: String) -> PackedInt32Array:
+	var ids := PackedInt32Array()
+	var lines := text.split("\n", false)
+	if lines.size() != Level.ROWS:
+		return ids
+	for line in lines:
+		var cells := line.split(",")
+		if cells.size() != Level.COLS:
+			return PackedInt32Array()
+		for cell in cells:
+			if not cell.is_valid_int() or _tile_of(cell.to_int()).x < -1:
+				return PackedInt32Array()
+			ids.append(cell.to_int())
+	return ids
+
+
+## The tile that stands for an id in the layer: (source, atlas column, atlas row); source -1 for an empty cell,
+## -2 for an id with no tile. The 2017 picture for its ids, a "Current world" brush for the ids over them.
+static func _tile_of(id: int) -> Vector3i:
+	if id == -1:
+		return Vector3i(-1, 0, 0)
+	if id >= 0 and id < IDS:
+		@warning_ignore("integer_division")
+		return Vector3i(0, id % COLUMNS, id / COLUMNS)
+	for i in BRUSHES.size():
+		if BRUSHES[i][0] == id:
+			return Vector3i(1, i, 0)
+	return Vector3i(-2, 0, 0)
+
+
+func _set_id(at: Vector2i, id: int) -> void:
+	var tile := _tile_of(id)
+	if tile.x < 0:
+		tiles.erase_cell(at)
+	else:
+		tiles.set_cell(at, tile.x, Vector2i(tile.y, tile.z))
 
 
 ## Puts the ids of a level.txt text in the layer (as 2017 tiles). Returns what is wrong with the text
@@ -152,17 +277,15 @@ func fill(text: String) -> String:
 		if cells.size() != Level.COLS:
 			return "a line of %d ids, not %d" % [cells.size(), Level.COLS]
 		for cell in cells:
-			if not cell.is_valid_int() or cell.to_int() < -1 or cell.to_int() >= IDS:
+			if not cell.is_valid_int() or _tile_of(cell.to_int()).x < -1:
 				return "\"%s\" is not a tile id" % cell
 		rows.append(cells)
 	tiles.clear()
 	for r in Level.ROWS:
 		for c in Level.COLS:
-			var id: int = rows[r][c].to_int()
-			if id >= 0:
-				@warning_ignore("integer_division")
-				tiles.set_cell(Vector2i(c, r), 0, Vector2i(id % COLUMNS, id / COLUMNS))
+			_set_id(Vector2i(c, r), rows[r][c].to_int())
 	_loaded = true
+	_in_step(text)
 	return ""
 
 
@@ -227,17 +350,24 @@ func _drop_preview() -> void:
 ## for the level (its backdrop, home, pools, props, ground, banks, Red Bobs and vine; no actors, no
 ## light grade), with the backdrop at scroll 0 stretched over the whole level and drawn once.
 func _rebuild() -> void:
-	if not preview or tiles.get_used_cells().is_empty():  # (emptied while the scene is saved: kept)
+	if tiles.get_used_cells().is_empty():  # (emptied while the scene is saved: kept)
 		return
 	var ids := _layer_ids(false)
 	if ids.is_empty():
 		return
 	var text := _text(ids)
+	var level := Level.new()
+	if text != _guide_text:  # the bandits as the rules place them in this level (for the guides)
+		level.parse(text)
+		_bandits = World.new(level).bandits
+		_guide_text = text
+		queue_redraw()
 	if _view and text == _view_text:
+		return
+	if not preview:
 		return
 	_drop_preview()
 	var t0 := Time.get_ticks_msec()
-	var level := Level.new()
 	level.parse(text)
 	var view := WorldView.new()
 	view.name = &"Preview"
@@ -286,8 +416,9 @@ func _rebuild() -> void:
 
 ## Guides over the preview (the layer and the preview show behind this node): the level's bounds,
 ## the low ground's grass row, a line at every play screen (960 units), the last screen and the x
-## where Panoramic is home, and where each bandit starts (World._init: it then drops to the ground
-## ahead of it).
+## where Panoramic is home, and each bandit (as the rules place it in this level: World._init) where it waits,
+## in its kind's colour (red a plain one, orange one that leaps a ring, violet a strong one; grey one with nowhere to
+## stand, which the game leaves out), with a line along its ground to about where he meets it (MEET).
 func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	var guide := Color(1, 1, 1, 0.5)
@@ -301,11 +432,19 @@ func _draw() -> void:
 	var home := World.SCROLL_END + World.HOME_X
 	draw_line(Vector2(home, 0), Vector2(home, Level.HEIGHT), Color(1, 0.8, 0.2, 0.8), -1)
 	draw_string(font, Vector2(home + 4, 30), "home", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 0.8, 0.2))
-	for i in range(1, World.BANDIT_COUNT + 1):  # (as World._init places them)
-		var x := i * Level.WIDTH / World.BANDIT_COUNT
-		if x < World.FIRST_BANDIT_X:
+	for b in _bandits:
+		var body := World.bandit_body(b)
+		if b.gone:  # (nowhere to stand: left out by the game)
+			var at := Vector2(b.x, minf(b.y, Level.HEIGHT - 3.0 * Level.TILE))
+			draw_rect(Rect2(at + body.position, body.size), Color(0.7, 0.7, 0.7, 0.8), false, 2.0)
+			draw_string(font, at + body.position - Vector2(0, 4), "no ground: left out", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.8, 0.8, 0.8))
 			continue
-		var colour := Color(0.8, 0.4, 1, 0.8) if World.is_strong(i) else Color(1, 0.4, 0.4, 0.8)
-		draw_rect(Rect2(Vector2(x, World.BANDIT_START_Y) - World.BANDIT_SIZE / 2, World.BANDIT_SIZE), colour, false, -1)
-		draw_string(font, Vector2(x - World.BANDIT_SIZE.x / 2, World.BANDIT_START_Y - World.BANDIT_SIZE.y / 2 - 4), str(i),
+		var colour := Color(0.75, 0.45, 1.0) if b.strong else Color(1.0, 0.62, 0.2) if b.jumper else Color(1.0, 0.35, 0.35)
+		var at := Vector2(b.wait_x, b.wait_y)
+		var feet := at.y + World.BANDIT_SIZE.y / 2
+		draw_rect(Rect2(at + body.position, body.size), Color(colour, 0.25))
+		draw_rect(Rect2(at + body.position, body.size), colour, false, 2.0)
+		draw_string(font, at + body.position - Vector2(0, 4), "strong" if b.strong else "leaps rings" if b.jumper else "bandit",
 				HORIZONTAL_ALIGNMENT_LEFT, -1, 12, colour)
+		draw_line(Vector2(at.x + body.position.x, feet - 3.0), Vector2(b.x - MEET, feet - 3.0), Color(colour, 0.6), 1.5)
+		draw_line(Vector2(b.x - MEET, feet - 22.0), Vector2(b.x - MEET, feet), colour, 2.0)

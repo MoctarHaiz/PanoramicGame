@@ -14,6 +14,7 @@ uniform float width = 2.5;  // texels
 uniform vec4 clear = vec4(0.0);  // round 21: x0, y0, x1, y1 (units); empty: none
 uniform float clear_soft = 16.0;
 uniform float turf = 0.0;  // round 23: 0..1
+uniform float fringe_trim = 0.0;  // narrow pillar ends: fade the long underside into the rock
 
 varying vec2 at;
 
@@ -52,4 +53,5 @@ void fragment() {
 		vec2 d = max(max(clear.xy - at, at - clear.zw), vec2(0.0));
 		COLOR.a *= smoothstep(0.0, clear_soft, max(d.x, d.y));
 	}
+	COLOR.a *= mix(1.0, 1.0 - smoothstep(0.43, 0.60, UV.y), fringe_trim);
 }

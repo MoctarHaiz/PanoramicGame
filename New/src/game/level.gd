@@ -13,6 +13,12 @@ const HEIGHT := ROWS * TILE  # 640 units
 const PATH := "res://assets/level/level.txt"
 const WATER_TOP := 4  ## old waterTop: the surface of a pool
 const WATER_BODY := 16  ## old water under the surface (drawn only)
+## New (the user, 2026-11-13: "propper positionning of the bandits in the whole world"): a cell that says a bandit starts
+## here, on the grass under it: a plain one, one that leaps over a ring coming at it, a strong one (it leaps rings too).
+## Drawn by nothing and solid for nothing, as every id over 85; painted in the level editor.
+const BANDIT := 96
+const BANDIT_LEAPS := 97
+const BANDIT_STRONG := 98
 
 enum Kind {
 	NONE,   ## empty (ids -1, 0 and 86+)
@@ -26,6 +32,9 @@ enum Kind {
 var ids := PackedInt32Array()
 var kinds := PackedByteArray()
 var bobs_total := 0
+## New: where the level's bandits start, by column: [column, row, id] for each bandit cell. Empty in a level with none:
+## World then places them as the 2017 game did, one every 16 columns.
+var spawns: Array = []
 
 
 static func load_default() -> Level:
@@ -53,6 +62,7 @@ func parse(text: String) -> void:
 	ids.fill(-1)
 	kinds.resize(COLS * ROWS)
 	kinds.fill(Kind.NONE)
+	spawns = []
 	var row := 0
 	for line in text.split("\n", false):
 		if line.begins_with("!") or row >= ROWS:
@@ -64,8 +74,11 @@ func parse(text: String) -> void:
 			var id := cell.to_int()
 			ids[row * COLS + col] = id
 			kinds[row * COLS + col] = kind_of(id)
+			if id >= BANDIT and id <= BANDIT_STRONG:
+				spawns.append([col, row, id])
 			col += 1
 		row += 1
+	spawns.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
 	_flood_pits()
 	bobs_total = kinds.count(Kind.BOB)
 
@@ -110,4 +123,5 @@ func copy() -> Level:
 	l.ids = ids.duplicate()
 	l.kinds = kinds.duplicate()
 	l.bobs_total = bobs_total
+	l.spawns = spawns  # (never changed after parse(): shared)
 	return l

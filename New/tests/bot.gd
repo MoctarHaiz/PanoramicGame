@@ -17,6 +17,8 @@ var rng := RandomNumberGenerator.new()
 ## A Red Bob the bot goes for above all (probes: can it be taken and survived?); (-1, -1): none.
 var target := Vector2i(-1, -1)
 var plans := PLANS
+## Whether it swipes right (tests/fair.gd: off, a player who stays where the run puts him: the furthest from what comes).
+var steps := true
 var _plan: Array = []  # [[tick offset, action], ...] of the plan being played
 var _plan_tick := 0
 
@@ -73,7 +75,9 @@ static func _bandit_ahead(w: World) -> bool:
 
 
 func _best_plan(w: World) -> Array:
-	var candidates: Array = [[], [[0, &"jump"]], [[0, &"down"]], [[0, &"right"]]]
+	var candidates: Array = [[], [[0, &"jump"]], [[0, &"down"]]]
+	if steps:
+		candidates.append([[0, &"right"]])
 	# Keep the rest of the current plan as a candidate, shifted to now.
 	var rest := []
 	for step: Array in _plan:
@@ -83,7 +87,7 @@ func _best_plan(w: World) -> Array:
 	while candidates.size() < plans:
 		var plan := []
 		for i in rng.randi_range(1, 3):
-			plan.append([rng.randi_range(0, HORIZON / 2), ACTIONS[rng.randi() % ACTIONS.size()]])
+			plan.append([rng.randi_range(0, HORIZON / 2), ACTIONS[rng.randi() % (ACTIONS.size() if steps else 2)]])
 		plan.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 		candidates.append(plan)
 	var best: Array = []

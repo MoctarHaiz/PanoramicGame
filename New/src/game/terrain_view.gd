@@ -234,7 +234,7 @@ func build(lvl: Level, first_col: int, end_col: int) -> void:
 	var sway := ShaderMaterial.new()
 	sway.shader = preload("res://src/game/sway.gdshader")
 	# (round 9: the masses over the soil: their top fades into the ledge, its underside line hidden)
-	for name: StringName in [&"soil", &"mass", &"spires", &"roots", &"caps", &"ends", &"tufts", &"foot", &"cast"]:
+	for name: StringName in [&"soil", &"mass", &"spires", &"roots", &"caps", &"pole_caps", &"ends", &"pole_ends", &"tufts", &"foot", &"cast"]:
 		var layer := Node2D.new()
 		layer.name = name
 		add_child(layer)
@@ -253,9 +253,17 @@ func build(lvl: Level, first_col: int, end_col: int) -> void:
 	var turf := ShaderMaterial.new()  # (2026-11-13: turf.gdshader: its lip olive-gold and broken, in the home's light)
 	turf.shader = preload("res://src/game/turf.gdshader")
 	_layers[&"caps"].material = turf
+	var pole_turf := ShaderMaterial.new()
+	pole_turf.shader = turf.shader
+	pole_turf.set_shader_parameter(&"fringe_trim", 1.0)
+	_layers[&"pole_caps"].material = pole_turf
 	# (2026-11-13: the ends are bent from the turf with its light baked in (tools/art/grass_ends_cap.py): lit again by
 	# their rows here, their blades turned into a smooth lime band)
 	_layers[&"ends"].material = ink
+	var pole_ink := ShaderMaterial.new()
+	pole_ink.shader = ink.shader
+	pole_ink.set_shader_parameter(&"fringe_trim", 1.0)
+	_layers[&"pole_ends"].material = pole_ink
 	_layers[&"front"] = front
 	_layers[&"front_cast"] = front.get_child(0)
 	# (round 24) the painted ground: its near half over the earth and the stacks' rock, under the turf's layers
@@ -294,7 +302,9 @@ func build(lvl: Level, first_col: int, end_col: int) -> void:
 	var textures := {
 		&"soil": load(DIR + "terrain_shape.png"),
 		&"roots": load(DIR + "roots.png"), &"caps": load(DIR + "grass_cap.png"),
-		&"ends": load(DIR + "grass_ends.png"), &"tufts": load(DIR + "tufts.png"),
+		&"pole_caps": load(DIR + "grass_cap.png"),
+		&"ends": load(DIR + "grass_ends.png"), &"pole_ends": load(DIR + "grass_ends.png"),
+		&"tufts": load(DIR + "tufts.png"),
 		&"front": load(DIR + "front_grass.png"), &"foot": soft_disc(), &"cast": cast_shade(),
 	}
 	textures[&"front_cast"] = textures[&"cast"]
@@ -429,6 +439,9 @@ func _cell(c: int, r: int, b: Dictionary) -> void:
 			b[&"front"].items.append(_front(c, x, y))
 	if not open_n or _kind(c, r) != Level.Kind.TOP:
 		return
+	var trim_grass := pole or _pillar_top(c, r)
+	var cap_layer: StringName = &"pole_caps" if trim_grass else &"caps"
+	var end_layer: StringName = &"pole_ends" if trim_grass else &"ends"
 	# (2026-11-13: a top running into a stack's side (a ledge against a river pinnacle) gets its rounded end there as at
 	# an open side: the stack's rock is narrower than its cell and the turf stopped square on it)
 	if not open_w and not pole and _stack_col(c - 1):
@@ -445,7 +458,7 @@ func _cell(c: int, r: int, b: Dictionary) -> void:
 	# the grass cap: a strip that runs on in level x; a cell with an open side gets a rounded end
 	# instead, which wraps the corner and fades into the next cell's strip
 	if not open_w and not open_e:
-		b[&"caps"].items.append(_lit(Rect2(x, y - CAP_ABOVE, T, CAP_H),
+		b[cap_layer].items.append(_lit(Rect2(x, y - CAP_ABOVE, T, CAP_H),
 				Rect2(_strip_x(c, x), 0, T * PX, CAP_H * PX), _grass_base(c)))
 	elif not (open_w and open_e):  # (2026-11-13: a stack two cells wide too: its top was the rock between two ends)
 		# round 20: the turf runs on under a rounded end, short of its corner (the end's curl hides where it
@@ -453,24 +466,24 @@ func _cell(c: int, r: int, b: Dictionary) -> void:
 		var inset := 10.0
 		var x0 := x + (inset if open_w else 0.0)
 		var w := T - inset
-		b[&"caps"].items.append(_lit(Rect2(x0, y - CAP_ABOVE, w, CAP_H),
+		b[cap_layer].items.append(_lit(Rect2(x0, y - CAP_ABOVE, w, CAP_H),
 				Rect2(_strip_x(c, x0), 0, w * PX, CAP_H * PX), _grass_base(c)))
 	var pole_top := pole and open_w and open_e  # round 19: a pillar's cap: a slim mat, no hat
 	if pole_top:  # (2026-11-13, the blind judge on the river pinnacles: "a saturated orange, soft-airbrushed rock with a
 		# lime tuft": the tuft of tufts.png and the slim band were two more grass languages): the turf of every top across
 		# it, its blades and band, with the rounded ends cut from the same turf on both sides
 		var inset := 7.0
-		b[&"caps"].items.append(_lit(Rect2(x + inset, y - CAP_ABOVE, T - inset * 2.0, CAP_H),
+		b[cap_layer].items.append(_lit(Rect2(x + inset, y - CAP_ABOVE, T - inset * 2.0, CAP_H),
 				Rect2(_strip_x(c, x + inset), 0, (T - inset * 2.0) * PX, CAP_H * PX), _grass_base(c)))
-		b[&"ends"].items.append(_lit(Rect2(x - END_OUT, y - CAP_ABOVE, END_W, END_H),
+		b[end_layer].items.append(_lit(Rect2(x - END_OUT, y - CAP_ABOVE, END_W, END_H),
 				Rect2(0, 0, END_W * PX, END_H * PX), Color.WHITE))
-		b[&"ends"].items.append(_lit(Rect2(x - END_FADE, y - CAP_ABOVE, END_W, END_H),
+		b[end_layer].items.append(_lit(Rect2(x - END_FADE, y - CAP_ABOVE, END_W, END_H),
 				Rect2(END_W * PX, 0, END_W * PX, END_H * PX), Color.WHITE))
 	elif open_w:
-		b[&"ends"].items.append(_lit(Rect2(x - END_OUT, y - CAP_ABOVE, END_W, END_H),
+		b[end_layer].items.append(_lit(Rect2(x - END_OUT, y - CAP_ABOVE, END_W, END_H),
 				Rect2(0, 0, END_W * PX, END_H * PX), Color.WHITE))
 	if open_e and not pole_top:
-		b[&"ends"].items.append(_lit(Rect2(x - END_FADE, y - CAP_ABOVE, END_W, END_H),
+		b[end_layer].items.append(_lit(Rect2(x - END_FADE, y - CAP_ABOVE, END_W, END_H),
 				Rect2(END_W * PX, 0, END_W * PX, END_H * PX), Color.WHITE))
 	if not open_w and not open_e:
 		# (2026-11-13, the judge: "repeated stones and roots below read as tiles": fewer roots, in runs that come and go)
@@ -544,7 +557,10 @@ func _lane(c: int, r: int, open_w: bool, open_e: bool, far: bool, b: Dictionary)
 	var left := Color(base * _home_light_at(x0), 0.0 if open_w else 1.0)
 	var right := Color(base * _home_light_at(x1), 0.0 if open_e else 1.0)
 	var size: Vector2 = _textures[&"lane"].get_size()
-	var src_x := fposmod(x0 * LANE_PX + _hash(floori(c / 24.0), 79, 27) * T * LANE_PX, size.x)
+	# (2026-11-13, the owner: "flows in the mapping of the assest in the world": the picture started again from another
+	# place every 24 cells, a ruled cut across the track and its tussocks at columns 24, 48, 72 ... of every long run;
+	# it runs on unbroken now, each row from its own place in the picture, which joins end to end)
+	var src_x := fposmod(x0 * LANE_PX + _hash(r, 79, 27) * T * LANE_PX, size.x)
 	var w := (x1 - x0) * LANE_PX
 	var below := LANE_BELOW if solid(c, r + 1) else LANE_LEDGE
 	b[&"lane"].items.append([Rect2(x0, y, x1 - x0, below), Rect2(src_x, LANE_ABOVE * LANE_PX, w, size.y - LANE_ABOVE * LANE_PX), left, right])
@@ -924,6 +940,26 @@ func _in_pole(c: int, r: int) -> bool:
 		return false
 	var span := _poles[c - _first_col + 1]
 	return span >= 0 and r >= (span % 10000) / 100 and r < span % 100
+
+
+## A tall, narrow painted pillar (up to six cells wide) also gets the softened cap: unlike a one-
+## or two-cell pole, it is drawn as terrain, but the full ragged cap hangs too far over its rock.
+func _pillar_top(c: int, r: int) -> bool:
+	if not solid(c, r) or solid(c, r - 1):
+		return false
+	var left := c
+	while left > 0 and solid(left - 1, r):
+		left -= 1
+	var right := c + 1
+	while right < Level.COLS and solid(right, r):
+		right += 1
+	if right - left > NARROW_CELLS:
+		return false
+	for depth in range(1, 4):
+		for col in range(left, right):
+			if not solid(col, r + depth):
+				return false
+	return true
 
 
 ## A wall one or two cells wide and at least two tall at the top of a column (a pole in the river,

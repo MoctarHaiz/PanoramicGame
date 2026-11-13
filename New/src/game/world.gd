@@ -67,6 +67,7 @@ const CLIMB_SPEED := 36.0  ## units per tick at most; slower near the top
 ## pit to the vine (safe while he rises and for a second after) and lets go over ground.
 const FALL_MERCY := 40  ## ticks of mercy after he is back on the vine
 const SPRING_X := 230.0  ## he springs back at least this far in (not under the hearts in the corner)
+const SPRING_THROUGH := 3  ## rows of rock he comes up through at most where a clearer column is near: a bank, not a wall or a pinnacle
 ## Hanging, the rules keep him at y 0 (half above the screen, as in 2017) but he is drawn hanging
 ## under the vine from his staff, his centre this far down (HeroView's hanging pose).
 const VINE_DRAW_Y := 92.0
@@ -74,6 +75,7 @@ const VINE_DRAW_Y := 92.0
 ## jumped up half his height before he fell). He lands about 2 ticks sooner. He throws from there
 ## too (the old rings flew along the top edge, through the HUD, and could hit nothing).
 const LET_GO_Y := VINE_DRAW_Y
+const HANG_AHEAD := 16.0  ## units before his hanging body a wall knocks him off the vine (a bough's end is drawn rounded, 14 past its cells)
 const VINE_EASE := 200.0  ## units: the end of a rise to the vine is drawn easing into the hang
 
 const BANDIT_SIZE := Vector2(48.0 * KX, 96.0 * KY)  ## old: bandit image 48 x 96 px, not scaled
@@ -205,10 +207,9 @@ const SEE_ABOVE := 24.0  ## units over his head
 const VINE_SEEN := -12.0  ## play y shown when the vine matters (it hangs at 0..8)
 
 ## Red Bobs that can't be taken alive (tests/probes.gd --probe=bobs, falls_cost_life off): over the
-## river after the pillars a drop is fatal; over the island's left end getting off again takes 8
-## swipes right in one jump. For views: drawn as out of reach (is_risky_bob()). Positions kept.
+## river after the pillars a drop is fatal. For views: drawn as out of reach (is_risky_bob()). Positions kept.
+## (2026-11-13: the four over the island's left end are off the list: there is ground under them now)
 const RISKY_BOBS: Array[Vector2i] = [
-	Vector2i(201, 17), Vector2i(202, 16), Vector2i(202, 17), Vector2i(203, 16),
 	Vector2i(596, 12), Vector2i(597, 12), Vector2i(607, 12), Vector2i(608, 12), Vector2i(609, 12),
 	Vector2i(610, 12), Vector2i(611, 12), Vector2i(612, 12), Vector2i(613, 12), Vector2i(614, 12),
 	Vector2i(619, 12), Vector2i(621, 12), Vector2i(622, 12), Vector2i(624, 12), Vector2i(625, 12),
@@ -324,6 +325,7 @@ var _actions: Array[StringName] = []
 var _next_id := 0
 var _air_ticks := 99
 var _jump_buffer := 0  # ticks left of a jump asked for in the air
+var _springing := false  # out of the pit, on his way back up (_fall): no ceiling stops him
 var _climb_to := 0.0  # the y he is climbing up to
 var _home_pace := SCROLL_SPEED  # units a tick on the run home
 var _since_land := 0  # ticks since he last touched down
@@ -341,21 +343,37 @@ func _init(map: Level = null, with_bandits := true) -> void:
 	level = map if map else Level.load_default()
 	if not with_bandits:  # (a clone copies them)
 		return
-	for i in range(1, BANDIT_COUNT + 1):
-		if i * Level.WIDTH / BANDIT_COUNT < FIRST_BANDIT_X:
-			continue
-		var b := Bandit.new()
-		b.x = i * Level.WIDTH / BANDIT_COUNT
-		b.y = BANDIT_START_Y
-		b.prev_x = b.x
-		b.prev_y = b.y
-		b.id = i
-		b.strong = is_strong(i)
-		b.jumper = b.strong or posmod(i, 3) == 0
-		b.dodges = DODGES if b.jumper else 0
-		b.health = STRONG_HEALTH if b.strong else BANDIT_HEALTH
-		bandits.append(b)
+	# New (the user, 2026-11-13: "propper positionning of the bandits in the whole world ... sometimes they are juste
+	# after whe the hero jumps"): the level says where each bandit starts and of which kind (Level.spawns: cells painted in
+	# the level editor), each standing on the grass under its cell: on a ledge or a roof as well as on the low ground.
+	# A level with no such cell keeps the 2017 rule: one every LEVEL_WIDTH / 50, three tiles over the bottom.
+	if not level.spawns.is_empty():
+		for s: Array in level.spawns:
+			var top: int = s[1]
+			while top < Level.ROWS and level.kind_at(s[0], top) != Level.Kind.TOP:
+				top += 1
+			_add_bandit(bandits.size() + 1, (s[0] + 0.5) * TILE, top * TILE - BANDIT_SIZE.y / 2, s[2] == Level.BANDIT_STRONG,
+					s[2] != Level.BANDIT)
+			bandits[-1].gone = top >= Level.ROWS  # (no grass under its cell: not placed)
+	else:
+		for i in range(1, BANDIT_COUNT + 1):
+			if i * Level.WIDTH / BANDIT_COUNT >= FIRST_BANDIT_X:
+				_add_bandit(i, i * Level.WIDTH / BANDIT_COUNT, BANDIT_START_Y, is_strong(i), is_strong(i) or posmod(i, 3) == 0)
 	_place_bandits()
+
+
+func _add_bandit(id: int, at_x: float, at_y: float, strong: bool, jumper: bool) -> void:
+	var b := Bandit.new()
+	b.x = at_x
+	b.y = at_y
+	b.prev_x = b.x
+	b.prev_y = b.y
+	b.id = id
+	b.strong = strong
+	b.jumper = jumper
+	b.dodges = DODGES if b.jumper else 0
+	b.health = STRONG_HEALTH if b.strong else BANDIT_HEALTH
+	bandits.append(b)
 
 
 ## New: whether the bandit with this id is of the strong kind: about 3 in 10, scattered along the level.
@@ -372,6 +390,8 @@ static func is_strong(id: int) -> bool:
 func _place_bandits() -> void:
 	var at := scroll
 	for b in bandits:
+		if b.gone:
+			continue
 		scroll = b.x - VIEW_W  # (the moment it comes into the window)
 		var trial := b.copy()
 		var lands := false
@@ -600,13 +620,14 @@ func _update_hero() -> void:
 			hanging = true
 			hung.emit()
 		jumping = false
+		_springing = false
 		y = 0.0
 		vy = 0.0
 	else:
 		var head := y - HERO_SIZE.y / 2
 		y += vy
 		vy += GRAVITY
-		var ceiling := ceiling_above(x, head, scroll) if vy < GRAVITY else -1.0
+		var ceiling := ceiling_above(x, head, scroll) if vy < GRAVITY and not _springing else -1.0
 		if ceiling >= 0.0 and y - HERO_SIZE.y / 2 < ceiling:  # New: the 2017 rules let him rise through it
 			y = ceiling + HERO_SIZE.y / 2
 			vy = 0.0
@@ -630,6 +651,10 @@ func _fall() -> void:
 		return
 	fell.emit(lives)
 	x = maxf(x, SPRING_X)
+	for on in 4:  # (2026-11-13: not up through a wall or a pinnacle's whole height: the nearest column on that is clear of one)
+		if _rock_rows(x + on * TILE) <= SPRING_THROUGH:
+			x += on * TILE
+			break
 	prev_x = x
 	# from below the screen, just fast enough to reach the top (position first, then speed: the
 	# old integration rises v²/2g + v/2)
@@ -639,8 +664,27 @@ func _fall() -> void:
 	crouching = false
 	climbing = false
 	_jump_buffer = 0
+	# New (the user, 2026-11-13: "Work on the gameplay now: collision"): he springs back SPRING_X in, and the level has
+	# scrolled on while he sank: out of a pool a few cells wide that is under its far bank, where the ceiling rule
+	# (_update_hero) held him under the screen: a second fall the next tick, a third, the run over for one slip. No
+	# ceiling stops the spring: he comes up through the bank and pulls himself onto its grass (_collide_hero's climb),
+	# or rises to the vine where nothing stands over him.
+	_springing = true
 	mercy = ceili(-vy / GRAVITY) + FALL_MERCY
 	sprang.emit()
+
+
+## The rows of rock (grass tops and walls) in the columns his chest spans at screen x `at_x`: what a spring out of the
+## pit there comes up through.
+func _rock_rows(at_x: float) -> int:
+	var most := 0
+	for c in range(floori((scroll + at_x - HERO_SIZE.x / 4) / TILE), floori((scroll + at_x + HERO_SIZE.x / 4 - 0.01) / TILE) + 1):
+		var n := 0
+		for r in Level.ROWS:
+			if level.kind_at(c, r) in [Level.Kind.TOP, Level.Kind.SIDE]:
+				n += 1
+		most = maxi(most, n)
+	return most
 
 
 ## A pool's surface at level x?
@@ -1013,6 +1057,12 @@ func _ring_meets(b: Bandit, ground: float, vy0: float) -> bool:
 			var roof := _find(body, Level.Kind.TOP, 0.0, sc)
 			if roof.x >= 0 and by + BANDIT_SIZE.y / 2 > roof.y * TILE + TILE / 2.0:
 				return true
+			# (2026-11-13) nor under a bough or a wall's foot: its body as drawn would rise into it (in the tunnel a
+			# jumper's head went through the bough over it)
+			var drawn := bandit_body(b)
+			if by < ground and _find(Rect2(bx - sc + drawn.position.x, by + drawn.position.y, drawn.size.x, drawn.size.y),
+					Level.Kind.SIDE, 0.0, sc).x >= 0:
+				return true
 	return false
 
 
@@ -1029,6 +1079,12 @@ func _collide_hero() -> void:
 		_air_ticks += 1
 	on_ground = _air_ticks <= 1
 
+	# New (the user, 2026-11-13: "Work on the gameplay now: collision"): hanging, the rules hold him at y 0, over every
+	# wall, while he is drawn under the vine: along the bough over the tunnel he hung through its wood, and letting go
+	# there he fell through it. A wall in the way of his body as drawn knocks him off the vine before it: he drops to
+	# what lies under him there.
+	if hanging and _find(hang_rect(), Level.Kind.SIDE, SIDE_SHRINK).x >= 0:
+		_let_go()
 	var wall := _find(chest_rect(), Level.Kind.SIDE, SIDE_SHRINK)
 	if wall.x < 0:
 		wall = _find(feet_rect(), Level.Kind.SIDE, SIDE_SHRINK)
@@ -1071,6 +1127,7 @@ func _land(stand: float) -> void:
 		land_speed = 0.0 if climbing else maxf(vy, 0.0)
 	climbing = false
 	jumping = false
+	_springing = false
 	vy = 0.0
 	y = stand
 	ground_y = y
@@ -1111,6 +1168,12 @@ func chest_rect() -> Rect2:
 
 func feet_rect() -> Rect2:
 	return Rect2(x - HERO_SIZE.x / 4, y, HERO_SIZE.x / 2, HERO_SIZE.y / 2)
+
+
+## New: his body as drawn hanging under the vine (VINE_DRAW_Y), and HANG_AHEAD units before it: what a wall up there
+## knocks off the vine (_collide_hero).
+func hang_rect() -> Rect2:
+	return Rect2(x - HERO_SIZE.x / 2, VINE_DRAW_Y - HERO_SIZE.y / 2, HERO_SIZE.x + HANG_AHEAD, HERO_SIZE.y)
 
 
 ## A bandit's box in the play window.
@@ -1538,11 +1601,10 @@ func progress() -> float:
 	return clampf(scroll / SCROLL_END, 0.0, 1.0)
 
 
-## New: of the 104 Red Bobs only 84 can be taken alive (tests/probes.gd --probe=bobs): 16 hang over
-## the river after the pillars (row 12, cols 596-628: the drop is fatal) and 4 over the left end
-## of the island at cols 201-203 need 8 swipes right in one jump to get off it again. 80 % of all
-## 104 asked for every one of the 84, without a hit: no player's 3 stars.
-const BOBS_REACHABLE := 84
+## New: of the 95 Red Bobs only 79 can be taken alive (tests/probes.gd --probe=bobs): 16 hang over
+## the river after the pillars (row 12, cols 596-628: the drop is fatal). 80 % of all 95 asked for
+## 76 of the 79, without a hit: nearly no player's 3 stars. (84 of 104 until the level of 2026-11-13.)
+const BOBS_REACHABLE := 79
 
 
 ## Stars for a finished level: 1 for getting home, 1 for half the Red Bobs he can take, 1 for 80 %
@@ -1559,7 +1621,7 @@ func clone() -> World:
 	var w := World.new(level.copy(), false)
 	w.state = state; w.ticks = ticks; w.scroll = scroll; w.blocked = blocked; w.at_end = at_end
 	w.x = x; w.y = y; w.vy = vy; w.jumping = jumping; w.crouching = crouching; w.hanging = hanging
-	w.on_ground = on_ground; w.ground_y = ground_y; w._air_ticks = _air_ticks; w._jump_buffer = _jump_buffer; w.lives = lives; w.cover = cover; w.mercy = mercy; w.bobs = bobs
+	w.on_ground = on_ground; w.ground_y = ground_y; w._air_ticks = _air_ticks; w._jump_buffer = _jump_buffer; w._springing = _springing; w.lives = lives; w.cover = cover; w.mercy = mercy; w.bobs = bobs
 	w.climbing = climbing; w._climb_to = _climb_to; w.land_speed = land_speed; w.falls = falls; w._home_pace = _home_pace
 	w._since_land = _since_land; w._phase = _phase; w._phase_tick = _phase_tick; w._jump_tick = _jump_tick; w.end_time = end_time
 	w.prev_x = prev_x; w.prev_y = prev_y; w.prev_scroll = prev_scroll; w.alpha = alpha; w._time = _time

@@ -1,10 +1,12 @@
 """The level editor's brushes in the game's current look: level_editor/brushes.png, one 32 px icon a
 thing the game draws, in one row, in the order of BRUSHES in level_editor/level_editor.gd (each icon
 writes that thing's 2017 id into level.txt). Made from the game's own pictures; the water is drawn
-by a shader in the game, so its two icons are painted here in its colours.
+by a shader in the game, so its two icons are painted here in its colours. The last three say where a
+bandit starts (Level.BANDIT, BANDIT_LEAPS, BANDIT_STRONG): the bandit waiting, on its guide's colour.
 
     python3 tools/art/level_brushes.py   (from New/)
 """
+import json
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -12,6 +14,7 @@ from PIL import Image, ImageDraw
 NEW = Path(__file__).resolve().parents[2]
 WORLD = NEW / "assets/art/world"
 BOB = NEW / "assets/art/bob/bob.png"
+BANDIT = NEW / "assets/art/bandit"
 OUT = NEW / "level_editor/brushes.png"
 CELL = 32
 
@@ -62,6 +65,20 @@ def bob() -> Image.Image:
         (CELL, CELL), Image.AFFINE, (1, 0, 0, 0, 1, 2))  # (lifted to the middle of the cell)
 
 
+def bandit(sheet: str, colour: tuple, leaps: bool) -> Image.Image:
+    """A bandit's start: the bandit as it waits, on a tile of its guide's colour (level_editor.gd's _draw());
+    one that leaps over a ring has a chevron over its head."""
+    frames = json.loads((BANDIT / f"{sheet}.json").read_text())
+    x, y, w, h = frames["frames"][frames["wait"]][:4]
+    cell = Image.new("RGBA", (CELL, CELL))
+    d = ImageDraw.Draw(cell)
+    d.rounded_rectangle([0, 0, CELL - 1, CELL - 1], 6, fill=(*colour, 110), outline=(*colour, 255), width=2)
+    cell.alpha_composite(fit(Image.open(BANDIT / f"{sheet}.png").crop((x, y, x + w, y + h)), CELL - 4), (0, -2))
+    if leaps:
+        d.line([(3, 11), (8, 5), (13, 11)], fill=(255, 255, 255, 255), width=2)
+    return cell
+
+
 def main() -> None:
     icons = [
         grass_top(),  # grass top
@@ -75,6 +92,9 @@ def main() -> None:
         fit(Image.open(WORLD / "prop_rock_a.png")),  # rock
         fit(Image.open(WORLD / "prop_reeds.png")),  # reeds
         fit(Image.open(WORLD / "prop_bush_a.png")),  # bush
+        bandit("bandit", (255, 89, 89), False),  # bandit
+        bandit("bandit", (255, 158, 51), True),  # bandit that leaps over a ring
+        bandit("bandit_strong", (191, 115, 255), True),  # strong bandit (it leaps rings too)
     ]
     sheet = Image.new("RGBA", (CELL * len(icons), CELL))
     for i, icon in enumerate(icons):

@@ -8,6 +8,7 @@ shader_type canvas_item;
 
 uniform vec4 ink_colour : source_color = vec4(0.14, 0.07, 0.07, 1.0);
 uniform float width = 2.6;  // texels
+uniform float fringe_trim = 0.0;  // narrow pillar caps: fade the long underside into the rock
 
 varying vec2 at;
 varying vec4 drawn;  // the colour it is drawn with (the home's light), applied after the turf's own light
@@ -67,5 +68,6 @@ void fragment() {
 	// value and the hue of the plain's shade; the lane is read from its ink line and its dark underside)
 	c = mix(vec3(dot(c, vec3(0.3, 0.59, 0.11))), c, 0.58) * vec3(0.83, 0.91, 1.04);
 	c = mix(c, ink_colour.rgb, edge * 0.85);
+	a *= mix(1.0, 1.0 - smoothstep(0.43, 0.60, UV.y), fringe_trim);
 	COLOR = vec4(c * drawn.rgb, a * drawn.a);
 }

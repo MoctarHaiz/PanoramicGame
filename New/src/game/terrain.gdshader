@@ -348,6 +348,25 @@ void fragment() {
 	// undercut); moss dripping from the cap and the shelves, lichen on the sunny planes, the sandstone's beds as
 	// soft tone only (no ink lines)
 	float pillar_k = narrow * (1.0 - floating);
+	// (2026-11-13, the owner: "flows in the mapping of the assest in the world": a step one cell high standing on the
+	// ground, as before the river's stairs, was painted as a pillar: with no room under its cap rock all of it lay in
+	// the black of the cap's occlusion, over a pale slab. It is a low outcrop of the ledges' sandstone, in two cel
+	// tones: the mat's shade down to a broken edge, its face under that, a few ink cracks, an ink line where it
+	// stands on the ground. Two redraws lost a blind check of the three to this one the same day: a course of stones
+	// with lit edges ("three separate boxes or tiles, or a drawer front") and planes cut by leaning joints and bed
+	// lines ("a brick wall, crate or masonry, not a natural rock"). What it still lacks, by that check: "the
+	// irregular silhouette, chipped corners or hatching of the rocks elsewhere".)
+	float low_k = pillar_k * (1.0 - step(40.0, depth + to_foot));
+	pillar_k *= 1.0 - low_k;
+	if (low_k > 0.5) {
+		float shade_to = 19.0 + 5.0 * noise(from_left * 0.11 + pillar_id * 7.0);
+		vec3 lc = mix(vec3(0.36, 0.25, 0.3), vec3(0.6, 0.43, 0.39), smoothstep(shade_to - 0.5, shade_to + 0.5, depth));
+		lc *= 1.0 - 0.1 * step(0.55, noise(from_left * 0.045 + pillar_id));  // a slab or two a step darker
+		float crack_x = fract(from_left / 37.0 + hash(pillar_id * 2.3)) * 37.0;
+		float crack = (1.0 - smoothstep(0.5, 1.3, abs(crack_x - 18.0 - (depth - shade_to) * 0.35))) * step(shade_to, depth);
+		c = lc;
+		ink = max(crack * 0.8, 1.0 - smoothstep(1.2, 2.2, to_foot));
+	}
 	if (pillar_k > 0.5) {
 		float pw = max(width - pel - per, 8.0);
 		float ue = clamp((from_left - pel) / pw, 0.0, 1.0);

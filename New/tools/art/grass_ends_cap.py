@@ -37,26 +37,36 @@ def smooth(a, b, x):
     return t * t * (3 - 2 * t)
 
 
+def mix(a, b, k):
+    return a + (b - a) * k
+
+
 def turf(src: np.ndarray) -> np.ndarray:
-    """the turf's light (turf.gdshader; ink.gdshader's `turf` before), baked before the bend: the strip gets it by its rows on screen, so a
-    bent end drawn with it had its blades repainted as a smooth lime band; TerrainView draws the ends with plain ink."""
+    """the turf's light (turf.gdshader), baked before the bend: the strip gets it by its rows on screen, so a bent end
+    drawn with it had its blades repainted as a smooth band; TerrainView draws the ends with plain ink.
+    (2026-11-13, the owner: "flows in the mapping of the assest in the world": the strip's light had moved on to the
+    plain's evening shade, a moss green (blind rounds 22 and 23), and the ends kept the lime and the straw yellow baked
+    here before that: two yellow flames at the ends of every mat. This is turf.gdshader's fragment() line for line,
+    its patches at their middle value; when that shader's colours change, run this again.)"""
     out = src.copy()
     c = out[..., :3] / 255.0
     v = (np.arange(src.shape[0], dtype=np.float32) / src.shape[0])[:, None, None]
-    lum = (c * np.array([0.3, 0.59, 0.11])).sum(-1, keepdims=True)
+    grey = np.array([0.3, 0.59, 0.11])
+    lum = (c * grey).sum(-1, keepdims=True)
+    patchy = 0.4
     out[..., 3] *= smooth(0.05, 0.13, v[..., 0])
-    c = c + ((c * np.array([1.12, 1.1, 0.96]) + np.array([0.04, 0.035, 0.0])) - c) * (1.0 - smooth(0.2, 0.26, v))
+    c = mix(c, mix(lum, c, 0.72) * np.array([0.56, 0.74, 0.66]), 1.0 - smooth(0.2, 0.26, v))
     band = smooth(0.22, 0.3, v) * (1.0 - smooth(0.5, 0.62, v))
-    sage = (lum + (c - lum) * 0.6) * np.array([1.02, 1.0, 0.86]) + np.array([0.02, 0.02, 0.0])  # (turf.gdshader's)
-    c = c + (sage - c) * band
+    c = mix(c, mix(lum, c, 0.6) * np.array([0.8, 0.92, 0.82]), band)
     top = smooth(0.22, 0.25, v) * (1.0 - smooth(0.31, 0.4, v))
-    c = c + (np.array([0.74, 0.7, 0.42]) * (0.8 + 0.3 * lum) - c) * top * 0.42 * 0.7  # (2026-11-13: turf.gdshader's olive-gold)
-    lip = smooth(0.235, 0.25, v) * (1.0 - smooth(0.265, 0.285, v))
-    c = c + (c * 1.18 + np.array([0.05, 0.04, 0.0]) - c) * lip * 0.7 * 0.6
-    upper = 1.0 - smooth(0.34, 0.44, v)  # (turf.gdshader: the lime-yellow top an olive-gold a value lower)
-    c = c + (c * np.array([0.84, 0.8, 0.6]) * 0.95 - c) * upper
+    upper = 1.0 - smooth(0.34, 0.44, v)
+    c = mix(c, c * np.array([0.62, 0.74, 0.6]) * mix(0.9, 1.04, patchy), upper)
+    c = mix(c, np.array([0.5, 0.6, 0.42]) * (0.8 + 0.3 * lum), top * 0.42 * (0.4 + 0.6 * patchy))
+    lip = smooth(0.235, 0.25, v) * (1.0 - smooth(0.262, 0.28, v))
+    c = mix(c, c * 1.12 + np.array([0.02, 0.03, 0.02]), lip * 0.5 * patchy)
     under = smooth(0.48, 0.66, v)
-    c = c + ((lum + (c - lum) * 0.3) * np.array([0.82, 0.8, 0.9]) * 0.72 - c) * under
+    c = mix(c, mix(lum, c, 0.5) * np.array([0.74, 0.84, 0.86]) * 0.82, under)
+    c = mix((c * grey).sum(-1, keepdims=True), c, 0.58) * np.array([0.83, 0.91, 1.04])
     out[..., :3] = np.clip(c, 0, 1) * 255.0
     return out
 
