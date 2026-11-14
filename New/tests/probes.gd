@@ -219,7 +219,7 @@ func _warning_on(device: String) -> void:
 	Device.banner_height = 0.0
 	Save.persist = false
 	Save.tutorial_seen = true
-	Save.tutorial_learned = 63
+	Save.tutorial_learned = 255
 	var vp := SubViewport.new()
 	vp.size = px
 	vp.size_2d_override = Vector2i(design.round())

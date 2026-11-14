@@ -24,6 +24,14 @@ const BANDIT_STRONG := 98
 const SPRING := 90  ## a spirit spring: a rune slab in the grass (a grass top as solid as any): it throws him into a moon-leap
 const RUNE := 91  ## a rune stone (its foot cell: it stands 3 cells tall on the grass under it): a ring that strikes it lights it (solid for nothing)
 const BRIDGE := 92  ## a cell of a moon bridge: nothing until the rune stone before it is lit, then a grass top
+## World 2's lake and its spirits (2026-11-14, the owner: "world 2 gameplay is too similar to world 1 ... swimming, fishes,
+## big ghost ... imagine a different way"): the Moon Lake fills the land between its islands from the surface down to the
+## bottom of the play window, and he swims in it (World: swimming). Its cells hold nothing; its top cell in a column is the
+## surface. The spirits start where their cell is (drawn by nothing, solid for nothing, as the bandits' cells):
+const LAKE := 93  ## a cell of the Moon Lake's water
+const WISP := 94  ## a wisp, a little spirit light of the Great Ghost: it drifts at him over land and water
+const FISH := 95  ## a moon-fish of a shoal, under the water
+const PIKE := 99  ## a ghost pike: it waits in the deep and lunges along its depth when he comes level with it
 
 enum Kind {
 	NONE,   ## empty (ids -1, 0 and 86+)
@@ -32,6 +40,7 @@ enum Kind {
 	WATER,  ## water surface: nothing holds you (old waterTop)
 	BOB,    ## a Red Bob to collect (old bubble1 and bubble2)
 	DECOR,  ## drawn only: water below the surface, trees, mushrooms, signs, crates, grass
+	LAKE,   ## (world 2) the Moon Lake's water: he swims in it
 }
 
 var ids := PackedInt32Array()
@@ -44,6 +53,9 @@ var moon := false  ## World 2's rules (the "!moon" line)
 var springs: Array[Vector2i] = []  ## where its spirit springs are (cells)
 var runes: Array[Vector2i] = []  ## its rune stones, left to right
 var bridges: Array[Vector2i] = []  ## its bridges' cells, left to right
+var spirits: Array = []  ## its wisps, fish and pikes: [column, row, id], left to right
+## The Moon Lake's surface row in each column (its top LAKE cell), or -1 where there is no lake.
+var lake_rows := PackedInt32Array()
 
 
 ## The level of the world being played (Worlds.level_path(): world 1's, PATH, unless world 2 is chosen).
@@ -58,6 +70,8 @@ static func kind_of(id: int) -> Kind:
 		return Kind.TOP
 	if id == RUNE:
 		return Kind.DECOR
+	if id == LAKE:
+		return Kind.LAKE
 	if id <= 0 or id > 85:
 		return Kind.NONE
 	if id <= 3 or id in [22, 24, 28] or (id >= 37 and id <= 39) or (id >= 48 and id <= 59):
@@ -80,6 +94,7 @@ func parse(text: String) -> void:
 	springs.clear()
 	runes.clear()
 	bridges.clear()
+	spirits = []
 	moon = false
 	var row := 0
 	for line in text.split("\n", false):
@@ -102,11 +117,22 @@ func parse(text: String) -> void:
 				runes.append(Vector2i(col, row))
 			elif id == BRIDGE:
 				bridges.append(Vector2i(col, row))
+			elif id in [WISP, FISH, PIKE]:
+				spirits.append([col, row, id])
 			col += 1
 		row += 1
 	for list: Array[Vector2i] in [springs, runes, bridges]:
 		list.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x < b.x or (a.x == b.x and a.y < b.y))
 	spawns.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	spirits.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	lake_rows.resize(COLS)
+	lake_rows.fill(-1)
+	for c in COLS:
+		for r in ROWS:
+			if kinds[r * COLS + c] == Kind.LAKE:
+				# (a moon bridge's cell over the water stands on its surface: built, he climbs onto it from the water)
+				lake_rows[c] = r - 1 if r > 0 and ids[(r - 1) * COLS + c] == BRIDGE else r
+				break
 	_flood_pits()
 	bobs_total = kinds.count(Kind.BOB)
 
@@ -119,13 +145,20 @@ func _flood_pits() -> void:
 	for c in COLS:
 		var surface := (ROWS - 2) * COLS + c
 		var bottom := (ROWS - 1) * COLS + c
-		if kinds[surface] != Kind.NONE or kinds[bottom] in [Kind.TOP, Kind.SIDE]:
+		if kinds[surface] != Kind.NONE or kinds[bottom] in [Kind.TOP, Kind.SIDE, Kind.LAKE]:
 			continue
 		ids[surface] = WATER_TOP
 		kinds[surface] = Kind.WATER
 		if kinds[bottom] == Kind.NONE:
 			ids[bottom] = WATER_BODY
 			kinds[bottom] = kind_of(WATER_BODY)
+
+
+## (world 2) The Moon Lake's surface row in column `col`, or -1.
+func lake_row(col: int) -> int:
+	if col < 0 or col >= COLS or lake_rows.is_empty():
+		return -1
+	return lake_rows[col]
 
 
 func id_at(col: int, row: int) -> int:
@@ -161,4 +194,6 @@ func copy() -> Level:
 	l.springs = springs  # (the same: shared)
 	l.runes = runes
 	l.bridges = bridges
+	l.spirits = spirits
+	l.lake_rows = lake_rows
 	return l

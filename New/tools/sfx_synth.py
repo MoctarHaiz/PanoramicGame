@@ -395,6 +395,137 @@ def splash(v: int) -> np.ndarray:
     return phone(room(out, 0.12, 0.4))
 
 
+# ---------------------------------------------------------------- world 2, the Moon Lake (LakeView, SpiritView, GhostView)
+
+def plunge(v: int) -> np.ndarray:
+    """Into the Moon Lake: the surface's slap and spray (a pool's splash), then the world going muffled under it: a
+    deep 'gloop' and a rush of bubbles rising past the ear."""
+    seed(1600 + v)
+    r = np.random.default_rng(1600 + v)
+    out = buf(0.9)
+    place(out, 0, splash(v) * 0.8, 0.8)
+    place(out, 0.05, np.sin(phase_of(glide(180, 90 + 10 * v, 0.25))) * perc(0.25, 0.005, 0.08), 0.45)
+    place(out, 0.06, lp(noise(0.6), 900) * perc(0.6, 0.03, 0.2), 0.5)
+    for _ in range(16):  # bubbles: quick rising blips, muffled
+        f0 = r.uniform(300, 1100)
+        d = r.uniform(0.015, 0.04)
+        b = np.sin(phase_of(f0 * (1 + 0.8 * t(d * 3) / (d * 3)))) * perc(d * 3, 0.001, d)
+        place(out, r.uniform(0.12, 0.75), lp(b, 2500), r.uniform(0.06, 0.18))
+    return phone(room(out, 0.18, 0.5, 3000))
+
+
+def dive(v: int) -> np.ndarray:
+    """A stroke down under the water: a muffled push of water (a low whoosh), a few bubbles; soft and quick."""
+    seed(1700 + v)
+    r = np.random.default_rng(1700 + v)
+    out = buf(0.45)
+    place(out, 0, lp(whoosh(0.3, 900, 250, 1.4, 0.3), 1400), 0.8)
+    place(out, 0, thump(140, 80, 0.18, 0.05, 1.0), 0.25)
+    for _ in range(6):
+        f0 = r.uniform(400, 1000)
+        d = r.uniform(0.012, 0.03)
+        b = np.sin(phase_of(f0 * (1 + 0.7 * t(d * 3) / (d * 3)))) * perc(d * 3, 0.001, d)
+        place(out, r.uniform(0.05, 0.35), lp(b, 2600), r.uniform(0.08, 0.2))
+    return phone(room(out, 0.12, 0.35, 3000))
+
+
+def leap(v: int) -> np.ndarray:
+    """Out of the water in a leap: a burst of spray breaking the surface, an upward rush of air and drops, and (the
+    deep dive's take, v 1) a glassy bell climbing after him."""
+    seed(1800 + v)
+    out = buf(0.8)
+    place(out, 0, splash(v + 2) * 0.7, 0.7)
+    place(out, 0.02, whoosh(0.45, 500, 3800, 1.3, 0.35), 0.45)
+    if v == 1:
+        sec = 0.4
+        g = tone(glide(note(0, 1), note(0, 2), sec, 0.9), (1.0, 0.3, 0.1))
+        place(out, 0.08, g * adsr(sec, 0.02, 0.2, 0.6, 0.12), 0.2)
+        place(out, 0.36, bell(note(4, 2), 0.35), 0.16)
+    return room(out, 0.15, 0.45, 7000)
+
+
+def wisp(v: int) -> np.ndarray:
+    """A ring bursts a wisp (or a moon-fish): a soft glassy pop, a breathy hiss of spirit fire going out upward, two
+    cold bells a fifth apart."""
+    seed(1900 + v)
+    out = buf(0.55)
+    place(out, 0, snap(0.02, 2000, 6000, 0.004), 0.45)
+    place(out, 0, np.sin(phase_of(glide(500, 1300 + 120 * v, 0.06))) * perc(0.06, 0.001, 0.025), 0.45)
+    place(out, 0.01, whoosh(0.3, 2500, 8000, 0.9, 0.2), 0.3)
+    place(out, 0.02, bell(note(7 + v, 2), 0.35, 1.1), 0.22)
+    place(out, 0.05, bell(note(11 + v, 2), 0.35, 1.1), 0.16)
+    return room(out, 0.15, 0.4, 8000)
+
+
+def pike() -> np.ndarray:
+    """A ghost pike's eye blazes (a warning, 0.45 s before it lunges): a low gurgling growl under the water and a thin
+    cold whine rising over it."""
+    seed(2000)
+    sec = 0.5
+    out = buf(sec + 0.15)
+    x = t(sec)
+    growl = tone(glide(95, 70, sec, 1.0) * (1 + 0.08 * np.sin(2 * np.pi * 31 * x)), (1.0, 0.7, 0.5, 0.3))
+    place(out, 0, lp(growl, 900) * adsr(sec, 0.06, 0.2, 0.8, 0.1), 0.55)
+    g = tone(glide(note(9, 1), note(9, 2), sec, 1.5) * (1 + 0.02 * np.sin(2 * np.pi * 19 * x)), (1.0, 0.3))
+    place(out, 0.08, g * adsr(sec, 0.15, 0.1, 0.8, 0.06), 0.22)
+    return phone(room(out, 0.15, 0.4, 4000))
+
+
+def ghost_moan() -> np.ndarray:
+    """The Great Ghost wakes behind him: a long, low, hollow moan of many breathy voices, slowly bending down, a
+    cold air sucked in under it; 1.6 s, eerie, not a scream."""
+    seed(2100)
+    sec = 1.6
+    out = buf(sec + 0.4)
+    x = t(sec)
+    env = adsr(sec, 0.35, 0.3, 0.75, 0.5)
+    for i, (f, det) in enumerate(((note(0, -1), 0.0), (note(0, -1), 3.0), (note(3, -1), -2.5), (note(7, -1), 1.5))):
+        fr = glide(f + det, (f + det) * 0.84, sec, 0.8) * (1 + 0.012 * np.sin(2 * np.pi * (4.5 + i * 0.7) * x + i))
+        voice = tone(fr, (1.0, 0.5, 0.35, 0.2, 0.1))
+        place(out, 0.02 * i, bp(voice, 250, 1400) * env, 0.22)
+    place(out, 0, bp(noise(sec), 400, 1600) * env, 0.12)
+    place(out, 0.1, whoosh(1.2, 3000, 600, 1.0, 0.6), 0.18)
+    return room(out, 0.4, 1.2, 4000)
+
+
+def ghost_strike() -> np.ndarray:
+    """The Great Ghost's hand closes on him: a sharp icy hiss rushing in, a low cold boom, a short breathy wail
+    falling away."""
+    seed(2200)
+    out = buf(1.0)
+    place(out, 0, whoosh(0.22, 7000, 1500, 1.3, 0.9), 0.5)
+    place(out, 0.2, thump(120, 50, 0.5, 0.12, 1.6), 0.6)
+    place(out, 0.2, snap(0.03, 1500, 5000, 0.006), 0.4)
+    sec = 0.6
+    x = t(sec)
+    wail = tone(glide(note(4, 0), note(4, -1), sec, 1.2) * (1 + 0.015 * np.sin(2 * np.pi * 6 * x)), (1.0, 0.4, 0.25))
+    place(out, 0.22, bp(wail, 300, 2000) * adsr(sec, 0.04, 0.2, 0.6, 0.25), 0.3)
+    return phone(room(out, 0.35, 0.9, 5000))
+
+
+def ghost_push() -> np.ndarray:
+    """His light drives the Great Ghost back: a breathy wail recoiling (falling, receding) under a warm shimmer."""
+    seed(2300)
+    sec = 0.55
+    out = buf(sec + 0.2)
+    x = t(sec)
+    wail = tone(glide(note(7, 0), note(0, 0), sec, 0.8) * (1 + 0.02 * np.sin(2 * np.pi * 7 * x)), (1.0, 0.35, 0.2))
+    place(out, 0, bp(wail, 300, 1800) * adsr(sec, 0.02, 0.2, 0.5, 0.25), 0.3)
+    place(out, 0, whoosh(0.4, 4000, 900, 1.0, 0.2), 0.25)
+    place(out, 0.02, bell(note(4, 2), 0.3, 0.8), 0.12)
+    return room(out, 0.3, 0.8, 5000)
+
+
+def ghost_near() -> np.ndarray:
+    """The Great Ghost close behind him: his heart, a low soft double beat (lub-dub), a breath of cold air under it."""
+    seed(2400)
+    out = buf(0.75)
+    place(out, 0, thump(70, 45, 0.22, 0.06, 1.2), 0.7)
+    place(out, 0.17, thump(62, 40, 0.25, 0.07, 1.2), 0.5)
+    place(out, 0, lp(whoosh(0.5, 1200, 500, 1.0, 0.5), 1500), 0.08)
+    return phone(room(out, 0.12, 0.3, 2000))
+
+
 def hang(v: int) -> np.ndarray:
     seed(1000 + v)
     out = buf(0.42)
@@ -656,6 +787,23 @@ RECIPES = {
                   "shimmer; a warning 0.5 s before it blinks."),
     "sfx_blink": (blink, 3, -21.0, "A Moon Mask blinks forward: a reversed whoosh sucked in, a snap of air and a "
                   "cold glassy ping where it lands; 0.3 s."),
+    "sfx_plunge": (plunge, 2, -19.0, "Into the Moon Lake: a splash, then the world muffled under the water: a deep "
+                   "gloop and bubbles rising past the ear; 0.8 s."),
+    "sfx_dive": (dive, 3, -25.0, "A stroke down under the water: a soft muffled push of water and a few bubbles."),
+    "sfx_leap": (leap, 2, -19.0, "Out of the water in a leap: spray bursting, a rush of air; take 2 (a deep dive's "
+                 "leap) with a glassy bell climbing."),
+    "sfx_wisp": (wisp, 3, -20.0, "A ring bursts a lake spirit: a soft glassy pop, a breathy hiss going out, two cold "
+                 "bells a fifth apart; 0.4 s."),
+    "sfx_pike": (lambda v: pike(), 1, -21.0, "A ghost pike's eye blazes before it lunges: a low gurgling growl and a "
+                 "thin cold whine rising."),
+    "sfx_ghost_moan": (lambda v: ghost_moan(), 1, -22.0, "The Great Ghost wakes: a long hollow moan of many breathy "
+                       "voices bending down, cold air sucked in; 1.6 s."),
+    "sfx_ghost_strike": (lambda v: ghost_strike(), 1, -16.0, "The Great Ghost's hand closes on him: an icy hiss "
+                         "rushing in, a low cold boom, a breathy wail falling away."),
+    "sfx_ghost_near": (lambda v: ghost_near(), 1, -24.0, "The Great Ghost close behind him: his heart, a low soft "
+                       "double beat, a breath of cold air."),
+    "sfx_ghost_push": (lambda v: ghost_push(), 1, -24.0, "His light drives the Great Ghost back: a breathy wail "
+                       "recoiling under a warm shimmer; quiet."),
     "sfx_splash": (splash, 4, -19.0, "Into a pool: the slap of the surface, a rising 'plunk', the rush and spray, "
                    "small bubbles and drops."),
     "sfx_hang": (hang, 4, -21.0, "Catching the vine: a hand slapping on, the vine creaking as it takes his weight, "
@@ -700,7 +848,7 @@ RECIPES = {
 
 ## Hits made denser before mastering (a fast compressor: the body and tail come up under the crack),
 ## so they reach their loudness under the -3 dBTP ceiling: dB of compression wanted at the peak.
-PUNCH = {"sfx_ring_hit": 12.0, "sfx_knock_out": 8.0, "sfx_hurt": 14.0, "sfx_death": 10.0, "sfx_fall": 6.0,
+PUNCH = {"sfx_ghost_strike": 8.0, "sfx_ring_hit": 12.0, "sfx_knock_out": 8.0, "sfx_hurt": 14.0, "sfx_death": 10.0, "sfx_fall": 6.0,
          "sfx_bump": 8.0, "sfx_grab": 8.0, "sfx_land": 6.0, "sfx_heart_break": 6.0, "sfx_last_heart": 6.0,
          "sfx_star": 6.0, "sfx_splash": 6.0}
 ## Longest each may last (s): the frequent ones are short, so they never run over the next event.

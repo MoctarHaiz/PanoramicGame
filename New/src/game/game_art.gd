@@ -4,6 +4,8 @@ extends RefCounted
 ## BobView, TerrainView, SavannaView, PropView, HomeView); docs/art/asset-manifest.json lists it all.
 
 ## Drawn size of Panoramic (head to boots) and the bandits, in design units, and where feet stand.
+## (world 2) world 1's pictures the Moon Kingdom never draws: the vine and its boughs (the lake took their place).
+const MOON_UNUSED := ["canopy.png", "vine.png"]
 const HERO_DRAW_HEIGHT := 150.0
 const BANDIT_DRAW_HEIGHT := 92.0
 const FEET_SINK := 15.0 * World.KY  ## old tileAndFeetShading: the feet stand a little in the grass
@@ -17,6 +19,8 @@ const LEVEL_SCRIPT := "res://src/game/game_screen.gd"  ## kept loaded with the a
 ## Menu-only pictures (the menu and the cards load them themselves): not kept, so they leave memory
 ## with the menu.
 const MENU_ONLY := ["sunset_", "portrait", "hero_menu", "hero_win", "hero_defeat"]
+## (world 2) Its own pictures in the shared folders: not kept in world 1 (HeroView.swim_frames())
+const MOON_ONLY := ["hero_swim"]
 
 static var _pending := PackedStringArray()
 static var _kept: Array[Resource] = []
@@ -34,6 +38,8 @@ static func preload_art() -> void:
 	for path in files:
 		if MENU_ONLY.any(func(p: String) -> bool: return path.get_file().begins_with(p)):
 			continue
+		if not Worlds.is_moon() and MOON_ONLY.any(func(p: String) -> bool: return path.get_file().begins_with(p)):
+			continue
 		if ResourceLoader.load_threaded_request(path) == OK:
 			_pending.append(path)
 	# New (env, round 3): the level's scripts too (loading and compiling them took ~160 ms in the frame
@@ -42,12 +48,13 @@ static func preload_art() -> void:
 		_pending.append(LEVEL_SCRIPT)
 
 
-## The chosen world's pictures (Worlds.art: its own, else world 1's).
+## The chosen world's pictures (Worlds.art: its own, else world 1's), but those it never draws (MOON_UNUSED).
 static func world_files() -> PackedStringArray:
 	var names := PackedStringArray()
+	var unused: Array = MOON_UNUSED if Worlds.is_moon() else []
 	for world: Dictionary in [Worlds.LIST[0], Worlds.info()]:
 		for file in ResourceLoader.list_directory(world.art):
-			if file.ends_with(".png") and not names.has(file):
+			if file.ends_with(".png") and not names.has(file) and not file in unused:
 				names.append(file)
 	var out := PackedStringArray()
 	for file in names:

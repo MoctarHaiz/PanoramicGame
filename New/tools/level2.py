@@ -1,20 +1,34 @@
 #!/usr/bin/env python3
-"""World 2's level, the Moon Kingdom (assets/level/level2.txt), built from named pieces so it can be tuned and measured
-(the owner, 2026-11-14: "change the whole gameplay, the whole world, the element, the placement ... a new world which is
-very good to play"). World 2's own elements (World, Level: the "!moon" line): spirit springs (90) that throw him into a
-moon-leap, rune stones (91) a ring lights, and the moon bridges (92) they build; Moon Masks (plain bandits there) blink.
+"""World 2's level, the Moon Kingdom (assets/level/level2.txt), built from named pieces so it can be tuned and measured.
 
-The run, left to right (800 columns of 32 units; the ground at row 18, the vine over row 0):
-  0-95     Moonrise Plain: a first spring lifts him to the vine through a rising arc of Red Bobs; a first Moon Mask
-  95-160   the first rune bridge, over a dry ditch (a miss costs the bridge's Red Bobs and a climb out, not the run)
-  160-260  the Moon Wall: twelve tiles of rock no jump clears; the spring before it does; Moon Masks behind it
-  262-330  the Drowned Ruins: a lake under the vine, granite pinnacles; a spring at its shore lifts him up
-  331-420  a rune bridge over the water; a Moon Mask waits on the far bank and crosses once it is built
-  420-520  the Ruin Terraces: stone steps up to a spring that throws him to the vine
-  520-640  the Starlit Lake: the long crossing on the vine, pinnacles, a spring on one of their tops
-  640-700  Twin Runes: two bridges in quick rhythm
-  700-765  the last fight: Moon Masks, a leaper, a brute
-  765-800  home (the Moon Gate)
+The owner, 2026-11-14: "world 2 gameplay is too similar to gameplay of world 1 and this is boring, imagine a different way
+(swimming, ... fishes, dogs, big ghost ...)". World 2 is now a lake of islands at night, hunted by the Great Ghost:
+- the Moon Lake (93) fills the land between the islands from the surface (row 12, the islands' grass) to the bottom: he
+  plunges in and swims; a swipe down strokes him deeper, a swipe up leaps him out, the higher the deeper he was (World);
+- the Great Ghost hunts him from behind the whole run: each Red Bob's light drives it back, and deep in the water it loses
+  him; it takes a heart when it reaches him;
+- its spirits: wisps (94) drift at him in the air, moon-fish (95) swim in shoals under the surface, ghost pikes (99) wait
+  in the deep and lunge along their depth; a ring ends any of them;
+- rune stones (91) a ring lights build their moon bridges (92) over the water and blast the ghost back; spirit springs
+  (90) throw him high; Moon Masks (bandits) hold the islands.
+
+The run, left to right (800 columns of 32 units; the islands' grass at row 12, the lake's bed the bottom of the window):
+  0-34     Moonrise Isle: the start; a first wisp
+  35-60    the First Water: a line of Red Bobs under the surface, then a dip: the first dive
+  61-82    the Mask Isle: a Moon Mask; the ghost wakes behind him
+  83-132   the Shoals: moon-fish near the surface, pearls deep under them; a leap out onto the next isle
+  133-160  the Rune Isle: a rune stone builds a bridge over the next water and drives the ghost back
+  161-200  the Bridge Water: the bridge, then wisps low over the open water (dive under them)
+  201-215  the Spring Isle: a spring throws him over the next water along a high arc
+  216-330  the Deep: an islet, then the long water: shoals near the top, a ghost pike in the deep, pearls between
+  331-380  the Twin Masks: two Moon Masks and a wisp
+  381-420  the Leaping Stones: islets to leap over from the deep, arcs of Red Bobs over each
+  421-470  the second rune and its bridge
+  471-540  the Wisp Isle: wisps at three heights, a Moon Mask, a brute
+  541-650  the Grand Lake: shoals, two pikes, a spring islet in its middle, pearls deep and arcs high
+  651-715  the Last Isle and the third rune's bridge
+  716-760  the Last Water: shoals and wisps
+  761-800  down the stairs to the Moon Gate (home, on world 1's ground row so the homestead stands as it does there)
 
     python3 tools/level2.py      -> assets/level/level2.txt
 """
@@ -24,8 +38,10 @@ COLS, ROWS = 800, 20
 TOP, SIDE, BOB = 48, 60, 84
 PLAIN, LEAPER, STRONG = 96, 97, 98
 SPRING, RUNE, BRIDGE = 90, 91, 92
+LAKE, WISP, FISH, PIKE = 93, 94, 95, 99
 TREE, TREE2, ROCK, REEDS, BUSH = 17, 41, 9, 31, 43
-GROUND = 18
+ISLE = 12  # the islands' grass row (the lake's surface row)
+HOME_ROW = 18
 
 g = [[-1] * COLS for _ in range(ROWS)]
 
@@ -35,24 +51,19 @@ def put(c, r, v):
         g[r][c] = v
 
 
-def ground(c0, c1, row=GROUND):
-    """Grass at `row` from c0 to c1 (inclusive), rock under it to the bottom."""
+def isle(c0, c1, row=ISLE):
+    """An island: grass at `row` from c0 to c1 (inclusive), rock under it to the lake's bed."""
     for c in range(c0, c1 + 1):
         put(c, row, TOP)
         for r in range(row + 1, ROWS):
             put(c, r, SIDE)
 
 
-def ledge(c0, c1, row):
-    """A slab one cell thick in the air: grass on rock."""
+def lake(c0, c1, row=ISLE):
+    """The Moon Lake from its surface at `row` to the bed."""
     for c in range(c0, c1 + 1):
-        put(c, row, TOP)
-        put(c, row + 1, SIDE)
-
-
-def pole(c, row):
-    """A pinnacle one cell wide from the bottom up to `row` (drawn as a painted granite pinnacle in water)."""
-    ground(c, c, row)
+        for r in range(row, ROWS):
+            put(c, r, LAKE)
 
 
 def bobs(c0, c1, row, every=1):
@@ -63,134 +74,213 @@ def bobs(c0, c1, row, every=1):
 def arc(c0, rows):
     """Red Bobs along a curve: one a column, at these rows."""
     for i, r in enumerate(rows):
-        put(c0 + i, r, BOB)
+        if r is not None:
+            put(c0 + i, r, BOB)
 
 
-def bandit(c, kind, row=GROUND):
+def bandit(c, kind, row=ISLE):
     put(c, row - 1, kind)
 
 
-def spring(c, row=GROUND):
+def spring(c, row=ISLE):
     put(c, row, SPRING)
 
 
-def rune(c, row=GROUND):
+def rune(c, row=ISLE):
     """A rune stone standing on the grass at `row` (its foot cell is the one over the grass)."""
     put(c, row - 1, RUNE)
 
 
-def bridge(c0, c1, row):
+def bridge(c0, c1, row=ISLE):
     for c in range(c0, c1 + 1):
         put(c, row, BRIDGE)
 
 
-def deco(c, kind, row=GROUND):
+def wisp(c, row):
+    put(c, row, WISP)
+
+
+def fish(c, row):
+    put(c, row, FISH)
+
+
+def shoal(c, row, n=3, gap=2):
+    """A shoal: `n` moon-fish in a slanting line."""
+    for i in range(n):
+        fish(c + i * gap, row + (i % 2))
+
+
+def pike(c, row):
+    put(c, row, PIKE)
+
+
+def deco(c, kind, row=ISLE):
     put(c, row - 1, kind)
 
 
-# --- 0-95 Moonrise Plain ---------------------------------------------------------------------------------------------
-ground(0, 95)
-bobs(10, 18, 15)
-spring(26)  # the first spring: up to the vine through a rising arc
-arc(27, [14, 12, 10, 8, 6, 5, 4, 3, 3, 3])
-bobs(38, 50, 3)  # along the vine: stay up for them
-deco(8, TREE)
-deco(44, ROCK)
-bandit(78, PLAIN)  # the first Moon Mask (met once he is down from the vine): its eyes flare, then it blinks forward
-bobs(54, 60, 15)
-deco(76, BUSH)
-bandit(93, LEAPER)
+# --- 0-34 Moonrise Isle ----------------------------------------------------------------------------------------------
+isle(0, 34)
+bobs(12, 20, 10)
+wisp(30, 10)  # the first wisp, at his head: a ring, or a jump
+deco(6, TREE)
+deco(24, ROCK)
 
-# --- 95-160 the first rune bridge, over a dry ditch -----------------------------------------------------------------
-ground(96, 118, 17)
-rune(112, 17)
-ground(119, 127, 19)  # the ditch's floor (a miss: down into it, a climb out the far side)
-bridge(119, 127, 17)
-bobs(120, 126, 15)
-ground(128, 160, 17)
-deco(140, REEDS, 17)
+# --- 35-60 the First Water -------------------------------------------------------------------------------------------
+lake(35, 60)
+bobs(37, 44, 14)  # just under the surface: he takes them as he floats
+arc(46, [15, 16, 17, 17, 16, 15])  # a dip: the first dive
+bobs(53, 58, 14)
 
-# --- 160-260 the Moon Wall -------------------------------------------------------------------------------------------
-ground(161, 199)
-bandit(184, STRONG)  # (met on the flat, not as he steps down from the ditch's far bank)
-spring(195)  # no jump clears the wall: the spring does
-arc(196, [13, 10, 8, 6, 5, 4])
-ground(200, 214, 6)  # twelve tiles of rock
-bobs(203, 212, 4)
-ground(215, 260)
-bobs(218, 226, 15)
-bandit(244, PLAIN)  # (met after he is down from the wall: a bandit meets him ~15 columns before where it starts)
-deco(230, TREE2)
-bandit(256, PLAIN)
+# --- 61-82 the Mask Isle (the ghost wakes at column 50) ---------------------------------------------------------------
+isle(61, 82)
+bobs(63, 69, 10)
+bandit(78, PLAIN)
+deco(72, BUSH)
 
-# --- 262-330 the Drowned Ruins: a lake under the vine -----------------------------------------------------------------
-spring(257)  # (on the plain before it: up to the vine)
-arc(258, [12, 8, 5, 3])
-for c in range(270, 330, 12):
-    pole(c, 6)
-bobs(264, 326, 3, 2)
-arc(300, [5, 5])
-deco(259, REEDS)
+# --- 83-132 the Shoals -----------------------------------------------------------------------------------------------
+lake(83, 132)
+bobs(85, 90, 14)
+shoal(96, 13, 4)
+shoal(108, 14, 3)
+bobs(95, 112, 17, 2)  # pearls deep, under the shoals
+arc(118, [16, 15, 13, 11, 9, 8, 8, 9, 10])  # up from the deep and out: a leap onto the isle
+shoal(124, 13, 3)
 
-# --- 331-420 a rune bridge over the water ----------------------------------------------------------------------------
-ground(331, 350)
-ground(351, 368, 16)
-rune(362, 16)
-bridge(369, 380, 16)
-bobs(370, 379, 14)
-ground(381, 400, 16)
-bandit(394, PLAIN, 16)  # waits on the far bank: it crosses once the bridge is built
-ground(401, 428)
-deco(410, TREE)
-bandit(428, LEAPER)
+# --- 133-160 the Rune Isle -------------------------------------------------------------------------------------------
+isle(133, 160)
+bobs(135, 142, 10)
+rune(152)
+wisp(158, 9)
+deco(146, TREE2)
 
-# --- 420-520 the Ruin Terraces ---------------------------------------------------------------------------------------
-ground(429, 440, 15)
-ground(441, 452, 12)
-bobs(442, 450, 10)
-ground(453, 466, 9)
-spring(466, 9)  # on the top terrace's edge: up to the vine (mid-terrace, an arc of Red Bobs after it drew a hop over it:
-# he landed past it and dropped to the plain, the vine's line lost; nothing to hop for before it now)
-ground(467, 520)
-bobs(469, 502, 3, 3)  # along the vine over the plain (a hop off the terrace reaches the first two at most)
-bandit(504, PLAIN)  # (met after he is down from the vine: at 499 its blow came 0.78 s after the landing, tests/fair.gd)
-bandit(511, STRONG)
-deco(495, ROCK)
+# --- 161-200 the Bridge Water ----------------------------------------------------------------------------------------
+lake(161, 200)
+bridge(161, 176)
+bobs(163, 175, 10)  # along the bridge
+bobs(165, 175, 17, 2)  # ... or deep under it
+wisp(184, 11)  # low over the water: under them
+wisp(190, 11)
+wisp(196, 11)
+bobs(182, 198, 16, 2)
 
-# --- 520-640 the Starlit Lake ----------------------------------------------------------------------------------------
-spring(517)
-arc(518, [12, 7, 4])
-for c in range(528, 640, 14):
-    pole(c, 6)
-spring(570, 6)  # on a pinnacle's top: a dropped hero is thrown back up to the vine
-bobs(522, 636, 3, 2)
-arc(584, [6, 6, 6])
-arc(612, [5, 4, 5])
+# --- 201-215 the Spring Isle -----------------------------------------------------------------------------------------
+isle(201, 215)
+bobs(202, 207, 10)
+spring(212)
+arc(213, [8, 6, 4, 3, 3, 3, 4, 5, 6, 8, 10])  # the spring's arc over the water
 
-# --- 640-700 Twin Runes ----------------------------------------------------------------------------------------------
-ground(641, 650)
-ground(651, 662, 17)
-rune(657, 17)
-bridge(663, 670, 17)
-bobs(664, 669, 15)
-ground(671, 678, 17)
-rune(675, 17)
-bridge(679, 688, 17)
-bobs(680, 687, 15)
-ground(689, 700, 17)
+# --- 216-330 the Deep ------------------------------------------------------------------------------------------------
+lake(216, 330)
+isle(232, 236)  # an islet to come down on (or past it into the water)
+bobs(233, 235, 10)
+shoal(244, 13, 4)
+pike(262, 17)  # in the deep: it lunges along its depth when he comes level with it
+bobs(250, 258, 15)
+bobs(266, 280, 16, 2)
+shoal(272, 13, 3)
+arc(286, [15, 13, 11, 10, 10, 11, 13, 15])  # a leap in open water
+shoal(298, 14, 4)
+pike(318, 15)
+bobs(304, 314, 17, 2)
+bobs(320, 328, 14)
 
-# --- 700-765 the last fight ------------------------------------------------------------------------------------------
-ground(701, 800)
-bandit(728, PLAIN)  # (met after he is down from the bridges' bank)
-bobs(718, 726, 15)
-bandit(740, PLAIN)
-bandit(752, LEAPER)
-bandit(763, STRONG)
-deco(722, TREE2)
+# --- 331-380 the Twin Masks ------------------------------------------------------------------------------------------
+isle(331, 380)
+bobs(333, 340, 10)
+bandit(352, PLAIN)
+wisp(360, 8)
+bandit(372, LEAPER)
+bobs(358, 366, 10)
+deco(344, TREE)
+deco(368, ROCK)
+
+# --- 381-420 the Leaping Stones --------------------------------------------------------------------------------------
+lake(381, 420)
+bobs(383, 388, 16)
+isle(392, 393)  # an islet: leap over it from the deep (or climb onto it)
+arc(390, [10, 8, 7, 7, 8, 10])
+bobs(396, 400, 17)
+isle(404, 405)
+arc(402, [9, 7, 6, 6, 7, 9])
+shoal(408, 15, 3)
+isle(414, 415)
+arc(412, [10, 8, 7, 7, 8, 10])
+bobs(417, 420, 14)
+
+# --- 421-470 the second rune and its bridge --------------------------------------------------------------------------
+isle(421, 448)
+bobs(423, 430, 10)
+rune(440)
+bandit(446, PLAIN)
+lake(449, 470)
+bridge(449, 462)
+bobs(450, 461, 10)
+shoal(452, 15, 4)
+bobs(463, 469, 14)
+deco(432, BUSH)
+
+# --- 471-540 the Wisp Isle -------------------------------------------------------------------------------------------
+isle(471, 540)
+bobs(473, 480, 10)
+wisp(488, 10)  # head height: ring it, or jump it
+wisp(498, 7)  # over a jump: don't jump into it
+wisp(506, 10)
+bandit(516, PLAIN)
+bobs(508, 514, 10)
+bandit(532, STRONG)
+wisp(524, 9)
+deco(484, TREE2)
+deco(526, ROCK)
+
+# --- 541-650 the Grand Lake ------------------------------------------------------------------------------------------
+lake(541, 650)
+bobs(543, 550, 14)
+shoal(556, 13, 4)
+bobs(554, 566, 17, 2)
+pike(576, 16)
+arc(570, [15, 13, 11, 9, 8, 8, 9, 11, 13, 15])
+isle(592, 597)  # the spring islet
+spring(596)
+bobs(593, 595, 10)
+arc(597, [7, 5, 3, 3, 3, 3, 4, 5, 7, 9, 11])
+shoal(612, 14, 4)
+bobs(610, 624, 17, 2)
+wisp(620, 11)
+pike(634, 17)
+bobs(628, 636, 15)
+bobs(640, 648, 14)
+
+# --- 651-715 the Last Isle and the third rune --------------------------------------------------------------------------
+isle(651, 690)
+bobs(653, 660, 10)
+bandit(668, PLAIN)
+rune(684)
+lake(691, 715)
+bridge(691, 705)
+bobs(692, 704, 10)
+bobs(694, 704, 17, 2)
+shoal(698, 14, 3)
+deco(662, TREE)
+
+# --- 716-760 the Last Water -------------------------------------------------------------------------------------------
+lake(716, 744)
+bobs(718, 724, 14)
+shoal(724, 13, 4)
+wisp(732, 11)
+bobs(728, 740, 17, 2)
+arc(738, [15, 13, 11, 10, 10, 11])
+isle(745, 760)
+bobs(747, 752, 10)
+bandit(765, PLAIN, 15)  # (on the step down, not at his landing: tests/fair.gd)
+
+# --- 761-800 down to the Moon Gate ------------------------------------------------------------------------------------
+isle(761, 766, 15)
+isle(767, 800, HOME_ROW)
+bobs(762, 766, 13)
 
 out = Path(__file__).resolve().parents[1] / "assets/level/level2.txt"
 out.write_text("!moon\n" + "\n".join(",".join(str(v) for v in row) for row in g) + "\n")
-n = sum(row.count(BOB) for row in g)
-print("%s: %d Red Bobs, %d bandits, %d springs, %d rune stones, %d bridge cells" % (
-    out.name, n, sum(row.count(PLAIN) + row.count(LEAPER) + row.count(STRONG) for row in g),
-    sum(row.count(SPRING) for row in g), sum(row.count(RUNE) for row in g), sum(row.count(BRIDGE) for row in g)))
+count = lambda *ids: sum(sum(row.count(i) for i in ids) for row in g)
+print("%s: %d Red Bobs, %d bandits, %d wisps, %d fish, %d pikes, %d springs, %d rune stones, %d bridge cells" % (
+    out.name, count(BOB), count(PLAIN, LEAPER, STRONG), count(WISP), count(FISH), count(PIKE), count(SPRING), count(RUNE),
+    count(BRIDGE)))

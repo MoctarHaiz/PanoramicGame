@@ -50,6 +50,15 @@ const MOMENTS := {
 	"hang": "hanging and scroll > 18000 and open",
 	"home": "at_end and x > 330",
 }
+## (world 2, the Moon Lake) the same shots at its own moments: "game" swimming under the surface, "climb" a leap out of it,
+## "hang" the Great Ghost close behind him (staged at the leap's moment), "swim" a shoal or a pike in sight of him under the
+## water.
+const MOMENTS_MOON := {
+	"game": "ticks >= 250 and on_ground and wisp and near > 0.2",
+	"climb": "scroll > 3000 and leaping and (wisp or fish)",
+	"swim": "swimming and flaring",
+	"home": "at_end and x > 330",
+}
 
 var _out := ""
 var _ads := false  # (--ads=on: the test banner's box, to check the layouts round it)
@@ -71,10 +80,11 @@ func _ready() -> void:
 	if args.has("level"):  # (--level=FILE: the stills play that level, not the one being edited)
 		LevelPack.use(args.level)
 	var needed := {}
+	var moments: Dictionary = MOMENTS_MOON if Worlds.is_moon() else MOMENTS
 	for shot: String in shots:
 		var m: String = MOMENT_OF.get(shot, shot)
-		if MOMENTS.has(m):
-			needed[m] = MOMENTS[m]
+		if moments.has(m):
+			needed[m] = moments[m]
 	if not needed.is_empty():
 		_collect_moments(needed)
 	for lang in (langs if not langs.is_empty() else PackedStringArray([""])):
@@ -117,12 +127,29 @@ func _flat_ahead(w: World, reach: float) -> bool:
 
 func _check(w: World, condition: String) -> bool:
 	var e := Expression.new()
-	e.parse(condition, ["ticks", "scroll", "x", "y", "hanging", "at_end", "on_ground", "flat", "open"])
+	e.parse(condition, ["ticks", "scroll", "x", "y", "hanging", "at_end", "on_ground", "flat", "open", "swimming", "deep",
+			"leaping", "near", "fish", "flaring", "wisp"])
 	# flat: no pool or drop in the next 900 units (the staged shots let him run on with no pilot)
 	var flat := _flat_ahead(w, 900.0)
 	# open: nothing stands under him or beside his legs (hanging between two stacks, not over one's top: blind
 	# round 14, "his boots touch the pinnacle's tuft: does he hang or stand?")
-	return e.execute([w.ticks, w.scroll, w.x, w.y, w.hanging, w.at_end, w.on_ground, flat, _open_under(w)])
+	var deep := w.swimming and w.y > w.lake_top(w.scroll + w.x) + 60.0
+	var leaping := w.level.moon and not w.swimming and w.vy < -14.0 and w.y < 330.0
+	var fish := false  # a spirit under the water in sight ahead of him
+	for sp: World.Spirit in w.spirits:
+		if sp.active and not sp.gone and sp.kind != Level.WISP and sp.x - w.scroll - w.x > 80.0 and sp.x - w.scroll - w.x < 520.0:
+			fish = true
+	var wisp := false  # a wisp in the air ahead of him, coming at him
+	for sp: World.Spirit in w.spirits:
+		if sp.active and not sp.gone and sp.kind == Level.WISP and sp.x - w.scroll - w.x > 160.0 and sp.x - w.scroll - w.x < 560.0:
+			wisp = true
+	var flaring := false  # a ghost pike ahead, its eye blazing (it lunges next)
+	for sp: World.Spirit in w.spirits:
+		if sp.kind == Level.PIKE and not sp.gone and (sp.flare > 0 or sp.lunging) and sp.x - w.scroll - w.x > 120.0 \
+				and sp.x - w.scroll - w.x < 640.0:
+			flaring = true
+	return e.execute([w.ticks, w.scroll, w.x, w.y, w.hanging, w.at_end, w.on_ground, flat, _open_under(w), w.swimming, deep,
+			leaping, w.ghost_near(), fish, flaring, wisp])
 
 
 func _open_under(w: World) -> bool:
@@ -162,6 +189,18 @@ func _capture(device: String, shot: String) -> void:
 	var picture: Image = null  # a shot that is not the screen (share)
 
 	match shot:
+		"game", "climb", "hang", "swim" when Worlds.is_moon():  # (world 2: its moments as they come, the bot playing on)
+			await _start_game(shot if shot != "hang" else "climb")
+			if shot == "hang":  # the Great Ghost upon him (the bot never lets it come this close)
+				var w: World = Nav.current.world
+				w.ghost_awake = true
+				for i in 110:  # (it rises into sight over GhostView.WAKE_TIME)
+					w.ghost_gap = 50.0
+					await get_tree().process_frame
+				w.ghost_gap = 50.0
+				await _wait(0.4)  # (a push in the hold, a rune lit, flashed it: the flash fades first)
+				w.ghost_gap = 50.0
+			await _wait(0.35)
 		"boot":
 			Nav.go(&"boot")
 			await _wait(0.2)  # (its first frame is a long one, the effects' shaders compiling: on a busy machine it ate
@@ -409,7 +448,7 @@ func _reset_state() -> void:
 	Save.games_played = 0
 	Save.game_overs_since_ad = 0
 	Save.tutorial_seen = true
-	Save.tutorial_learned |= Tutorial.Move.RUNE  # (world 2's lesson too)
+	Save.tutorial_learned |= Tutorial.MOON  # (world 2's lessons too)
 
 
 func _wait(seconds: float) -> void:

@@ -39,6 +39,8 @@ const FOLDED := {
 
 func _ready() -> void:
 	Save.persist = false
+	Save.world = 0  # (the suite plays world 1: a player's save may have the Moon Kingdom picked)
+	Worlds.current = 0
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--level="):
 			LevelPack.use(a.trim_prefix("--level="))

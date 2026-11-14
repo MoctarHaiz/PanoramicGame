@@ -1,0 +1,163 @@
+class_name SpiritView
+extends Node2D
+## (world 2) The Moon Lake's spirits (World.spirits) in the actors' layer, in level units (it scrolls with the level):
+## - a wisp: a spirit flame with a little mask face, drifting at him in the air; it flickers and breathes, its glow round it;
+## - the moon-fish: they swim at him in shoals under the surface, wriggling;
+## - a ghost pike: it waits in the deep, undulating; when he comes level with it its eye blazes and it draws back,
+##   shivering (World.pike_flared), then lunges along its depth, its jaws wide, a wake streaming behind it.
+## A spirit a ring ends (World.spirit_hit) or a wisp that bursts on him grows and fades out where it was.
+## Their pictures: assets/art/world2/spirit_*.png (tools/art/kie/lake_art.py: ~2.6 px a unit; anchors in spirits.json),
+## their glow in the threats' magenta.
+
+const DIR := "res://assets/art/world2/"
+const PX := 2.6  ## px a unit in their pictures
+const GLOW := Color(0.92, 0.3, 1.0)  ## the threats' magenta (lake_art.py hostile(): the runes keep the cyan)
+const FADE := 0.24  ## seconds an ended spirit takes to fade out
+
+var world: World
+var view_from := 0.0  ## level x of the view's left and right (WorldView, each frame)
+var view_to := 1.0e9
+var _nodes := {}  # spirit id -> Node2D (its sprite "Body", its glow "Glow", for a pike its eye "Eye")
+var _time := 0.0
+static var _info: Dictionary
+static var _tex := {}
+
+
+static func info() -> Dictionary:
+	if _info.is_empty():
+		_info = JSON.parse_string(FileAccess.get_file_as_string(DIR + "spirits.json"))
+	return _info
+
+
+static func tex(name: String) -> Texture2D:
+	if not _tex.has(name):
+		_tex[name] = load(DIR + "spirit_" + name + ".png")
+	return _tex[name]
+
+
+func _init(w: World) -> void:
+	world = w
+	name = &"Spirits"
+
+
+func update(scroll: float, delta: float) -> void:
+	position.x = -scroll
+	if world.state == World.State.RUNNING:
+		_time += delta
+	var a := world.alpha
+	for sp: World.Spirit in world.spirits:
+		var node: Node2D = _nodes.get(sp.id)
+		if sp.gone:
+			if node and not node.has_meta(&"fading"):
+				_fade(node)
+			continue
+		if not sp.active or sp.x < view_from - 200.0 or sp.x > view_to + 200.0:
+			if node:
+				node.visible = false
+			continue
+		if node == null:
+			node = _make(sp)
+		node.visible = true
+		var x := lerpf(sp.prev_x, sp.x, a)
+		var y := lerpf(sp.prev_y, sp.y, a)
+		node.position = Vector2(x, y)
+		var t := _time + sp.phase
+		var body: Sprite2D = node.get_node(^"Body")
+		var glow: Sprite2D = node.get_node(^"Glow")
+		match sp.kind:
+			Level.WISP:
+				var dy := sp.y - sp.prev_y
+				body.rotation = clampf(dy * 0.05, -0.3, 0.3)
+				var s := 1.0 + 0.06 * sin(t * 7.0)
+				body.scale = Vector2(s, 2.0 - s) / PX
+				glow.modulate.a = 0.42 + 0.14 * sin(t * 11.0) + 0.08 * sin(t * 23.0)
+			Level.FISH:
+				body.rotation = clampf((sp.y - sp.prev_y) * 0.07, -0.35, 0.35)
+				body.skew = sin(t * 13.0) * 0.12
+				glow.modulate.a = 0.2 + 0.06 * sin(t * 5.0)
+			Level.PIKE:
+				var eye: Sprite2D = node.get_node(^"Eye")
+				if sp.lunging:
+					body.texture = tex("pike_open")
+					body.offset = -_anchor("pike_open")
+					body.position = Vector2.ZERO
+					body.skew = sin(t * 20.0) * 0.05
+					eye.modulate.a = 1.0
+					glow.modulate.a = 0.5
+				elif sp.flare > 0:  # its eye blazes, it draws back, shivering
+					var k := 1.0 - float(sp.flare) / World.PIKE_WARN
+					body.position = Vector2(8.0 * k + randf_range(-1.5, 1.5), randf_range(-1.0, 1.0))
+					body.skew = 0.0
+					eye.modulate.a = 0.6 + 0.4 * k
+					eye.scale = Vector2.ONE * (0.25 + 0.2 * k)
+					glow.modulate.a = 0.3 + 0.3 * k
+				else:
+					body.position = Vector2.ZERO
+					body.skew = sin(t * 4.0) * 0.06
+					eye.modulate.a = 0.25 + 0.1 * sin(t * 3.0)
+					eye.scale = Vector2.ONE * 0.22
+					glow.modulate.a = 0.12
+				eye.position = body.position + (_eye("pike_open" if sp.lunging else "pike") - _anchor("pike_open" if sp.lunging else "pike")) / PX
+
+
+func _anchor(name: String) -> Vector2:
+	var c: Array = info()[name]["centre"]
+	return Vector2(c[0], c[1])
+
+
+func _eye(name: String) -> Vector2:
+	var c: Array = info()[name].get("eye", info()[name]["centre"])
+	return Vector2(c[0], c[1])
+
+
+func _make(sp: World.Spirit) -> Node2D:
+	var node := Node2D.new()
+	var pic := "wisp"
+	var glow_units := 80.0
+	var glow_alpha := 0.4
+	match sp.kind:
+		Level.FISH:
+			pic = "fish_a" if sp.id % 2 == 0 else "fish_b"
+			glow_units = 70.0
+		Level.PIKE:
+			pic = "pike"
+			glow_units = 150.0
+			glow_alpha = 0.15
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	var glow := Sprite2D.new()
+	glow.name = &"Glow"
+	glow.texture = MoonView.soft()
+	glow.material = add
+	glow.modulate = Color(GLOW, glow_alpha)
+	glow.scale = Vector2(1.0, 0.6 if sp.kind != Level.WISP else 1.0) * glow_units / glow.texture.get_width()
+	node.add_child(glow)
+	var body := Sprite2D.new()
+	body.name = &"Body"
+	body.texture = tex(pic)
+	body.centered = false
+	body.offset = -_anchor(pic)
+	body.scale = Vector2.ONE / PX
+	node.add_child(body)
+	if sp.kind == Level.PIKE:
+		var eye := Sprite2D.new()
+		eye.name = &"Eye"
+		eye.texture = MoonView.soft()
+		eye.material = add
+		eye.modulate = Color(GLOW, 0.3)
+		eye.scale = Vector2.ONE * 0.22
+		node.add_child(eye)
+	add_child(node)
+	_nodes[sp.id] = node
+	return node
+
+
+## An ended spirit: it swells and fades where it was.
+func _fade(node: Node2D) -> void:
+	node.set_meta(&"fading", true)
+	if not node.visible:
+		return
+	var t := node.create_tween().set_parallel()
+	t.tween_property(node, ^"scale", Vector2.ONE * 1.5, FADE).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	t.tween_property(node, ^"modulate:a", 0.0, FADE)
+	t.chain().tween_callback(node.hide)

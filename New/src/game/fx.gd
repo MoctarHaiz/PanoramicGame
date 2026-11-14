@@ -71,6 +71,8 @@ const FLASH_TIME := 0.035  ## the white of a blow: 2 frames, then the one hit sh
 const MAX_FLIERS := 6  ## Red Bobs flying to the counter at once (more just pop on it)
 const STREAK_SIZE_K := 0.8  ## the "×N" shows at this share of PLUS_SIZE (its node's scale)
 const STREAK_AT := Vector2(-110, -230)  ## where the "×N" pops, from the pickup (effects units): behind his head, over his scarf
+const STREAK_AT_SWIM := Vector2(60, -330)  ## ... while he swims (world 2): he lies along the water, his head at his hands,
+## and behind him was his face (world 2's second round: "the ×2 sits on his face")
 const STREAK_RISE := 80.0  ## how far it rises as it shows (effects units)
 const STREAK_TOP := 0.15  ## the screen's top share it keeps out of: the HUD's plates (the lives, the bar, the counter)
 const STREAK_ASCENT := 0.42  ## its glyphs' top over its node, of PLUS_SIZE (the text sits PLUS_SIZE * 0.36 under the node's middle)
@@ -583,7 +585,7 @@ static func _flier_gone(ball: Node) -> void:
 
 ## "×N" for a streak of Red Bobs, popping at the pickup (effects units) beside him: big, rising
 ## and gone in half a second, white, then yellow, orange and red as the streak grows.
-static func streak_pop(parent: Node, at: Vector2, n: int) -> void:
+static func streak_pop(parent: Node, at: Vector2, n: int, swim := false) -> void:
 	if is_instance_valid(_streak_badge):  # the new count takes the place of the last
 		_streak_badge.queue_free()
 	var node := Node2D.new()
@@ -594,7 +596,7 @@ static func streak_pop(parent: Node, at: Vector2, n: int) -> void:
 	# (blind round 27, in three pairs: "The ×6 combo text and red gem overlap in the centre, so the effects clutter the
 	# action": ahead of him it stood on the Red Bob's way to the counter, up and to the right, and over the fight; it is
 	# over his scarf's tail now, behind his head: STREAK_AT)
-	node.position = at + STREAK_AT
+	node.position = at + (STREAK_AT_SWIM if swim else STREAK_AT)
 	var font := plus_font()
 	var text := "×%d" % n
 	# one font size and outline for every step, the "+1"'s (each new size would cache its own glyph

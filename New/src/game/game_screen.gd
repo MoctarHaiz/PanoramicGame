@@ -127,6 +127,8 @@ var _k := 1.0  # the world's scale on screen (_layout)
 var _countdown := 0.0  # after Resume: seconds before the world moves again
 var _count_id := 0  # which Resume the countdown's numbers belong to
 var _spring_due := false  # the spring's sound waits for the end of the fall's beat
+var _heart_clock := 0.0  # (world 2) seconds to his next heartbeat while the Great Ghost is close
+const GHOST_HEART_FROM := 0.55  ## (world 2) how near the Great Ghost is (World.ghost_near) when his heart starts beating
 var _zoom := 0.0  # the camera's zoom (1: the 640 units fill the screen's height); 0: not placed yet
 var _support := 0.0  # play y of the feet he last stood on (in the air only a fall moves it)
 var _high := 0.0  # 0..1: how far the camera has risen with him on a high ledge
@@ -216,6 +218,28 @@ func enter(data: Dictionary) -> void:
 			Haptics.hang())
 		world.bandit_flared.connect(func(_b: World.Bandit) -> void: Audio.play_sfx(&"flare"))
 		world.bandit_blinked.connect(func(_b: World.Bandit, _f: float) -> void: Audio.play_sfx(&"blink"))
+		# the Moon Lake: in, a stroke down, out in a leap (the deep one with a bell), the spirits, the Great Ghost
+		world.plunged.connect(func(_x: float) -> void:
+			Audio.play_sfx(&"plunge")
+			Haptics.tap())
+		world.dove.connect(func() -> void: Audio.play_sfx(&"dive"))
+		world.leapt.connect(func(power: float) -> void:
+			Audio.play_sfx(&"leap_deep" if power > 0.35 else &"leap")
+			if power > 0.35:
+				Haptics.hang())
+		world.spirit_hit.connect(func(_s: World.Spirit) -> void: Audio.play_sfx(&"wisp"))
+		world.pike_flared.connect(func(_s: World.Spirit) -> void: Audio.play_sfx(&"pike"))
+		world.stung.connect(func(s: World.Spirit, _l: int) -> void:
+			if s.kind == Level.WISP:
+				Audio.play_sfx(&"wisp", 0.8))
+		world.ghost_woke.connect(func() -> void:
+			Audio.play_sfx(&"ghost_moan")
+			Haptics.hurt()
+			_ghost_callout())
+		world.haunted.connect(func(_l: int) -> void: Audio.play_sfx(&"ghost_strike"))
+		world.ghost_pushed.connect(func(amount: float) -> void:
+			if amount >= 15.0:
+				Audio.play_sfx(&"ghost_push"))
 	world.bob_collected.connect(_on_bob)
 	view.bob_popped.connect(_on_bob_popped)
 	# (2026-11-10) the bandits' leaps are heard: a lighter, higher take-off than his, a thud as they land
@@ -275,6 +299,7 @@ func _process(delta: float) -> void:
 			if world.water_at(world.scroll + world.x):  # out of a pool
 				Audio.play_sfx(&"splash", 1.3, 0.55)
 		world.advance(delta, autopilot.act if autopilot else Callable())
+		_ghost_heart(delta)
 	if _ended and not _results_shown and world.end_time >= _end_wait:
 		_show_results(_news)
 	_track_phase(delta)
@@ -284,6 +309,50 @@ func _process(delta: float) -> void:
 	view.refresh(0.0 if held else delta)  # a hit-stop (or a lesson) holds the picture too
 	hud.hero_at(view.hero_screen_rect())
 	hud.refresh()
+
+
+## (world 2) The Great Ghost rises: its name across the screen a moment (and, the first time, what keeps it back).
+func _ghost_callout() -> void:
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_theme_constant_override(&"separation", 4)
+	var title := Ui.display_text(tr("GHOST_WAKES"), 54, Color("e6fffa"), Ui.NIGHT, Color("62e3cb"))
+	title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	box.add_child(title)
+	var hint_too := not Save.tutorial_learned & Tutorial.GHOST_SEEN
+	if hint_too:
+		Save.tutorial_learned |= Tutorial.GHOST_SEEN
+		var hint := Ui.display_text(tr("GHOST_HINT"), 28, Ui.WHITE, Ui.NIGHT)
+		hint.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		box.add_child(hint)
+	box.z_index = OVERLAY_Z
+	add_child(box)
+	box.size = box.get_combined_minimum_size()
+	var v := get_viewport_rect().size
+	var fit := minf(1.0, (v.x - 48.0) / box.size.x)
+	box.position = Vector2((v.x - box.size.x) / 2.0, v.y * 0.3 - box.size.y / 2.0)
+	box.pivot_offset = box.size / 2.0
+	box.modulate.a = 0.0
+	box.scale = Vector2.ONE * 1.25 * fit
+	var t := box.create_tween().set_parallel()
+	t.tween_property(box, ^"modulate:a", 1.0, 0.25)
+	t.tween_property(box, ^"scale", Vector2.ONE * fit, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	t.chain().tween_interval(2.2 if hint_too else 1.0)
+	t.chain().tween_property(box, ^"modulate:a", 0.0, 0.4)
+	t.chain().tween_callback(box.queue_free)
+
+
+## (world 2) The Great Ghost close behind him: his heart beats, faster and louder the nearer it is.
+func _ghost_heart(delta: float) -> void:
+	var near := world.ghost_near() if world.level.moon else 0.0
+	if near < GHOST_HEART_FROM or world.state != World.State.RUNNING:
+		_heart_clock = 0.0
+		return
+	_heart_clock -= delta
+	if _heart_clock <= 0.0:
+		var k := (near - GHOST_HEART_FROM) / (1.0 - GHOST_HEART_FROM)
+		_heart_clock = lerpf(0.9, 0.42, k)
+		Audio.play_sfx(&"ghost_near", 1.0, lerpf(0.45, 1.0, k))
 
 
 ## The world's place on screen: closed in on a wide screen and drawn back when he is up high (about
@@ -777,7 +846,7 @@ func _on_bob_popped(at: Vector2) -> void:
 	var streak := _streak()  # (this runs before _on_bob counts it)
 	Fx.bob_pop(view.fx, at * 2.0, streak)
 	if streak >= 1:  # "×2", "×3"... at the pickup, beside him, where the eye is
-		Fx.streak_pop(view.fx, at * 2.0, streak + 1)
+		Fx.streak_pop(view.fx, at * 2.0, streak + 1, world.swimming)
 
 
 ## A ring on a bandit: the small impact (3 frames held, a light shake, the bandit knocked back the

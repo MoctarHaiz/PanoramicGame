@@ -37,6 +37,16 @@ signal rune_lit(col: int, row: int)  ## a ring struck a rune stone: its bridge b
 signal bridge_built(col: int, row: int)  ## one cell of a moon bridge is built (solid from now on)
 signal bandit_flared(bandit: Bandit)  ## a Moon Mask's eyes flare: it is about to blink forward
 signal bandit_blinked(bandit: Bandit, from_x: float)  ## ... and it did (from level x `from_x`)
+## World 2's lake and its spirits (Level.LAKE, WISP, FISH, PIKE) and the Great Ghost:
+signal plunged(level_x: float)  ## he went into the lake from the air
+signal dove  ## a swipe down in the water (or over it): he strokes down
+signal leapt(power: float)  ## out of the water in a leap (0..1: how much a deep dive gave it)
+signal spirit_hit(s: Spirit)  ## a ring struck a spirit: it is gone
+signal pike_flared(s: Spirit)  ## a ghost pike's eyes flare: it lunges next
+signal stung(s: Spirit, lives_left: int)  ## a spirit touched him (hurt is emitted too, with no bandit)
+signal haunted(lives_left: int)  ## the Great Ghost reached him (hurt too)
+signal ghost_pushed(amount: float)  ## his light drove the Great Ghost back
+signal ghost_woke  ## the Great Ghost rises behind him (it hunts him from now on)
 
 const TICK := 1.0 / 40.0
 const MAX_TICKS_PER_ADVANCE := 6  ## a long hitch doesn't run the game ahead in a burst
@@ -173,13 +183,68 @@ const HURT_BOX := Rect2(-16.0, -56.0, 38.0, 96.0)
 ##   in the play window, then it is up to BLINK_DIST nearer, on its own grass; a ring that strikes it while its eyes
 ##   flare knocks it out at once; it does not blink through a ring flying at it, nor into rock, nor nearer than
 ##   BLINK_KEEP.
-const SPRING_SPEED := 52.0
+const SPRING_SPEED := 40.0  ## (from the islands at row 12 his head rises to the top of the window: there is no vine in world 2)
 const BRIDGE_DELAY := 4
 const BRIDGE_PACE := 2
 const BLINK_FROM := Vector2(700.0, 820.0)  ## play-window x (the window is VIEW_W wide): on screen for a moment
 const BLINK_DIST := 4.0 * Level.TILE
 const BLINK_WARN := 20  ## (0.5 s: it closes 13 units a tick, so a ring thrown at the flare meets it as it blinks)
 const BLINK_KEEP := 170.0
+## The Moon Lake (Level.LAKE; the owner, 2026-11-14: "swimming, fishes, big ghost ... imagine a different way"): from the
+## islands' grass (row 12) down to the bottom of the play window. He goes in from the air and swims: the water bears him
+## up to float at its surface (BUOYANCY, WATER_DRAG); a swipe down strokes him down (DIVE_SPEED: about 150 units a
+## stroke); a swipe up at the surface leaps out (LEAP_BASE), and from the deep surges him up (SURGE_SPEED) into a leap out
+## that is the higher the deeper he was (LEAP_DEPTH, up to LEAP_MAX): the dolphin's leap. Swimming he is drawn lying in
+## the water, his head ahead: SWIM_BOX is his body then. He climbs out where an island's grass meets him at the surface.
+const FLOAT_DEPTH := 14.0  ## his centre under the surface while he floats
+const BUOYANCY := 0.55
+const WATER_DRAG := 0.9
+const SURGE_DRAG := 0.985
+const DIVE_SPEED := 19.0
+const SURGE_SPEED := 21.0
+const PLUNGE_SPEED := 24.0  ## a swipe down in the air over the lake: down into it
+const LEAP_BASE := 26.0  ## (127 units over the surface)
+const LEAP_DEPTH := 0.05
+const LEAP_MAX := 38.0
+const LEAP_FROM := 6.0  ## units a tick he must be rising at to leave the water from a surge
+const ENTER_KEEP := 0.45  ## of his fall's speed going on into the water
+const BED_CLEAR := 26.0  ## his centre at least this far over the bottom of the play window (the lake bed)
+const SWIM_BOX := Rect2(-50.0, -22.0, 100.0, 44.0)  ## his body lying in the water (head to the right)
+const SWIM_FRONT := Rect2(6.0, -18.0, 40.0, 36.0)  ## ... its front: what rock stops
+const HIDE_DEPTH := 70.0  ## units under the float line where the Great Ghost loses him
+## The spirits (Spirit): a wisp drifts at him in a slow wave over land and water; a moon-fish swims at him in a wave under
+## it; a ghost pike waits in the deep and, when he comes level with it in the water ahead (PIKE_SEE, PIKE_LEVEL), its eyes
+## flare PIKE_WARN ticks and it lunges along its depth (PIKE_LUNGE). Each takes a heart (with the bandits' mercy) and one
+## ring ends it.
+const WISP_DRIFT := 1.6
+const WISP_WAVE := 26.0
+const WISP_FREQ := 0.11
+const WISP_BOX := Rect2(-18.0, -18.0, 36.0, 36.0)
+const FISH_SWIM := 2.6
+const FISH_WAVE := 12.0
+const FISH_FREQ := 0.16
+const FISH_BOX := Rect2(-24.0, -11.0, 48.0, 22.0)
+const PIKE_SEE := 520.0
+const PIKE_LEVEL := 70.0
+const PIKE_WARN := 18
+const PIKE_LUNGE := 13.0
+const PIKE_BOX := Rect2(-62.0, -18.0, 124.0, 36.0)
+## The Great Ghost (world 2): it hunts him from behind for the whole run. `ghost_gap` is how far its reach is behind his
+## back: it closes GHOST_CREEP a tick, GHOST_STALL more while a wall holds him, and GHOST_HURT at a blow; his light drives
+## it back: each Red Bob GHOST_BOB, a spirit or a bandit he ends GHOST_FOE, a rune stone he lights GHOST_RUNE (up to
+## GHOST_MAX). Deep in the lake it loses him (GHOST_LOSE a tick). When it reaches him it takes a heart and falls back to
+## GHOST_RESET. It wakes GHOST_WAKE units into the level and leaves him on the last screen (the Moon Gate's light).
+const GHOST_START := 300.0
+const GHOST_MAX := 320.0
+const GHOST_RESET := 320.0
+const GHOST_CREEP := 0.6  ## (24 units a second: with nothing driving it back it reaches him from GHOST_MAX in 13 s)
+const GHOST_STALL := 2.5
+const GHOST_HURT := 60.0
+const GHOST_BOB := 3.0
+const GHOST_FOE := 20.0
+const GHOST_RUNE := 160.0
+const GHOST_LOSE := 1.6
+const GHOST_WAKE := 1600.0
 const RING_SPEED := 20.0 * KX  ## old: Projectile speedX = 20 px/tick (582 u/s)
 const RING_OFFSET := 40.0 * KX  ## old: thrown from centerX + 40
 ## New (collision pass): a ring's boxes are round its drawn middle, RING_CENTRE from its corner x, y (WorldView
@@ -247,6 +312,30 @@ const RISKY_BOBS: Array[Vector2i] = [
 ]
 
 enum State { RUNNING, DEAD, WON }
+
+
+## (world 2) A wisp, a moon-fish or a ghost pike (Level.WISP, FISH, PIKE).
+class Spirit:
+	var kind := 0  ## its Level id
+	var x := 0.0  ## level x of its centre
+	var y := 0.0
+	var prev_x := 0.0
+	var prev_y := 0.0
+	var base_y := 0.0  ## the middle of its wave
+	var phase := 0.0
+	var age := 0  ## ticks since it woke
+	var flare := 0  ## (a pike) ticks left of its eyes' flare before it lunges
+	var lunging := false
+	var active := false
+	var gone := false
+	var touched := false
+	var id := 0
+
+	func copy() -> Spirit:
+		var s := Spirit.new()
+		s.kind = kind; s.x = x; s.y = y; s.prev_x = prev_x; s.prev_y = prev_y; s.base_y = base_y; s.phase = phase
+		s.age = age; s.flare = flare; s.lunging = lunging; s.active = active; s.gone = gone; s.touched = touched; s.id = id
+		return s
 
 
 class Bandit:
@@ -350,6 +439,13 @@ var end_at := Vector2.ZERO
 
 var bandits: Array[Bandit] = []
 var rings: Array[Ring] = []
+var spirits: Array[Spirit] = []  ## (world 2)
+var swimming := false  ## (world 2) in the Moon Lake
+var ghost_gap := GHOST_START  ## (world 2) units between the Great Ghost's reach and his back
+var ghost_awake := false
+var popped := 0  ## (world 2) spirits his rings ended
+var _surging := false  # (world 2) a surge up from the deep: a leap out when he reaches the surface
+var _surge_depth := 0.0
 
 ## Previous tick, for drawing between ticks.
 var prev_x := x
@@ -379,6 +475,18 @@ func _init(map: Level = null, with_bandits := true) -> void:
 	level = map if map else Level.load_default()
 	if not with_bandits:  # (a clone copies them)
 		return
+	for i in level.spirits.size():
+		var cell: Array = level.spirits[i]
+		var sp := Spirit.new()
+		sp.kind = cell[2]
+		sp.x = (cell[0] + 0.5) * TILE
+		sp.y = (cell[1] + 0.5) * TILE
+		sp.base_y = sp.y
+		sp.prev_x = sp.x
+		sp.prev_y = sp.y
+		sp.phase = float(i) * 2.1
+		sp.id = 1000 + i
+		spirits.append(sp)
 	# New (the user, 2026-11-13: "propper positionning of the bandits in the whole world ... sometimes they are juste
 	# after whe the hero jumps"): the level says where each bandit starts and of which kind (Level.spawns: cells painted in
 	# the level editor), each standing on the grass under its cell: on a ledge or a roof as well as on the low ground.
@@ -542,7 +650,13 @@ func tick() -> void:
 	_update_bandits()
 	if state != State.RUNNING:
 		return
+	if level.moon:
+		_update_spirits()
+		if state != State.RUNNING:
+			return
 	_collide_hero()
+	if level.moon and state == State.RUNNING:
+		_update_ghost()
 	_since_land += 1
 	var phase := _current_phase()
 	if phase != _phase:
@@ -561,6 +675,13 @@ func _apply_actions() -> void:
 			_jump_buffer = 0
 			_jump()
 	for a in _actions:
+		if swimming and a in [&"jump", &"down"]:
+			_swim_action(a)
+			continue
+		if a == &"down" and level.moon and not on_ground and not climbing and lake_top(scroll + x) < INF:
+			vy = maxf(vy, PLUNGE_SPEED)  # (world 2) in the air over the lake: down into it
+			dove.emit()
+			continue
 		match a:
 			&"jump":
 				if hanging:
@@ -583,13 +704,43 @@ func _apply_actions() -> void:
 				stepped.emit()
 			&"throw":
 				var r := Ring.new()
-				r.x = x + RING_OFFSET
+				r.x = x + (SWIM_FRONT.end.x if swimming else RING_OFFSET)
 				r.prev_x = r.x - RING_SPEED
 				r.y = VINE_DRAW_Y if hanging else y  # new: hanging, from his hand under the vine
 				r.id = _new_id()
 				rings.append(r)
 				thrown.emit(r)
 	_actions.clear()
+
+
+## (world 2) A swipe in the water: down, a stroke down; up, a leap out at the surface or a surge up from the deep.
+func _swim_action(a: StringName) -> void:
+	var float_y := lake_top(scroll + x) + FLOAT_DEPTH
+	if a == &"down":
+		_surging = false
+		vy = maxf(vy, 0.0) * 0.4 + DIVE_SPEED
+		dove.emit()
+	elif y <= float_y + 18.0:
+		_leap_out(0.0)
+	elif not _surging:
+		_surging = true
+		_surge_depth = y - float_y
+		vy = minf(vy, 0.0) - SURGE_SPEED
+
+
+## (world 2) Out of the water in a leap: higher the deeper the surge began (`depth` under the float line).
+func _leap_out(depth: float) -> void:
+	swimming = false
+	_surging = false
+	var v := minf(LEAP_BASE + depth * LEAP_DEPTH, LEAP_MAX)
+	vy = -v
+	y = minf(y, lake_top(scroll + x) + FLOAT_DEPTH)
+	jumping = true
+	crouching = false
+	on_ground = false
+	_air_ticks = 2
+	_jump_tick = ticks
+	leapt.emit(clampf((v - LEAP_BASE) / (LEAP_MAX - LEAP_BASE), 0.0, 1.0))
 
 
 func _jump() -> void:
@@ -644,6 +795,8 @@ func _update_rings() -> void:
 			if b.health <= 0:
 				b.gone = true
 				knocked_out += 1
+				if level.moon:
+					_push_ghost(GHOST_FOE)
 			else:  # New: the blow stops it a moment, and knocks it out of a leap (it drops where it is)
 				b.stagger = STAGGER_TICKS
 				if b.arc > 0:
@@ -653,18 +806,22 @@ func _update_rings() -> void:
 			bandit_hit.emit(b, b.gone)
 			break
 		if level.moon and rings.has(r):
+			_strike_spirit(r)
+		if level.moon and rings.has(r):
 			_strike_rune(r)
 
 
 func _update_hero() -> void:
 	var feet := y + HERO_SIZE.y / 2
-	if climbing:  # gathers speed from the jump's, then eases onto the top
+	if swimming:
+		_swim()
+	elif climbing:  # gathers speed from the jump's, then eases onto the top
 		vy = -minf(minf(CLIMB_SPEED, absf(vy) + 10.0), maxf((y - _climb_to) * 0.6, 10.0))
 		y = maxf(y + vy, _climb_to)
 		if y <= _climb_to:
 			_land(_climb_to)
 			vy = GRAVITY  # settles into the grass next tick, like any landing
-	elif y <= 0.0:
+	elif y <= 0.0 and not level.moon:
 		if not hanging:
 			hanging = true
 			hung.emit()
@@ -681,11 +838,70 @@ func _update_hero() -> void:
 			y = ceiling + HERO_SIZE.y / 2
 			vy = 0.0
 			bumped.emit()
+		if level.moon:
+			if y < MOON_TOP:  # (world 2: no vine) the top of the window holds him
+				y = MOON_TOP
+				vy = maxf(vy, 0.0)
+			var surface := lake_top(scroll + x)
+			if surface < INF and y >= surface + FLOAT_DEPTH * 0.5 and vy >= 0.0:
+				_enter_lake(surface)
 	x = maxf(x, MIN_X)
 	if feet < SURFACE_Y and y + HERO_SIZE.y / 2 >= SURFACE_Y and water_at(scroll + x):
 		splashed.emit(scroll + x, true)
 	if chest_rect().position.y > VIEW_H:
 		_fall()
+
+
+const MOON_TOP := 24.0  ## (world 2) his centre at least this far into the window: his head stays in it
+
+
+## (world 2) From the air into the Moon Lake.
+func _enter_lake(surface: float) -> void:
+	swimming = true
+	jumping = false
+	crouching = false
+	_surging = false
+	_jump_buffer = 0
+	vy *= ENTER_KEEP
+	plunged.emit(scroll + x)
+	splashed.emit(scroll + x, true)
+	# (a dive at a slant: he is drawn lying in the water from now on, his middle where his centre is)
+	y = maxf(y, surface + FLOAT_DEPTH * 0.5)
+
+
+## (world 2) One tick in the water: the water bears him up to his float line and slows him; a surge carries him up and
+## out in a leap; the lake bed and rock hold him.
+func _swim() -> void:
+	var surface := lake_top(scroll + x)
+	if surface == INF:  # (no water under him here: the land's rules again)
+		swimming = false
+		_surging = false
+		return
+	var float_y := surface + FLOAT_DEPTH
+	if _surging:
+		vy = vy * SURGE_DRAG - BUOYANCY
+		y += vy
+		if y <= float_y and vy <= -LEAP_FROM:
+			_leap_out(_surge_depth)
+			return
+		if vy > -LEAP_FROM:
+			_surging = false
+	else:
+		if y > float_y:
+			vy -= BUOYANCY
+		else:
+			vy += BUOYANCY * 2.0
+		vy *= WATER_DRAG
+		y += vy
+		if y < float_y and vy < 0.0:  # up to the surface: he floats there
+			y = lerpf(y, float_y, 0.5)
+			vy *= 0.5
+	var bed := VIEW_H - BED_CLEAR
+	if y > bed:
+		y = bed
+		vy = minf(vy, 0.0)
+	if y < float_y - 10.0 and not _surging:
+		y = float_y - 10.0
 
 
 ## Out of the bottom of the screen: a life lost, then a spring back up to the vine (or the end).
@@ -1131,7 +1347,16 @@ func _ring_meets(b: Bandit, ground: float, vy0: float) -> bool:
 func _collide_hero() -> void:
 	var top := _find(body_rect(), Level.Kind.TOP)
 	var stand := top.y * TILE - HERO_SIZE.y / 2
-	if top.x >= 0 and not climbing and y - stand > maxf(vy, 0.0) + CLIMB_SNAP:
+	if top.x >= 0 and swimming and (_surging or y > lake_top(scroll + x) + FLOAT_DEPTH + 30.0):
+		top = Vector2i(-1, -1)  # (world 2) under the water an island's grass is out of his reach: only at the surface
+	if top.x >= 0 and swimming:
+		swimming = false  # (world 2) at the surface an island's grass meets him: he pulls himself out
+		_surging = false
+		climbing = true
+		_climb_to = stand
+		vy = minf(vy, -6.0)
+		_air_ticks += 1
+	elif top.x >= 0 and not climbing and y - stand > maxf(vy, 0.0) + CLIMB_SNAP:
 		climbing = true  # a ledge his body reached from below or beside it: he pulls himself up
 		_climb_to = stand
 		_air_ticks += 1
@@ -1173,6 +1398,8 @@ func _collide_hero() -> void:
 		bobs += 1
 		cover = COVER_TICKS
 		bob_collected.emit(bob.x, bob.y)
+		if level.moon:
+			_push_ghost(GHOST_BOB)
 
 	for r in rings.duplicate():
 		var rock := ring_wall_rect(r)  # New: grass tops are rock too, as drawn (whole cells)
@@ -1215,6 +1442,7 @@ func _strike_rune(r: Ring) -> void:
 		rings.erase(r)
 		lit_runes.append(rune)
 		rune_lit.emit(rune.x, rune.y)
+		_push_ghost(GHOST_RUNE)
 		var until := level.runes[i + 1].x if i + 1 < level.runes.size() else Level.COLS
 		var first := -1
 		for cell: Vector2i in level.bridges:
@@ -1275,6 +1503,134 @@ func _blink(b: Bandit) -> void:
 		bandit_flared.emit(b)
 
 
+## (world 2) The Moon Lake's surface (play y) at level x, or INF where there is none.
+func lake_top(level_x: float) -> float:
+	var r := level.lake_row(floori(level_x / TILE))
+	return INF if r < 0 else r * TILE + 6.0
+
+
+## (world 2) A ring that meets a spirit ends it.
+func _strike_spirit(r: Ring) -> void:
+	var box := ring_box(r.x, r.y)
+	for sp in spirits:
+		if sp.gone or not sp.active or not _hits(box, spirit_rect(sp)):
+			continue
+		rings.erase(r)
+		sp.gone = true
+		popped += 1
+		spirit_hit.emit(sp)
+		_push_ghost(GHOST_FOE)
+		return
+
+
+## (world 2) A spirit's box in the play window.
+func spirit_rect(sp: Spirit) -> Rect2:
+	var box: Rect2 = WISP_BOX if sp.kind == Level.WISP else (PIKE_BOX if sp.kind == Level.PIKE else FISH_BOX)
+	return Rect2(sp.x - scroll + box.position.x, sp.y + box.position.y, box.size.x, box.size.y)
+
+
+## (world 2) The spirits' moves, and their touch.
+func _update_spirits() -> void:
+	var hero := hurt_rect()
+	for sp in spirits:
+		sp.prev_x = sp.x
+		sp.prev_y = sp.y
+		if sp.gone:
+			continue
+		if not sp.active:
+			if sp.x - scroll < VIEW_W + 60.0:
+				sp.active = true
+			else:
+				continue
+		sp.age += 1
+		match sp.kind:
+			Level.WISP:
+				sp.x -= WISP_DRIFT
+				sp.y = sp.base_y + sin(sp.age * WISP_FREQ + sp.phase) * WISP_WAVE
+			Level.FISH:
+				sp.x -= FISH_SWIM
+				sp.y = sp.base_y + sin(sp.age * FISH_FREQ + sp.phase) * FISH_WAVE
+			Level.PIKE:
+				if sp.lunging:
+					sp.x -= PIKE_LUNGE
+				elif sp.flare > 0:
+					sp.flare -= 1
+					sp.lunging = sp.flare == 0
+				else:
+					sp.x -= 0.4
+					var ahead := sp.x - scroll - x
+					if swimming and ahead > 0.0 and ahead < PIKE_SEE and absf(sp.y - y) < PIKE_LEVEL:
+						sp.flare = PIKE_WARN
+						pike_flared.emit(sp)
+		if sp.x - scroll < -160.0:
+			sp.gone = true
+			continue
+		if sp.touched or not _hits(spirit_rect(sp), hero):
+			continue
+		sp.touched = true
+		if sp.kind == Level.WISP:
+			sp.gone = true  # (it bursts on him)
+		if mercy > 0:
+			continue
+		_harm(Vector2(-1.0, -0.35))
+		stung.emit(sp, lives)
+		if state != State.RUNNING:
+			return
+
+
+## (world 2) A spirit's touch or the Great Ghost's reach: a heart, as a bandit's blow.
+func _harm(dir: Vector2) -> void:
+	mercy = MERCY_TICKS
+	lives -= 1
+	hit_dir = dir.normalized()
+	hit_strength = 1.0 if lives <= 0 else 0.6
+	if level.moon:
+		ghost_gap = maxf(ghost_gap - GHOST_HURT, 0.0)
+	hurt.emit(null, lives)
+	if lives <= 0:
+		_die(&"bandit")
+
+
+## (world 2) The Great Ghost closes on him, and takes a heart when it reaches him.
+func _update_ghost() -> void:
+	if not ghost_awake:
+		if scroll < GHOST_WAKE:
+			return
+		ghost_awake = true
+		ghost_woke.emit()
+	if at_end:
+		ghost_gap = minf(ghost_gap + 6.0, GHOST_MAX)
+		return
+	if swimming and y > lake_top(scroll + x) + FLOAT_DEPTH + HIDE_DEPTH:
+		ghost_gap = minf(ghost_gap + GHOST_LOSE, GHOST_MAX)
+		return
+	ghost_gap -= GHOST_CREEP + (GHOST_STALL if blocked else 0.0)
+	if ghost_gap > 0.0:
+		return
+	ghost_gap = GHOST_RESET
+	if mercy > 0:
+		return
+	_harm(Vector2(1.0, -0.3))
+	haunted.emit(lives)
+
+
+## (world 2) His light drives the Great Ghost back.
+func _push_ghost(amount: float) -> void:
+	if not ghost_awake:
+		return
+	var was := ghost_gap
+	ghost_gap = minf(ghost_gap + amount, GHOST_MAX)
+	if ghost_gap > was:
+		ghost_pushed.emit(ghost_gap - was)
+
+
+## (world 2) For views: 0 (far off) .. 1 (its reach on him).
+func ghost_near() -> float:
+	if not ghost_awake or state == State.WON:
+		return 0.0
+	return clampf(1.0 - ghost_gap / GHOST_MAX, 0.0, 1.0)
+
+
 func _land(stand: float) -> void:
 	if _air_ticks > 1:
 		land_speed = 0.0 if climbing else maxf(vy, 0.0)
@@ -1312,15 +1668,26 @@ func _die(reason: StringName) -> void:
 ## limbs. Hanging, the rules hold him at y 0 but he is drawn under the vine at VINE_DRAW_Y.
 
 func body_rect() -> Rect2:
+	if swimming:
+		return Rect2(position_of(SWIM_BOX))
 	return Rect2(x - HERO_SIZE.x / 2, y - HERO_SIZE.y / 2, HERO_SIZE.x, HERO_SIZE.y)
 
 
 func chest_rect() -> Rect2:
+	if swimming:
+		return position_of(SWIM_FRONT)
 	return Rect2(x - HERO_SIZE.x / 4, y - HERO_SIZE.y / 2, HERO_SIZE.x / 2, HERO_SIZE.y / 2)
 
 
 func feet_rect() -> Rect2:
+	if swimming:
+		return position_of(SWIM_FRONT)
 	return Rect2(x - HERO_SIZE.x / 4, y, HERO_SIZE.x / 2, HERO_SIZE.y / 2)
+
+
+## A box relative to his centre, in the play window.
+func position_of(box: Rect2) -> Rect2:
+	return Rect2(x + box.position.x, y + box.position.y, box.size.x, box.size.y)
 
 
 ## New: his body as drawn hanging under the vine (VINE_DRAW_Y), and HANG_AHEAD units before it: what a wall up there
@@ -1336,6 +1703,8 @@ func bandit_rect(b: Bandit) -> Rect2:
 
 ## New (collision pass): his body for the blows (HURT_BOX).
 func hurt_rect() -> Rect2:
+	if swimming:
+		return position_of(SWIM_BOX).grow(-4.0)
 	return Rect2(x + HURT_BOX.position.x, y + HURT_BOX.position.y, HURT_BOX.size.x, HURT_BOX.size.y)
 
 
@@ -1425,7 +1794,12 @@ func _find(rect: Rect2, kind: int, shrink := 0.0, at_scroll := -1.0) -> Vector2i
 
 ## The 2017 run began with him falling from the sky; with the start card he waits on the grass.
 func stand_at_start() -> void:
-	y = 18 * TILE - HERO_SIZE.y / 2
+	var row := 18
+	for r in Level.ROWS:  # (on the grass of his column: world 2's islands stand higher than world 1's ground)
+		if level.kind_at(floori((scroll + x) / TILE), r) == Level.Kind.TOP:
+			row = r
+			break
+	y = row * TILE - HERO_SIZE.y / 2
 	prev_y = y
 	ground_y = y
 	vy = 0.0
@@ -1451,7 +1825,7 @@ func draw_hero() -> Vector2:
 
 ## Whether the rise in progress ends hanging from the vine (the top of the screen).
 func rising_to_vine() -> bool:
-	if hanging or climbing or vy >= 0.0 or ceiling_above(x, y - HERO_SIZE.y / 2, scroll) >= 0.0:
+	if level.moon or hanging or climbing or vy >= 0.0 or ceiling_above(x, y - HERO_SIZE.y / 2, scroll) >= 0.0:
 		return false
 	var py := y
 	var v := vy
@@ -1525,6 +1899,8 @@ func _current_phase() -> StringName:
 		return &"hang"
 	if climbing:
 		return &"climb"
+	if swimming:
+		return &"swim" if y > lake_top(scroll + x) + FLOAT_DEPTH + 12.0 or _surging else &"float"
 	if jumping and vy < 0.0 and ticks - _jump_tick < TAKEOFF_TICKS:
 		return &"takeoff"
 	if on_ground and not (jumping and vy < 0.0):
@@ -1574,6 +1950,8 @@ const NONE := -4
 func _look_for_landing(horizon: int, start_vy := NAN) -> int:
 	if hanging or climbing or state != State.RUNNING:
 		return NONE
+	if swimming:
+		return 0
 	var v := vy if is_nan(start_vy) else start_vy
 	if is_nan(start_vy) and on_ground and not (jumping and vy < 0.0):
 		return 0
@@ -1590,6 +1968,8 @@ func _look_for_landing(horizon: int, start_vy := NAN) -> int:
 				v = 0.0
 			elif py <= 0.0:
 				return VINE
+		if level.moon and v >= 0.0 and py >= lake_top(sc + x) + FLOAT_DEPTH * 0.5:
+			return t  # (world 2) into the lake: it holds him
 		var body := Rect2(x - HERO_SIZE.x / 2, py - HERO_SIZE.y / 2, HERO_SIZE.x, HERO_SIZE.y)
 		var top := _find(body, Level.Kind.TOP, 0.0, sc)
 		if top.x >= 0:
@@ -1632,6 +2012,8 @@ func ground_below(at_x: float, from_y: float) -> float:
 ## is about to stand (the top of the ledge he climbs, the ledge a fall comes down on): so the camera
 ## has drawn back by the time he stands there (the 10-tile wall's top is 2 tiles wide: 0.3 s).
 func vine_catchable() -> bool:
+	if level.moon:
+		return false
 	if hanging or rising_to_vine():
 		return true
 	if state != State.RUNNING:
@@ -1714,10 +2096,12 @@ func _ground_ahead() -> float:
 	for c in range(maxi(c0, 0), mini(c1, Level.COLS - 1) + 1):
 		for r in range(clampi(floori((feet - 1.0) / TILE), 0, Level.ROWS - 1), Level.ROWS):
 			var k := level.kind_at(c, r)
-			if k == Level.Kind.TOP or (k == Level.Kind.WATER and not hanging):
+			if k == Level.Kind.TOP or (k == Level.Kind.WATER and not hanging) or k == Level.Kind.LAKE:
 				lowest = maxf(lowest, r * TILE)
 				break
-	return minf(lowest, VIEW_H - 24.0)
+	if swimming:  # (world 2) in the lake: down to the bed
+		lowest = VIEW_H
+	return minf(lowest, VIEW_H - 24.0) if not swimming else VIEW_H
 
 
 ## For views: a bandit's blow, 0..1, over the last STRIKE_TICKS before its club would reach him at
@@ -1761,7 +2145,7 @@ const BOBS_REACHABLE := 79
 ## World 2's (the Moon Kingdom, tools/level2.py): all 230 (the probe takes 226; the 4 left are the end of the vine's line
 ## after the terraces' spring, 493-502, which its tries can't reach because the bot it starts from lets go of the vine at 473:
 ## a run that hangs on takes them, as it takes 469-490).
-const BOBS_REACHABLE_MOON := 230
+const BOBS_REACHABLE_MOON := 371
 
 
 ## The Red Bobs of this level a run can take alive (the results' "/ N").
@@ -1798,6 +2182,10 @@ func clone() -> World:
 	w._next_id = _next_id
 	w.lit_runes = lit_runes.duplicate()
 	w._bridge_queue = _bridge_queue.duplicate(true)
+	for sp in spirits:
+		w.spirits.append(sp.copy())
+	w.swimming = swimming; w._surging = _surging; w._surge_depth = _surge_depth
+	w.ghost_gap = ghost_gap; w.ghost_awake = ghost_awake; w.popped = popped
 	return w
 
 

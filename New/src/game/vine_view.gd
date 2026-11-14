@@ -10,7 +10,7 @@ extends Node2D
 
 const Y := -4.0  ## top of the spans (the rope's centre at its knots is 4 units below)
 const SPAN := 200.0  ## level units between two knots (round 19: longer, deeper swags)
-var TEXTURE: Texture2D = load(Worlds.art("vine.png"))  # (the current world's: Worlds.art)
+var TEXTURE: Texture2D = null if Worlds.is_moon() else load(Worlds.art("vine.png"))  # (the current world's; world 2 has none)
 const VARIANTS := 8  ## (round 12: 8: "cloned leaves")
 const SLICES := 8  ## per span: the rope bends between them
 const HOLD_DIP := 5.0  ## units the vine sags where he hangs, once it has settled
@@ -230,6 +230,8 @@ func _ready() -> void:
 
 
 func _draw_back() -> void:
+	if TEXTURE == null:
+		return
 	var x0 := -view_left - SPAN
 	var x1 := view_width - view_left + SPAN
 	_draw_strands(x0, x1)
@@ -313,6 +315,8 @@ func _draw() -> void:
 	# under the HUD row"): the rope alone from each span picture (its twisted fibres), thicker, a thinner
 	# strand twisting round it, a knot of wraps where two spans are tied; leaves only in a few clusters of
 	# their own size and colour (the spans' baked rows of leaves are not drawn).
+	if TEXTURE == null:
+		return
 	var x0 := -view_left - SPAN
 	var x1 := view_width - view_left + SPAN
 	var h := TEXTURE.get_height() / float(VARIANTS)

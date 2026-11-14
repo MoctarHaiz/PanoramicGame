@@ -87,7 +87,7 @@ class _First extends Node:
 func _ready() -> void:
 	Save.persist = false
 	Save.tutorial_seen = true
-	Save.tutorial_learned |= Tutorial.Move.RUNE  # (world 2's lesson too)
+	Save.tutorial_learned |= Tutorial.MOON  # (world 2's lessons too)
 	var a := _args()
 	var device: String = a.get("device", "iphone15_2556x1179")
 	var px: Vector2i = Capture.DEVICES[device].size if Capture.DEVICES.has(device) else Vector2i(2556, 1179)

@@ -16,6 +16,8 @@ extends Node2D
 ## Animation runs on the world's clock while the game runs, so pause and hit-stop freeze him too.
 
 const FRAMES := "res://assets/art/hero/hero_frames.json"
+## (world 2) his swim cycle, a page of its own (tools/art/kie/swim_pack.py): loaded in the Moon world only
+const SWIM_FRAMES := "res://assets/art/hero/hero_swim.json"
 const DIR := "res://assets/art/hero/"
 ## His drawn size is the atlas' (GameArt.HERO_DRAW_HEIGHT standing): kept for the views that size
 ## things after him.
@@ -72,6 +74,14 @@ const JUMP_BRACE := 6  ## an instant before the ground
 const JUMP_THROW := 7  ## a throw in the air: his arm thrown forward
 ## how far through the jump (World.air_progress()) each pose begins: rise, tuck, open, fall, brace
 const AIR_PARTS := [0.0, 0.3, 0.5, 0.66, 0.9]
+## (world 2) In the Moon Lake: his front crawl (swim_frames(), drawn level), turned along his way (radians: the way's
+## angle times SWIM_TURN, between SWIM_WAY's two ends, > 0 head down); floating at the surface it strokes SWIM_SLOW as
+## fast, bobbing. A throw in the lake: the air's throw drawing, laid level by SWIM_TILT
+const SWIM_TURN := 0.55
+const SWIM_WAY := Vector2(-0.45, 0.65)
+const SWIM_SLOW := 0.6
+const SWIM_BOB := 2.0  ## units, at the surface
+const SWIM_TILT := 0.85
 const AIR_POP := Vector2(0.95, 1.06)  ## the stretch as he changes pose in the air
 const LAND_CROUCH := 4  ## at home: the landing's crouch drawings (the old landing, hero_frames.json "land")
 const FALL_LEAN := 0.06  ## radians he leans forward into the ground at the end of a fall (the poses lean themselves)
@@ -190,6 +200,8 @@ static var _data := {}
 static var _pages: Array[Texture2D] = []
 static var _units := 1.0  # units per atlas pixel
 static var _hips_dy := 0.0  # standing: his hips this far above the centre of his box (units, < 0: above)
+static var _swim: Array = []  # (world 2) the swim cycle's frames (their page: the last of _pages), [] out of the Moon world
+static var _swim_fps := 11.0
 
 var _sprite: Sprite2D
 var _cast: Sprite2D  # his shadow on the hut at home (HOME_CAST)
@@ -221,6 +233,9 @@ var _legs := 0.0  # hanging: radians his legs are bent back about his hips (trai
 var _lean := 0.0  # 0..1: how far into the run's lean
 var _was_hanging := false
 var _settle := 0.0  # rotation left over from a change, easing to 0
+var _swim_tilt := 0.0  # (world 2) swimming: his tilt along his way, eased
+var _swim_on := false  # (world 2) he was in the lake the last frame
+var _stroke := 0.0  # (world 2) drawings into his swim cycle
 var _end_time := 0.0
 var _death := Vector2.ZERO  # the knock back of the fatal blow, then lying where he fell
 var _death_speed := Vector2.ZERO
@@ -252,11 +267,33 @@ static func frames_data() -> Dictionary:
 
 
 static func frames(anim: StringName) -> Array:
+	if anim == &"swim":
+		return _swim
 	return frames_data().anims[anim].frames
 
 
-func _init() -> void:
+## (world 2) His swim cycle loaded (`on`: the Moon world) or let go (its page out of memory: world 1).
+static func swim_frames(on: bool) -> void:
 	frames_data()
+	var loaded := not _swim.is_empty()
+	if on == loaded:
+		return
+	if not on:
+		_swim = []
+		_pages.pop_back()
+		return
+	var s: Dictionary = (load(SWIM_FRAMES) as JSON).data
+	var slot := _pages.size()
+	_pages.append(load(DIR + str(s.page)))
+	_swim_fps = float(s.fps)
+	for f: Dictionary in s.frames:
+		var g := f.duplicate()
+		g.page = slot
+		_swim.append(g)
+
+
+func _init() -> void:
+	swim_frames(Worlds.is_moon())
 	_cast = Sprite2D.new()  # (first: drawn under his own picture)
 	_cast.centered = false
 	_cast.region_enabled = true
@@ -514,6 +551,24 @@ func show_state(w: World, p: Vector2, delta: float) -> void:
 				var surface := World.SURFACE_Y - World.HERO_SIZE.y / 2
 				if w.water_at(w.draw_scroll() + p.x):
 					sink = clampf((p.y - surface) / 70.0, 0.0, 1.0)
+		&"swim", &"float":  # (world 2) in the Moon Lake: his front crawl, turned along his way
+			anchor = Anchor.HIPS
+			var base := 0.0  # the drawing's own turn to lie level
+			if _throw_left > 0.0 or _swim.is_empty():  # a throw: the air's, his arm thrown forward, laid level
+				anim = &"jump"
+				index = JUMP_THROW
+				base = SWIM_TILT
+			else:
+				anim = &"swim"
+				_stroke += dt * _swim_fps * (1.0 if phase == &"swim" else SWIM_SLOW)
+				index = int(_stroke) % _swim.size()
+			var way := atan2(w.vy, World.SCROLL_SPEED) if phase == &"swim" else 0.0
+			var to := clampf(way * SWIM_TURN, SWIM_WAY.x, SWIM_WAY.y)
+			# (eased from the turn he came in with: the plunge's, head down)
+			_swim_tilt = lerpf(_swim_tilt if _swim_on else rotation - base, to, 1.0 - exp(-dt * 9.0))
+			tilt = base + _swim_tilt
+			if phase == &"float":
+				offset.y += sin(_clock * 2.6) * SWIM_BOB
 		&"crouch":
 			anim = &"crouch"
 			index = mini(int(t * 24.0), frames(anim).size() - 1)
@@ -532,6 +587,7 @@ func show_state(w: World, p: Vector2, delta: float) -> void:
 				tilt -= 0.17 * (1.0 - (_hurt_time - HURT_TIME) / STUMBLE)
 			if anim == &"run" and _over_edge(w, p):  # held by the back of his box: leaning off the edge
 				tilt = 0.08
+	_swim_on = phase == &"swim" or phase == &"float"
 	# (round 23) on his marks, lifted (eased off as he runs; at once on the first frame)
 	_stand = stand_lift if _anim == &"" else lerpf(_stand, stand_lift, 1.0 - exp(-dt * 10.0))
 	offset.y -= GameArt.FEET_SINK * HOME_LIFT * _stand

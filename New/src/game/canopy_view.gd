@@ -9,7 +9,7 @@ extends Node2D
 ## front of its hanging strands), mirrored every other time so each end meets itself; in the trees' own shade, seen
 ## from under them against the sky, and in the dusk's colour near home, as the backdrop's trees are (SavannaView.dusk).
 
-var TEXTURE: Texture2D = load(Worlds.art("canopy.png"))  # (the current world's: Worlds.art)
+var TEXTURE: Texture2D = null if Worlds.is_moon() else load(Worlds.art("canopy.png"))  # (the current world's; world 2 has none)
 const TOP := -166.0  ## play y of the picture's top: its bough at about -40, just over the rope (VineView.Y)
 const HEIGHT := 400.0  ## units it is drawn tall: its hanging strands end about 86 units down, under the rope
 const SHADE := Color(0.66, 0.72, 0.8)
@@ -25,6 +25,7 @@ func _ready() -> void:
 	var m := ShaderMaterial.new()  # (2026-11-13: each hanging strand ends at its own height: canopy.gdshader)
 	m.shader = preload("res://src/game/canopy.gdshader")
 	material = m
+	set_process(TEXTURE != null)
 
 
 func _process(_delta: float) -> void:
@@ -32,6 +33,8 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
+	if TEXTURE == null:
+		return
 	var w := HEIGHT * TEXTURE.get_width() / TEXTURE.get_height()
 	var x0 := -view_left - 8.0
 	var x1 := view_width - view_left + 8.0

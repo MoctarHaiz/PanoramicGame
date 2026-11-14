@@ -48,7 +48,7 @@ func act(w: World) -> void:
 	for step: Array in _plan:
 		if step[0] == _plan_tick:
 			_apply(w, step[1])
-	if w.ticks % THROW_EVERY == 0 and (_bandit_ahead(w) or _rune_ahead(w)):
+	if w.ticks % THROW_EVERY == 0 and (_bandit_ahead(w) or _rune_ahead(w) or _spirit_ahead(w)):
 		w.throw()
 	_plan_tick += 1
 
@@ -70,6 +70,27 @@ static func _bandit_ahead(w: World) -> bool:
 			if r.x < b.x - w.scroll and box.end.y > body.position.y and box.position.y < body.end.y:
 				flying += 1
 		if flying < b.health:
+			return true
+	return false
+
+
+## (world 2) A spirit ahead, within 500 units, that a ring thrown now would meet at its height, with none flying at it.
+static func _spirit_ahead(w: World) -> bool:
+	if not w.level.moon:
+		return false
+	var ring := World.ring_box(0.0, w.y)
+	for sp in w.spirits:
+		if sp.gone or not sp.active:
+			continue
+		var box := w.spirit_rect(sp)
+		var ahead := box.position.x - w.x
+		if ahead <= 0.0 or ahead > 500.0 or ring.end.y <= box.position.y - 10.0 or ring.position.y >= box.end.y + 10.0:
+			continue
+		var flying := false
+		for r in w.rings:
+			if r.x < box.position.x and absf(r.y - w.y) < 30.0:
+				flying = true
+		if not flying:
 			return true
 	return false
 
@@ -126,7 +147,7 @@ func _score(w: World, plan: Array) -> float:
 		for step: Array in plan:
 			if step[0] == t:
 				_apply(sim, step[1])
-		if sim.ticks % THROW_EVERY == 0 and (_bandit_ahead(sim) or _rune_ahead(sim)):
+		if sim.ticks % THROW_EVERY == 0 and (_bandit_ahead(sim) or _rune_ahead(sim) or _spirit_ahead(sim)):
 			sim.throw()
 		sim.tick()
 		if sim.state != World.State.RUNNING:

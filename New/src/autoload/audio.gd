@@ -66,6 +66,16 @@ const SFX := {
 	&"moon_spring": ["sfx_moon_spring"],
 	&"flare": ["sfx_flare"],
 	&"blink": ["sfx_blink_1", "sfx_blink_2", "sfx_blink_3"],
+	&"plunge": ["sfx_plunge_1", "sfx_plunge_2"],
+	&"dive": ["sfx_dive_1", "sfx_dive_2", "sfx_dive_3"],
+	&"leap": ["sfx_leap_1"],
+	&"leap_deep": ["sfx_leap_2"],
+	&"wisp": ["sfx_wisp_1", "sfx_wisp_2", "sfx_wisp_3"],
+	&"pike": ["sfx_pike"],
+	&"ghost_moan": ["sfx_ghost_moan"],
+	&"ghost_strike": ["sfx_ghost_strike"],
+	&"ghost_push": ["sfx_ghost_push"],
+	&"ghost_near": ["sfx_ghost_near"],
 }
 ## How a sound plays (anything left out: DEFAULT). Keys: db (level: the files are mastered for the
 ## mix, 0 dB); vary (random pitch, ± semitones); spread (random level, ± dB); voices (at most this
@@ -114,6 +124,16 @@ const HOW := {
 	&"moon_spring": {"vary": 0.3, "priority": 2},
 	&"flare": {"vary": 0.4, "voices": 2, "priority": 2},
 	&"blink": {"vary": 0.8, "voices": 2, "priority": 2},
+	&"plunge": {"vary": 0.6, "voices": 1, "priority": 2},
+	&"dive": {"vary": 1.0, "voices": 2},
+	&"leap": {"vary": 0.6, "voices": 1, "priority": 2},
+	&"leap_deep": {"vary": 0.3, "voices": 1, "priority": 2},
+	&"wisp": {"vary": 0.8, "voices": 3, "priority": 2},
+	&"pike": {"vary": 0.5, "voices": 2, "priority": 2},
+	&"ghost_moan": {"vary": 0.0, "voices": 1, "priority": 3, "duck": 4.0},
+	&"ghost_strike": {"vary": 0.2, "voices": 1, "priority": 4, "duck": 5.0},
+	&"ghost_push": {"vary": 0.6, "voices": 1, "priority": 2},
+	&"ghost_near": {"vary": 0.0, "voices": 1, "priority": 1},
 }
 const DEFAULT := {"db": 0.0, "vary": 0.5, "spread": 1.0, "priority": 1}
 ## The stingers (Ogg: they are long), played by stinger() on the SFX bus, so they sound with the music off.

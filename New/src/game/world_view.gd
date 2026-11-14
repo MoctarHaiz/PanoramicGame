@@ -65,6 +65,9 @@ var _water: Array[ShaderMaterial] = []  # the pools' (round 9: the scroll for th
 var _was_climbing := false
 var _bandit_air := {}  # bandit id -> it was in a leap in the last frame
 var _moon: MoonView  # (world 2: Level.moon) its rune stones, springs, bridges and the Moon Masks' blinks
+var _lake: LakeView  # (world 2) the Moon Lake: its inside behind, its water over what swims in it (_lake.front)
+var _spirits: SpiritView  # (world 2) its wisps, moon-fish and ghost pikes, in the actors' layer
+var _ghost: GhostView  # (world 2) the Great Ghost hunting him from behind
 
 
 func setup(w: World) -> void:
@@ -81,6 +84,9 @@ func setup(w: World) -> void:
 	add_child(_level_root)
 	_add_home()
 	_add_water()
+	if w.level.moon:
+		_lake = LakeView.new(w)
+		_level_root.add_child(_lake)
 	_add_props()
 	_add_ground()
 	_add_water_front()
@@ -102,9 +108,17 @@ func setup(w: World) -> void:
 	_vine = VineView.new()
 	_vine.name = &"Vine"
 	add_child(_vine)
+	if w.level.moon:  # (world 2 has no vine: the lake, the Great Ghost)
+		_vine.visible = false
+		_canopy.visible = false
+		_ghost = GhostView.new(w)
+		add_child(_ghost)
 	_actors = Node2D.new()
 	_actors.name = &"Actors"
 	add_child(_actors)
+	if w.level.moon:
+		_spirits = SpiritView.new(w)
+		_actors.add_child(_spirits)
 	_hero = HeroView.new()
 	_actors.add_child(_hero)
 	# a ring's blow, over him and the bandits and under the rings, which are added after it (blind round 24: "a flat
@@ -117,6 +131,8 @@ func setup(w: World) -> void:
 	w.jumped.connect(_hero.jumped)
 	w.thrown.connect(func(_r: World.Ring) -> void: _hero.threw())
 	w.hurt.connect(func(_b: World.Bandit, _l: int) -> void: _hero.hurt())
+	if _lake:
+		add_child(_lake.front)  # (over him, the spirits, the rings: what swims is in the water)
 	add_child(_home.front)
 	add_child(_home.near)
 	add_child(_background.front)
@@ -136,6 +152,12 @@ func setup(w: World) -> void:
 	w.landed.connect(func() -> void: _dust(int(lerpf(6.0, 22.0, clampf(w.land_speed / 50.0, 0.0, 1.0))), Vector2(70, 190)))
 	w.jumped.connect(func() -> void: _dust(8, Vector2(40, 120)))
 	w.hung.connect(_on_hung)
+	if w.level.moon:
+		w.spirit_hit.connect(_on_spirit_hit)
+		w.stung.connect(_on_stung)
+		w.plunged.connect(_on_plunged)
+		w.leapt.connect(_on_leapt)
+		w.ghost_pushed.connect(_on_ghost_pushed)
 	refresh()
 
 
@@ -145,7 +167,8 @@ const SHADERS := ["res://src/game/terrain.gdshader", "res://src/game/water.gdsha
 		"res://src/game/water_front.gdshader", "res://src/game/haze.gdshader", "res://src/game/light_grade.gdshader",
 		"res://src/game/form.gdshader", "res://src/game/sway.gdshader", "res://src/game/actor.gdshader",
 		"res://src/game/flash.gdshader", "res://src/game/shine_text.gdshader", "res://src/game/ink.gdshader",
-		"res://src/game/bandit.gdshader"]
+		"res://src/game/bandit.gdshader", "res://src/game/lake.gdshader", "res://src/game/lake_front.gdshader",
+		"res://src/game/ghost.gdshader"]
 
 
 ## Draws each of the world's shaders once, unseen (a pixel in a corner, nearly transparent, for half
@@ -427,6 +450,15 @@ func refresh(delta := 0.0) -> void:
 	if _moon:
 		_moon.view_from = scroll - view_left - 96.0
 		_moon.view_to = scroll - view_left + view_width + 96.0
+	if _lake:
+		_lake.view_from = scroll - view_left - 96.0
+		_lake.view_to = scroll - view_left + view_width + 96.0
+		_lake.update(scroll, delta)
+		_spirits.view_from = _lake.view_from
+		_spirits.view_to = _lake.view_to
+		_spirits.update(scroll, delta)
+		_ghost.view_left = view_left
+		_ghost.update(delta)
 	_home.front.position.x = -scroll
 	_home.near.position.x = -scroll
 	# (round 3) the jamb and the wall right of the doorway go over him from his walk in
@@ -481,6 +513,57 @@ func _on_hurt(b: World.Bandit, _lives: int) -> void:
 	var v: BanditView = _bandits.get(b.id) if b else null
 	if v:
 		v.struck()
+
+
+## (world 2) A ring ends a spirit: a pop of cold light where it was.
+func _on_spirit_hit(sp: World.Spirit) -> void:
+	var at := _fx(Vector2(sp.x - world.scroll, sp.y))
+	# (the threats' magenta: lake_art.py hostile(); one ring and its sparks: a soft glow under them read, in world 2's
+	# second blind round, as a third disc among the Red Bobs' rings, "you can't tell what hit what")
+	Fx.ring(_blows, at, 16.0, 120.0 if sp.kind == Level.PIKE else 80.0, 0.32, Color(1.0, 0.6, 1.0, 0.85), 8.0)
+	Fx.lines(_blows, at, Color(1.0, 0.82, 1.0, 0.95), 9, 30.0, 150.0 if sp.kind == Level.PIKE else 110.0, 0.26)  # (sparks, not confetti)
+	var body := world.spirit_rect(sp).grow(8.0)
+	_struck = -1
+	for id: int in _ring_of:  # (the ring that struck it flies back to his hand)
+		var r: World.Ring = _ring_of[id][0]
+		if not world.rings.has(r) and World.ring_box(r.x, r.y).intersects(body):
+			_struck = id
+	_ring_back(Vector2(sp.x - world.scroll, sp.y))
+
+
+## (world 2) A spirit touched him: a cold sting on him.
+func _on_stung(sp: World.Spirit, _lives: int) -> void:
+	var at := _fx(world.draw_hero())
+	Fx.glow(fx, at, Color(0.95, 0.4, 1.0, 0.8), 0.4, 1.4, 0.25)
+	if sp.kind == Level.WISP:
+		Fx.lines(fx, at, Color(1.0, 0.82, 1.0, 0.95), 8, 30.0, 120.0, 0.24)
+
+
+## (world 2) Into the Moon Lake from the air: a splash where he broke its surface.
+func _on_plunged(lx: float) -> void:
+	Fx.splash(fx, _fx(Vector2(lx - world.scroll, world.lake_top(lx))), 1.1)
+
+
+## (world 2) Out of the water in a leap: a splash, a ring of light on the surface as big as the leap, his trail.
+func _on_leapt(power: float) -> void:
+	var lx := world.scroll + world.x
+	var top := world.lake_top(lx)
+	if top == INF:
+		return
+	var at := _fx(Vector2(world.x, top))
+	Fx.splash(fx, at, 0.8 + 0.5 * power)
+	Fx.ring(fx, at, 20.0, 120.0 + 140.0 * power, 0.4, Color(0.8, 0.95, 1.0, 0.8), 8.0)
+	if power > 0.35:  # a deep dive's leap: his trail of light as he flies out
+		var trail := Fx.trail(fx, _hero, Color(0.75, 0.95, 1.0, 0.5), 34.0, 0.24, true)
+		trail.create_tween().tween_callback(trail.set.bind(&"target", null)).set_delay(0.5)
+
+
+## (world 2) His light drives the Great Ghost back: a wave of it from him.
+func _on_ghost_pushed(amount: float) -> void:
+	if amount < 30.0:
+		return
+	var at := _fx(world.draw_hero())
+	Fx.ring(fx, at, 30.0, 260.0, 0.35, Color(1.0, 0.85, 0.7, 0.35), 6.0)
 
 
 func _on_bandit_hit(b: World.Bandit, knocked_out: bool) -> void:

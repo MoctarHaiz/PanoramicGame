@@ -448,7 +448,9 @@ func _cell(c: int, r: int, b: Dictionary) -> void:
 				Rect2(mask * SHAPE_STRIDE + 4.0, variant * SHAPE_STRIDE + 4.0, 64, 64), Color.WHITE])
 	# (round 4: no more strip of earth under a ledge's cells: it stopped square before the ledge's
 	# rounded ends; the masses below and the ledge's own shade make its underside)
-	if open_s and not pole and not (solid(c - 1, r) and not solid(c - 1, r + 1)):
+	# (world 2: a built moon bridge is MoonView's carved slabs, no floating rock under it: it hung into the lake as a
+	# brown island with roots)
+	if open_s and not pole and not (solid(c - 1, r) and not solid(c - 1, r + 1)) and level.id_at(c, r) != Level.BRIDGE:
 		_hang_masses(c, r, b[&"foot"], b[&"flat"])
 	if not open_n and _wall_foot(c, r):  # (round 2) the ground's grass runs on across a wall's foot
 		if _lane_run(c, r):

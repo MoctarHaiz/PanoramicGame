@@ -31,7 +31,7 @@ extends Node
 func _ready() -> void:
 	Save.persist = false
 	Save.tutorial_seen = true
-	Save.tutorial_learned |= Tutorial.Move.RUNE  # (world 2's lesson too)
+	Save.tutorial_learned |= Tutorial.MOON  # (world 2's lessons too)
 	var a := _args()
 	if a.has("world"):  # (--world=2: the second world's level and art)
 		Worlds.current = int(a.world) - 1
@@ -54,11 +54,11 @@ func _ready() -> void:
 		w = World.new()
 		var replay := BotReplay.recorded(1)
 		var e := Expression.new()
-		e.parse(a.moment, ["ticks", "scroll", "x", "y", "hanging", "at_end", "on_ground", "bobs"])
+		e.parse(a.moment, ["ticks", "scroll", "x", "y", "hanging", "at_end", "on_ground", "bobs", "swimming", "vy"])
 		while w.state == World.State.RUNNING and w.ticks < 9000:
 			replay.act(w)
 			w.tick()
-			if e.execute([w.ticks, w.scroll, w.x, w.y, w.hanging, w.at_end, w.on_ground, w.bobs]):
+			if e.execute([w.ticks, w.scroll, w.x, w.y, w.hanging, w.at_end, w.on_ground, w.bobs, w.swimming, w.vy]):
 				break
 		w = BotReplay.snapshot(w)
 	if a.has("at"):

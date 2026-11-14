@@ -10,23 +10,29 @@ extends Control
 ## run would go wrong if nothing is done, and goes right if the move is made now. The throw is
 ## taught when the first bandit comes into view, the step forward at a calm moment once the jump
 ## is known.
-## World 2 (the Moon Kingdom) has a lesson of its own, RUNE: the first rune stone in a throw's reach (its bridge is the
-## only way over the water past it), taught in its first run whatever world 1 taught or skipped.
+## World 2 (the Moon Kingdom) has lessons of its own (MOON), taught in its first run whatever world 1 taught or skipped:
+## RUNE, the first rune stone in a throw's reach (its bridge is the only way over the water past it); in the Moon Lake,
+## DIVE the first time he floats at its surface, then LEAP once he is deep (the deeper, the higher the leap out).
 
-enum Move { JUMP = 1, HANG = 2, LET_GO = 4, STEP = 8, THROW = 16, RUNE = 32 }
+enum Move { JUMP = 1, HANG = 2, LET_GO = 4, STEP = 8, THROW = 16, RUNE = 32, DIVE = 64, LEAP = 128 }
 
-const ALL := 31  ## world 1's lessons (RUNE is world 2's: Skip in world 1 leaves it to teach)
+const ALL := 31  ## world 1's lessons (Skip in world 1 leaves world 2's to teach)
+const MOON := 224  ## world 2's: RUNE, DIVE, LEAP
+const GHOST_SEEN := 256  ## (world 2) what keeps the Great Ghost back was told (GameScreen, as it wakes)
+const LEAP_DEEP := 60.0  ## units under his float line he must be for the leap to be taught
 const LOOK_AHEAD := 30  ## ticks looked ahead (0.75 s; a look costs about 1.5 ms on a desktop)
 const CHECK_EVERY := 4  ## ticks between two looks (every needed jump has a window of 7 ticks or more)
 const STEP_EVERY := 20  ## ticks between two looks for a calm moment to teach the step
 const CALM_STEP := 200  ## ticks without a lesson before the step forward is taught (5 s)
 const HANG_LESSON := 30  ## ticks hanging before letting go is taught, if nothing forces it sooner
 const TEXTS := {Move.JUMP: "TUTORIAL_JUMP", Move.HANG: "TUTORIAL_HANG", Move.LET_GO: "TUTORIAL_LET_GO",
-		Move.STEP: "TUTORIAL_STEP", Move.THROW: "TUTORIAL_THROW", Move.RUNE: "TUTORIAL_RUNE"}
+		Move.STEP: "TUTORIAL_STEP", Move.THROW: "TUTORIAL_THROW", Move.RUNE: "TUTORIAL_RUNE",
+		Move.DIVE: "TUTORIAL_DIVE", Move.LEAP: "TUTORIAL_LEAP"}
 const GESTURES := {Move.JUMP: Gesture.Kind.UP, Move.HANG: Gesture.Kind.TOP, Move.LET_GO: Gesture.Kind.DOWN,
-		Move.STEP: Gesture.Kind.RIGHT, Move.THROW: Gesture.Kind.TAP, Move.RUNE: Gesture.Kind.TAP}
+		Move.STEP: Gesture.Kind.RIGHT, Move.THROW: Gesture.Kind.TAP, Move.RUNE: Gesture.Kind.TAP,
+		Move.DIVE: Gesture.Kind.DOWN, Move.LEAP: Gesture.Kind.UP}
 const ACTIONS := {Move.JUMP: &"jump", Move.HANG: &"jump", Move.LET_GO: &"down", Move.STEP: &"right",
-		Move.THROW: &"throw", Move.RUNE: &"throw"}
+		Move.THROW: &"throw", Move.RUNE: &"throw", Move.DIVE: &"down", Move.LEAP: &"jump"}
 
 ## True while a lesson holds the world still.
 var holding := false
@@ -56,7 +62,7 @@ func _init(screen: Control, w: World) -> void:
 ## Whether the tutorial still has something to teach.
 static func pending() -> bool:
 	return (not Save.tutorial_seen and (Save.tutorial_learned & ALL) != ALL) \
-			or (Worlds.is_moon() and not Save.tutorial_learned & Move.RUNE)
+			or (Worlds.is_moon() and (Save.tutorial_learned & MOON) != MOON)
 
 
 ## Forgets every lesson learned (Settings › Replay the tutorial).
@@ -75,6 +81,14 @@ static func lesson_for(w: World, learned: int, calm: int, hung: int, look_step :
 		if not learned & Move.LET_GO and (hung >= HANG_LESSON or not _safe(w, &"", LOOK_AHEAD)) \
 				and _safe(w, &"down", LOOK_AHEAD * 2):
 			return Move.LET_GO
+		return 0
+	if w.swimming:  # (world 2) the Moon Lake: the stroke down at the surface, then the leap out from the deep
+		var float_y := w.lake_top(w.scroll + w.x) + World.FLOAT_DEPTH
+		if not learned & Move.DIVE and absf(w.y - float_y) < 8.0 and absf(w.vy) < 3.0 and _safe(w, &"down", LOOK_AHEAD):
+			return Move.DIVE
+		if learned & Move.DIVE and not learned & Move.LEAP and w.y > float_y + LEAP_DEEP and w.vy > -2.0 \
+				and _safe(w, &"jump", LOOK_AHEAD):
+			return Move.LEAP
 		return 0
 	if not w.on_ground or w.climbing:
 		return 0
@@ -266,7 +280,7 @@ func _place() -> void:
 
 ## Ends every lesson (the Skip button).
 func skip() -> void:
-	Save.tutorial_learned |= ALL | (Move.RUNE if lesson == Move.RUNE else 0)
+	Save.tutorial_learned |= ALL | (MOON if world.level.moon else 0)
 	Save.set_option(&"tutorial_seen", true)
 	_end()
 
