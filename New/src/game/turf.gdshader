@@ -19,6 +19,7 @@ uniform vec4 ink_colour : source_color = vec4(0.14, 0.07, 0.07, 1.0);
 uniform float width = 2.0;  // texels
 uniform float fringe_trim = 0.0;  // narrow pillar caps: fade the long underside into the rock
 uniform float end_piece = 0.0;  // grass_ends.png's two bent pieces: each melts into the strip drawn under it
+uniform float tip = 0.0;  // ... or, on a pinnacle's cap, one cell wide: the two alone, the right one over the left one at its middle
 
 // the tones, dark to light: the hanging fringe (three), the mat's face, its upper face, the top he runs on (and its
 // lit patches)
@@ -31,6 +32,9 @@ const vec3 TOP = vec3(0.40, 0.52, 0.38);
 const vec3 TOP_LIT = vec3(0.47, 0.58, 0.40);
 const float MELT_FROM = 46.0;  // px from an end piece's outer side: its own turf to there, gone at MELT_TO
 const float MELT_TO = 60.0;  // (tools/art/grass_ends_cap.py: the strip under it starts 44 px in)
+const float TIP_MID = 56.0;  // px from an end piece's outer side to its cell's middle
+const float TIP_LEAN = 0.5;  // px the right piece's cut leans out for each px up from the walking line (TIP_LINE): a blade's edge
+const float TIP_LINE = 24.0;  // px from the picture's top to the line he walks on
 
 varying vec2 at;
 varying vec4 drawn;  // the colour it is drawn with (the home's light), applied after the turf's own light
@@ -85,15 +89,32 @@ void fragment() {
 		// (cut in the mat's face, above its fringe's strands: lower, each strand was an inked needle)
 		float tuft = at.x * 0.14 + noise(at.x * 0.09 + 4.0) * 1.5;
 		float foot = 0.46 + 0.06 * noise(at.x * 0.11 + 11.0) + (0.5 - abs(fract(tuft) - 0.5) * 2.0) * (0.02 + 0.05 * hash(floor(tuft) + 2.0));
+		if (tip > 0.5) {  // (on a pinnacle, higher: its cap rock's lower half and lip are seen under it: spire_art.gdshader's HEM)
+			foot = 0.37 + 0.03 * noise(at.x * 0.11 + 11.0) + (0.5 - abs(fract(tuft) - 0.5) * 2.0) * (0.02 + 0.04 * hash(floor(tuft) + 2.0));
+		}
 		float kept = foot - UV.y;  // (how far inside the mat, in the picture's height)
 		float level = max(fwidth(UV.y), 0.0001);
 		float across = kept / max(fwidth(kept) / level, 1.0);  // (the same, across the cut: its teeth are steep)
 		a *= cut(0.0, kept);
 		edge = max(edge, a * (1.0 - clamp((across - width * tx.y) / level + 0.5, 0.0, 1.0)));
 	}
-	c = mix(c, ink_colour.rgb, edge * 0.9);
 	if (end_piece > 0.5) {
-		a *= 1.0 - smoothstep(MELT_FROM, MELT_TO, min(UV.x, 1.0 - UV.x) / tx.x);
+		float from_side = min(UV.x, 1.0 - UV.x) / tx.x;
+		if (tip > 0.5) {
+			// (the check of round 5: a cap's inside "mottled and soft rather than cel-cut", one blade at its top half
+			// see-through: on one cell its two pieces melted into each other over its whole middle. The left one runs
+			// on under the right one, which ends at the cap's middle along a leaning cut, inked over the walking line as
+			// one more blade's edge is)
+			float row = UV.y / tx.y;
+			float kept = UV.x < 0.5 ? TIP_MID + 16.0 - from_side : TIP_MID + (row - TIP_LINE) * TIP_LEAN - from_side;
+			a *= cut(0.0, kept);
+			if (UV.x >= 0.5) {
+				edge = max(edge, a * (1.0 - cut(width, kept)) * (1.0 - smoothstep(TIP_LINE - 8.0, TIP_LINE + 2.0, row)));
+			}
+		} else {
+			a *= 1.0 - smoothstep(MELT_FROM, MELT_TO, from_side);
+		}
 	}
+	c = mix(c, ink_colour.rgb, edge * 0.9);
 	COLOR = vec4(c * drawn.rgb, a * drawn.a);
 }

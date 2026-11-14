@@ -11,10 +11,16 @@ uniform float mid_x = 0.0;  // level x of its cap's middle
 uniform float water_y = -1.0;  // units from its top to the waterline (< 0: standing on the ground)
 uniform float fade = 0.0;  // units over which its foot fades out (over a pit; 0: none)
 uniform float seed = 1.0;
+uniform float cap_wide = 1.0;  // how much wider its cap rock is drawn than its build draws it (TerrainView.SPIRE_TABLE)
+uniform float half_w = 200.0;  // units: half its picture's cell as drawn
+uniform float u_per_unit = 0.001;  // of the texture's width, for a unit across it
 
 const float MOSS_HALF = 19.0;  // units each side of its cap's middle the moss reaches: under its mat, not beside it
-const float SHOULDER_FROM = 8.0;  // units from its cap's middle its shoulders start to fall away from under the mat
-const float SHOULDER_FALL = 1.5;  // how steeply: units down for each unit out (as the mat's rounded end falls: under it)
+const float CAP_DEEP = 15.0;  // units from its top its cap rock keeps the table's width; by CAP_BUILD its build's
+const float CAP_BUILD = 64.0;
+const float HEM = 6.5;  // units from its top the mat's hem lies on its cap rock (turf.gdshader's fringe_trim)
+const float ROUND_FROM = 9.0;  // units from its cap's middle the table's upper corners start to fall away, under the mat's rounded ends
+const float ROUND_FALL = 0.11;  // ... by this much of the square of the units past it (down to the hem at the table's ends)
 
 varying vec2 at;  // where it is drawn (level units)
 varying vec4 drawn;  // the colour it is drawn with (COLOR in fragment() has the texture in it)
@@ -35,10 +41,15 @@ float noise(float x) {
 }
 
 void fragment() {
-	vec4 t = texture(TEXTURE, UV);
-	vec3 c = t.rgb;
-	float a = t.a;
 	float y = at.y - top;
+	// (blind round 25's kit, the check of round 5: a cap "is perched on the rock rather than growing from it": its cap
+	// rock, the painted stone table at its top, was as wide as its build made it, 29 to 48 units under a mat of 37, and
+	// cut away from under the mat's ends, so the mat stood on its neck; the table is the mat's width on every one, its
+	// lower half and its lip drawn under the mat's hem)
+	float out_x = (at.x - mid_x) * mix(1.0 / cap_wide, 1.0, smoothstep(CAP_DEEP, CAP_BUILD, y));
+	vec4 t = texture(TEXTURE, vec2(UV.x + (out_x - (at.x - mid_x)) * u_per_unit, UV.y));
+	vec3 c = t.rgb;
+	float a = t.a * step(abs(out_x), half_w);
 	float down = clamp(y / max(height, 1.0), 0.0, 1.0);
 	float lum = dot(c, vec3(0.3, 0.59, 0.11));
 	// each its own stone: a little redder, paler or rosier than the next
@@ -69,7 +80,8 @@ void fragment() {
 	// reads as hairy and noisy": a few broad leaves, each to a point, short under the mat)
 	float blade = at.x * 0.11 + noise(at.x * 0.05 + seed * 2.0) * 0.6;
 	float leaf = pow(1.0 - abs(fract(blade) - 0.5) * 2.0, 1.5);
-	float tongue = 10.5 + 4.0 * noise(at.x * 0.13 + seed * 7.0) + leaf * (5.0 + 5.0 * hash(floor(blade) + seed * 5.0));
+	// (its leaves hang over the table's face from under the mat's hem, the stone seen between them)
+	float tongue = HEM - 1.0 + 2.0 * noise(at.x * 0.13 + seed * 7.0) + leaf * (4.0 + 5.0 * hash(floor(blade) + seed * 5.0));
 	tongue = min(tongue, (MOSS_HALF - abs(at.x - mid_x)) * 4.0);
 	float into = tongue - y;  // (units inside the moss, down its fall)
 	float per_unit = max(length(vec2(dFdx(into), dFdy(into))) / max(length(vec2(dFdx(at.x), dFdy(at.x))), 0.0001), 1.0);
@@ -79,8 +91,9 @@ void fragment() {
 			clamp((moss_d - 3.2 - 2.0 * noise(at.x * 0.4 + seed)) / max(fwidth(moss_d), 0.0001) + 0.5, 0.0, 1.0));
 	moss_c = mix(vec3(0.14, 0.07, 0.07), moss_c, clamp((moss_d - 1.0) / max(fwidth(moss_d), 0.0001) + 0.5, 0.0, 1.0) * 0.9 + 0.1);
 	c = mix(c, moss_c, moss);
-	// the mat's shade on the cap rock, under its blades
-	c *= 1.0 - 0.45 * (1.0 - smoothstep(7.0, 15.0, y)) * (1.0 - smoothstep(10.0, 15.0, abs(at.x - mid_x)));
+	// the mat's shade on the cap rock, under its hem: one flat step, a cut edge (it was a soft pool in its middle)
+	float shade_d = HEM + 1.4 + 1.2 * noise(at.x * 0.3 + seed * 5.0) - y;
+	c *= mix(1.0, mix(0.72, 1.0, moss), clamp(shade_d / max(fwidth(shade_d), 0.0001) + 0.5, 0.0, 1.0));
 	// one key (blind round 14: "one directional sunset key across the whole frame: lit and shadow sides on the
 	// pinnacles"): its side toward the low sun (left) a step warmer and lighter, its side away from it in the dusk's
 	// violet shade, the turn between them a painter's soft edge wandering down it
@@ -90,12 +103,13 @@ void fragment() {
 	// (2026-11-13, the judge: "its foot dissolves into the fog": the foot keeps its value down to the water)
 	c *= mix(1.04, 0.93, smoothstep(0.1, 1.0, down));
 	c = mix(c, c * vec3(0.94, 0.92, 1.0), smoothstep(0.4, 1.0, down) * 0.25);
-	// (its shoulders beside the mat, at the mat's own height: a dark blob outside the mat's ink line on the broadest one.
-	// The blind check of a soft trim there: "The soft un-inked smudges at both ends of the cap, left and right, break
-	// the inked look": the rock falls away from under the mat's ends along a hard inked line)
-	float under = y - (abs(at.x - mid_x) - SHOULDER_FROM) * SHOULDER_FALL - 1.5 * (noise(at.x * 0.35 + seed * 3.0) - 0.5);
+	// (its shoulders beside the mat, at the mat's own height, were a dark blob outside the mat's ink line on the broadest
+	// one, a soft trim of them "soft un-inked smudges at both ends of the cap", a hard cut a neck under a hat: the table
+	// is the mat's width now, cap_wide, and only its upper corners fall away, round under the mat's ends, inked)
+	float past = max(abs(at.x - mid_x) - ROUND_FROM, 0.0);
+	float under = y - min(past * past * ROUND_FALL, HEM + 1.0);  // (the table's corners only: nothing of its flanks lower down)
 	float under_px = max(fwidth(under), 0.0001);
-	c = mix(c, vec3(0.2, 0.11, 0.13), (1.0 - clamp((under - 1.4) / under_px + 0.5, 0.0, 1.0)) * step(SHOULDER_FROM, abs(at.x - mid_x)));
+	c = mix(c, vec3(0.2, 0.11, 0.13), (1.0 - clamp((under - 1.2) / under_px + 0.5, 0.0, 1.0)) * step(0.001, past));
 	a *= clamp(under / under_px + 0.5, 0.0, 1.0);
 	if (fade > 0.0) {
 		a *= 1.0 - smoothstep(height - fade, height, y);

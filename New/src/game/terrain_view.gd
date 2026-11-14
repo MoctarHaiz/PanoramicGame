@@ -62,6 +62,8 @@ const SPIRE_ART := preload("res://src/game/spire_art.gdshader")
 const SPIRE_CELL := Vector2(738.0, 1079.0)  ## px: a pinnacle's cell
 const SPIRE_CAPS: Array[float] = [130.0, 113.0, 91.0]  ## px: how wide each one's cap rock is
 const SPIRE_CAP_UNITS: Array[float] = [40.0, 38.0, 34.0]  ## ... and drawn (its cell is 32: the cap a little wider)
+const SPIRE_TABLE := 35.0  ## units across every one's cap rock as drawn, whatever its build: the mat's width (spire_art.gdshader's cap_wide)
+const TIP_INK := 1.3  ## texels of ink round a pinnacle's cap, a mat's being 2 (its check, 2026-11-14: "the ink line around the cap is much heavier than the rock's thin outline, so the cap still reads as a sticker")
 const SPIRE_WET := 16.0  ## units of its foot under the waterline
 const MASS := Vector2(256, 128)  ## (round 19's hanging.png masses: their size still sets how deep an underside hangs)
 const UNDERSIDE := preload("res://src/game/underside.gdshader")
@@ -221,7 +223,7 @@ func build(lvl: Level, first_col: int, end_col: int) -> void:
 	var sway := ShaderMaterial.new()
 	sway.shader = preload("res://src/game/sway.gdshader")
 	# (round 9: the masses over the soil: their top fades into the ledge, its underside line hidden)
-	for name: StringName in [&"soil", &"mass", &"spires", &"roots", &"caps", &"pole_caps", &"ends", &"pole_ends", &"tufts", &"foot", &"cast"]:
+	for name: StringName in [&"soil", &"mass", &"spires", &"roots", &"caps", &"pole_caps", &"ends", &"pole_ends", &"tip_ends", &"tufts", &"foot", &"cast"]:
 		var layer := Node2D.new()
 		layer.name = name
 		add_child(layer)
@@ -253,6 +255,13 @@ func build(lvl: Level, first_col: int, end_col: int) -> void:
 	pole_end_turf.set_shader_parameter(&"end_piece", 1.0)
 	pole_end_turf.set_shader_parameter(&"fringe_trim", 1.0)
 	_layers[&"pole_ends"].material = pole_end_turf
+	var tip_turf := ShaderMaterial.new()  # a pinnacle's cap, one cell wide: its two ends alone (turf.gdshader's tip)
+	tip_turf.shader = turf.shader
+	tip_turf.set_shader_parameter(&"end_piece", 1.0)
+	tip_turf.set_shader_parameter(&"fringe_trim", 1.0)
+	tip_turf.set_shader_parameter(&"tip", 1.0)
+	tip_turf.set_shader_parameter(&"width", TIP_INK)
+	_layers[&"tip_ends"].material = tip_turf
 	# (round 24) the painted ground: its near half over the earth and the stacks' rock, under the turf's layers
 	var lane := Node2D.new()
 	lane.name = &"lane"
@@ -265,6 +274,8 @@ func build(lvl: Level, first_col: int, end_col: int) -> void:
 	add_child(flat)
 	move_child(flat, lane.get_index() + 1)
 	_layers[&"flat"] = flat
+	flat.material = ShaderMaterial.new()  # (they darken the ground's own drawing, as a fighter's shadow on it does)
+	flat.material.shader = preload("res://src/game/shadow.gdshader")
 	var painted := ShaderMaterial.new()
 	painted.shader = LANE
 	painted.set_shader_parameter(&"end_w", T + LANE_END)
@@ -291,6 +302,7 @@ func build(lvl: Level, first_col: int, end_col: int) -> void:
 		&"roots": load(DIR + "roots.png"), &"caps": load(DIR + "grass_cap.png"),
 		&"pole_caps": load(DIR + "grass_cap.png"),
 		&"ends": load(DIR + "grass_ends.png"), &"pole_ends": load(DIR + "grass_ends.png"),
+		&"tip_ends": load(DIR + "grass_ends.png"),
 		&"tufts": load(DIR + "tufts.png"),
 		&"foot": soft_disc(), &"cast": cast_shade(),
 	}
@@ -457,12 +469,11 @@ func _cell(c: int, r: int, b: Dictionary) -> void:
 	if pole_top:  # (2026-11-13, the blind judge on the river pinnacles: "a saturated orange, soft-airbrushed rock with a
 		# lime tuft": the tuft of tufts.png and the slim band were two more grass languages): the turf of every top across
 		# it, its blades and band, with the rounded ends cut from the same turf on both sides
-		var inset := 7.0
-		b[cap_layer].items.append(_lit(Rect2(x + inset, y - CAP_ABOVE, T - inset * 2.0, CAP_H),
-				Rect2(_strip_x(c, x + inset), 0, (T - inset * 2.0) * PX, CAP_H * PX), _grass_base(c)))
-		b[end_layer].items.append(_lit(Rect2(x - END_OUT, y - CAP_ABOVE, END_W, END_H),
+		# (2026-11-14: its two ends alone, the right one over the left one at its middle: with a piece of the strip
+		# between them they melted into each other over the whole cap, a blade of it half see-through)
+		b[&"tip_ends"].items.append(_lit(Rect2(x - END_OUT, y - CAP_ABOVE, END_W, END_H),
 				Rect2(0, 0, END_W * PX, END_H * PX), Color.WHITE))
-		b[end_layer].items.append(_lit(Rect2(x - END_FADE, y - CAP_ABOVE, END_W, END_H),
+		b[&"tip_ends"].items.append(_lit(Rect2(x - END_FADE, y - CAP_ABOVE, END_W, END_H),
 				Rect2(END_W * PX, 0, END_W * PX, END_H * PX), Color.WHITE))
 	elif open_w:
 		b[end_layer].items.append(_lit(Rect2(x - END_OUT, y - CAP_ABOVE, END_W, END_H),
@@ -594,8 +605,20 @@ func _hang_masses(c: int, r: int, batch_shadow: Batch, flat: Batch) -> void:
 		var sx := c * T + length * 0.5 + drop * 0.35
 		var sw := length * 0.95 + 40.0
 		if lane_top(c + n / 2, ground_r):  # (round 24) on the painted ground: a flat shape lying along the track
-			flat.items.append([Rect2(sx - sw / 2, ground_r * T - 17.0, sw, 28.0), POOL,
-					Color(HeroView.CAST_SHADE, HeroView.CAST_ALPHA * clampf(1.0 - drop / 500.0, 0.4, 0.8))])
+			# (2026-11-14: on that ground only: led away from the sun it lay on past the ground's end, over the river and
+			# a pinnacle's foot)
+			var mid := c + n / 2
+			var from := mid
+			while from > mid - 12 and lane_top(from - 1, ground_r):
+				from -= 1
+			var to := mid + 1
+			while to < mid + 12 and lane_top(to, ground_r):
+				to += 1
+			var lies := maxf(sx - sw / 2, from * T + 6.0)
+			var reach := minf(sx + sw / 2, to * T - 6.0) - lies
+			if reach > sw * 0.4:
+				flat.items.append([Rect2(lies, ground_r * T - 17.0, reach, 28.0), POOL,
+						Color(HeroView.CAST_SHADE, HeroView.CAST_ALPHA * clampf(1.0 - drop / 500.0, 0.4, 0.8))])
 		else:
 			batch_shadow.items.append([Rect2(sx - sw / 2, ground_r * T - 16.0, sw, 34.0), Rect2(0, 0, 64, 64),
 					Color(0.12, 0.06, 0.16, clampf(0.62 - drop / 900.0, 0.24, 0.56))])
@@ -683,6 +706,9 @@ func _pinnacle(c: int, top: float) -> void:
 	m.set_shader_parameter(&"mid_x", (c + 0.5) * T)
 	m.set_shader_parameter(&"water_y", water - top)
 	m.set_shader_parameter(&"seed", float(_hash(c, 31, 997)) + 1.0)
+	m.set_shader_parameter(&"cap_wide", SPIRE_TABLE / (SPIRE_CAP_UNITS[kind] * build))
+	m.set_shader_parameter(&"half_w", art.rect.size.x * 0.5)
+	m.set_shader_parameter(&"u_per_unit", SPIRE_CELL.x / SPIRES.get_width() / art.rect.size.x)
 	art.material = m
 	_layers[&"spires"].add_child(art)
 

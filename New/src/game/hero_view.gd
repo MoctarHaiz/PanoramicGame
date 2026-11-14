@@ -112,11 +112,11 @@ const CONTACT_HOME := 0.5
 ## its right, away from the low sun: flat, hard-edged, the dusk's violet (shadow.gdshader). CAST_LAY: a point one unit
 ## over the ground falls this far to its right and this far up the picture (the ground is seen a little from above:
 ## its far grass is 29 units deep); it shortens where the ground ends (cast_room). No light on him: a shadow only.
-const CAST_SHADE := Color(0.13, 0.1, 0.24)
-const CAST_ALPHA := 0.5
+const CAST_SHADE := Color(0.4, 0.37, 0.6)  ## (the ground under it is multiplied by this: shadow.gdshader)
+const CAST_ALPHA := 0.9
 const CAST_LAY := Vector2(0.52, 0.22)
 const HOME_LAY := Vector2(1.05, 0.13)  ## at home: long and low, away from the fire at his left (round 24's check: "there is no readable cast shadow or fire-lit contact on the turf"; the hut stands right behind him, and CAST_LAY laid his shadow up its wall's foot)
-const HOME_LAY_ALPHA := 0.62
+const HOME_LAY_ALPHA := 1.0
 const CAST_PLAY := 0.4  ## the soft shadow under him keeps this share of itself on the ground (the cast shadow is his shadow now)
 ## (round 21) at home, where the dark front grass clears to show the ground line, his feet stand this share of
 ## GameArt.FEET_SINK higher (in play the grass hides the sink; at home his back boot's toe showed under the ground)
@@ -833,9 +833,11 @@ func _draw_under() -> void:
 		_under.draw_set_transform(at, 0.0, Vector2(1.0, 0.26))
 		var r := half * 1.9 * (1.0 + 0.4 * (1.0 - k))
 		_under.draw_texture_rect(_blob(), Rect2(-r, -r, r * 2.0, r * 2.0), false, Color(SHADOW, k * 0.45 * _visible))
-		_under.draw_set_transform(at, 0.0, Vector2(1.0, 0.24))
-		r = half * 1.15
-		_under.draw_texture_rect(_blob(), Rect2(-r, -r, r * 2.0, r * 2.0), false,
+		# (blind round 25: "the fighters read as floating on it with a weak contact shadow": a soft blob, lost under the
+		# boot's own ink: a flat hard-edged shape, as his cast shadow is, a little past the sole each way)
+		_under.draw_set_transform(at, 0.0, Vector2(1.0, 0.2))
+		r = half * 1.3
+		_under.draw_texture_rect(_disc(), Rect2(-r, -r, r * 2.0, r * 2.0), false,
 				Color(CONTACT, k * k * SOLE_DARK * _visible * lerpf(1.0, CONTACT_HOME, _home)))
 	_under.draw_set_transform(Vector2.ZERO)
 	# the broad soft shadow under him: (round 23) in play faint while he stands on the ground (the soles' contacts ground
@@ -870,11 +872,29 @@ static func contact_shadow(target: CanvasItem, at: Vector2, width: float, k: flo
 	# (round 20, the judges: "no visible contact shadow in play") the contact: where the boots meet the ground, near black
 	var c := w * 0.6
 	target.draw_set_transform(at, 0.0, Vector2(stretch, 0.15))
-	target.draw_texture_rect(_blob(), Rect2(-c, -c, c * 2.0, c * 2.0), false, Color(CONTACT, k * k * 0.85 * opacity * core))
+	target.draw_texture_rect(_disc(), Rect2(-c, -c, c * 2.0, c * 2.0), false, Color(CONTACT, k * k * 0.85 * opacity * core))
 	target.draw_set_transform(Vector2.ZERO)
 
 
 static var _blob_tex: Texture2D
+
+
+static var _disc_tex: Texture2D
+
+
+## A flat round shade with a hard edge: the contact under a sole (as the cast shadows on the ground are cut).
+static func _disc() -> Texture2D:
+	if _disc_tex:
+		return _disc_tex
+	var n := 64
+	var img := Image.create_empty(n, n, false, Image.FORMAT_RGBA8)
+	for y in n:
+		for x in n:
+			var r := (Vector2(x + 0.5, y + 0.5) / (n / 2.0) - Vector2.ONE).length()
+			img.set_pixel(x, y, Color(1, 1, 1, clampf((0.94 - r) * n * 0.25, 0.0, 1.0)))
+	img.generate_mipmaps()
+	_disc_tex = ImageTexture.create_from_image(img)
+	return _disc_tex
 
 
 ## A soft round shadow: full in the middle, falling smoothly to nothing at the edge (no bands).
