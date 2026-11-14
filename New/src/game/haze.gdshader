@@ -32,6 +32,13 @@ uniform bool ink_sides = true;  // round 22: false: only the top edge is inked (
 // grass; `air_tint`: the dusk's colour over the haze, as over the layer (SavannaView, near home).
 uniform bool solid = false;
 uniform float flatten : hint_range(0.0, 1.0) = 0.0;
+// (blind round 28, the plain behind the fight in four pairs: "a murky teal-grey with low contrast, no focal light"):
+// its own colours made fuller (vivid: saturation), its values drawn apart about `pivot_value` (punch), and its blue-grey
+// greens warmed toward the savanna's olive (warm: less blue, a touch more red and green)
+uniform float vivid = 0.0;
+uniform float punch = 0.0;
+uniform float pivot_value = 0.4;
+uniform float warm = 0.0;
 uniform vec4 ambient : source_color = vec4(1.0);
 uniform float ambient_k = 0.0;
 uniform vec4 air_tint : source_color = vec4(1.0);
@@ -139,6 +146,12 @@ void fragment() {
 		float pivot = dot(air, vec3(0.3, 0.59, 0.11));
 		c = mix(vec3(lum), c, 1.0 - 0.55 * flatten);
 		c = pivot + (c - pivot) * (1.0 - 0.5 * flatten);
+	}
+	if (vivid != 0.0 || punch != 0.0 || warm != 0.0) {
+		float l5 = dot(c, vec3(0.3, 0.59, 0.11));
+		c = max(vec3(0.0), vec3(l5) + (c - vec3(l5)) * (1.0 + vivid));
+		c = max(vec3(0.0), pivot_value + (c - pivot_value) * (1.0 + punch));
+		c *= mix(vec3(1.0), vec3(1.05, 1.03, 0.86), warm);
 	}
 	if (shade_full > shade_from) {
 		float l3 = dot(c, vec3(0.3, 0.59, 0.11));

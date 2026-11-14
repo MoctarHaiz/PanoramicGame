@@ -218,8 +218,9 @@ func _capture(device: String, shot: String) -> void:
 			await _clear_stage(game)
 			# (blind round 21: "the throw goes low right while its target is high right": "stage the throw as one line": a
 			# bandit charging him along the ground, the ring half way to it: thrower, ring and target on one line; it
-			# was a jumper in its leap over the ring)
-			var target := _bandit_ahead(game.world, 520.0)
+			# was a jumper in its leap over the ring; blind round 28, in three pairs: "the enemy sits at the far screen edge,
+			# partly cropped": it starts 440 units ahead, not 520, and is met whole inside the frame)
+			var target := _bandit_ahead(game.world, 440.0)
 			await _wait(0.12)
 			game.view._bandits[target.id]._spot = 0.0  # (its "!" is for the moment it wakes: long past, for one this near)
 			game.world.throw()
