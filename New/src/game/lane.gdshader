@@ -11,8 +11,8 @@ shader_type canvas_item;
 // out before the corner, where the ground's own earth is rounded off (terrain_shape.png).
 
 uniform vec4 ink_colour : source_color = vec4(0.12, 0.13, 0.19, 1.0);
-uniform float far_v = 0.1313;  // of the picture's height: its far edge,
-uniform float near_v = 0.7125;  // ... and its near edge (world.py lane() prints them)
+uniform float far_v = 0.2260;  // of the picture's height: its far edge,
+uniform float near_v = 0.7401;  // ... and its near edge (world.py lane() prints them)
 uniform float end_w = 38.0;  // units an end's piece is long,
 uniform float end_out = 6.0;  // ... of them outside the cell's open side
 uniform float bulge = 4.5;  // units the top's end stands out half way between its far and near edges

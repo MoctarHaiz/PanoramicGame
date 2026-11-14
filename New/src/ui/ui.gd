@@ -511,7 +511,7 @@ func ink_title(text: String, height := 112.0, max_width := 600.0) -> Control:
 
 ## The quiet plate's style (plate_button; the pause's tiles; the settings' switch when off): the red plate's shape with
 ## no shadow: a dark warm face a step lighter than the ink it lies on, its foot a step darker (one cel band), an ink
-## line, a gold line just inside its edge. `lit`: held down (a warmer face).
+## line, a gold frame of two flat tones just inside its edge (SlantStyle.frame). `lit`: held down (a warmer face).
 ## (Blind round 11, the panels: "thin-line plates read as wireframes, or disabled": they had the band's own black
 ## for a face and a hairline; a face and a foot of their own now.)
 func plate_style(lit := false, height := 90.0) -> SlantStyle:
@@ -526,6 +526,7 @@ func plate_style(lit := false, height := 90.0) -> SlantStyle:
 	st.line = Color(INK_GOLD.lerp(BONE, 0.3), 1.0)
 	st.line_inset = 0.5
 	st.line_width = maxf(height * 0.032, 2.5)
+	st.frame = maxf(height * 0.06, 3.5)
 	return st
 
 
@@ -545,6 +546,7 @@ func on_style(height := 90.0) -> SlantStyle:
 	st.line = Color(1.0, 0.97, 0.8, 0.9)
 	st.line_inset = maxf(height * 0.05, 3.0)
 	st.line_width = 2.0
+	st.frame = 0.0
 	return st
 
 

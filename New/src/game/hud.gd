@@ -126,7 +126,8 @@ func setup(w: World) -> void:
 
 
 ## The quiet plate under `box` (Ui.plate_style: the pause button's, as tall), drawn by the box itself under what it
-## holds: dark, leaning, a thin gold line. Blind round 24, of the HUD: "five unrelated pieces ... with no common
+## holds: dark, leaning, in a gold frame, on a hard ink drop (the painting is under it: the pieces of the HUD each
+## stand off it by the same drop). Blind round 24, of the HUD: "five unrelated pieces ... with no common
 ## base", in the fight "printed straight onto busy pale pink rock": the lives and the counter stand on the plate the
 ## pause button is, beside the bar's dark rail: four leaning dark pieces in a thin line. (A stroke of the panels'
 ## brushed ink under them, tried first, won the check of the HUD alone, 6.3 to 7.6 in the fight, but lost the whole
@@ -134,6 +135,7 @@ func setup(w: World) -> void:
 ## right are not echoed by the way-home bar".)
 func _plate_under(box: Control) -> void:
 	var plate := Ui.plate_style(false, ROW_HEIGHT)
+	plate.drop = DROP
 	var reach := _plate_reach()
 	box.draw.connect(func() -> void:
 		box.draw_style_box(plate, Rect2(-reach, (box.size.y - ROW_HEIGHT) * 0.5, box.size.x + reach * 2.0, ROW_HEIGHT)))
@@ -178,9 +180,17 @@ func _counter() -> Control:
 	return box
 
 
-## The pause button: the panels' quiet plate (dark, leaning, a thin gold line), a cream pause sign.
+## The pause button: the panels' quiet plate (dark, leaning, in a gold frame) on the HUD's hard drop, a cream pause
+## sign inked and dropped as the bar's house is (by the check of the framed plates: "The pause bars are flat cream with
+## no bevel or outline, so they look lighter than the heavy frame around them").
 func _pause_button(side: float) -> JuicyButton:
-	var b := Ui.plate_button("pause-fill", Vector2(side * 1.22, side))
+	var b := Ui.plate_button("", Vector2(side * 1.22, side))
+	for state in [&"normal", &"hover"]:
+		(b.get_theme_stylebox(state) as SlantStyle).drop = DROP
+	var sign := Ui.bold_icon("pause-fill", side * 0.62, Ui.BONE, INK)
+	sign.outline_width = 3.0
+	sign.depth = DROP.y
+	b.content.add_child(sign)
 	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return b
 
@@ -400,24 +410,43 @@ class _Track extends Control:
 
 
 
-## The way home's bar, still (the _Track's, behind its fill): a hard ink drop, an ink line, a thin line of the plates'
-## gold (it was cream: by the check of the plates, "a thick white outline, so it does not match the thin gold-framed
-## plates"), the dark not yet run. Drawn once.
+## The way home's bar, still (the _Track's, behind its fill): a hard ink drop, an ink line, the plates' gold frame, as
+## wide and in its two tones (it was cream: by the check of the plates, "a thick white outline, so it does not match the
+## thin gold-framed plates"), the dark not yet run: one flat step darker along its top, as a groove is, with a short
+## deep gold notch at each quarter of the way (by the check of the framed plates: "The empty part of the bar is a flat
+## black slab with no inner shadow or texture, so it feels unfinished next to the bevelled frame"). Drawn once.
 class _Rail extends Control:
+	const GROOVE := 0.36  ## the share of its height in the groove's shade
+	const NOTCH := 0.4  ## a quarter's notch stands this high on its foot, a share of its height
+
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func _draw() -> void:
 		var r := _Track.bar(size.y)
 		var end := r.end.x - _Track.BAR * _Track.SLANT
-		for layer: Array in [[5.0, Hud.INK, Hud.DROP], [5.0, Hud.INK, Vector2.ZERO], [2.0, Ui.plate_style().line, Vector2.ZERO],
-				[0.0, Hud.DARK, Vector2.ZERO]]:
+		var plate := Ui.plate_style(false, Hud.ROW_HEIGHT)
+		for layer: Array in [[plate.frame + 2.0, Hud.INK, Hud.DROP], [plate.frame + 2.0, Hud.INK, Vector2.ZERO],
+				[plate.frame, plate.line, Vector2.ZERO], [0.0, Hud.DARK, Vector2.ZERO]]:
 			var pts := _Track.piece(r, r.position.x, end, layer[0])
 			for i in pts.size():
 				pts[i] += layer[2] as Vector2
 			draw_colored_polygon(pts, layer[1])
 			pts.append(pts[0])
 			draw_polyline(pts, layer[1], 1.0, true)  # (polygons are not antialiased)
+			if layer[1] == plate.line:  # the plates' frame: its foot and its right end a deeper gold
+				var o := _Track.piece(r, r.position.x, end, plate.frame)
+				var i := _Track.piece(r, r.position.x, end, 0.0)
+				draw_colored_polygon(PackedVector2Array([o[1], o[2], i[2], i[1]]), plate.frame_deep)
+				draw_colored_polygon(PackedVector2Array([o[2], o[3], i[3], i[2]]), plate.frame_deep)
+		var groove := r.position.y + r.size.y * GROOVE
+		var k := (r.end.y - groove) / r.size.y
+		draw_colored_polygon(PackedVector2Array([Vector2(r.position.x + r.size.y * _Track.SLANT, r.position.y),
+				Vector2(end + r.size.y * _Track.SLANT, r.position.y), Vector2(end + r.size.y * _Track.SLANT * k, groove),
+				Vector2(r.position.x + r.size.y * _Track.SLANT * k, groove)]), Hud.INK)
+		for quarter: float in [0.25, 0.5, 0.75]:
+			var x := r.position.x + _Track.LEAD + quarter * (end - r.position.x - _Track.LEAD)
+			draw_line(Vector2(x, r.end.y), Vector2(x + r.size.y * _Track.SLANT * NOTCH, r.end.y - r.size.y * NOTCH), plate.frame_deep, 2.0, true)
 
 
 ## A heart: full, flat red with a darker band across its foot (a cel shade) and a white tick of light, in a thick ink

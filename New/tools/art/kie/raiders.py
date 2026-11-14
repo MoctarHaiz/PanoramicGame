@@ -38,6 +38,16 @@ SHEET_PX = (1920, 1080)
 RUN_FPS = {"bandit_strong_a": 10.3}
 ## drawings painted again alone, each from its own prompt (raider_<kind>_<name>.txt): frame -> name
 REDONE = {15: "hit"}
+## a sheet's heads drawn this many times their size about the neck, the body unchanged (the owner, 2026-11-14: "the
+## bandit are smaller when they are waiting but become bigger when they start running (big head)": Sunburst drew the
+## run of look a with a head 1.35 times its stance's, matched by its face on the stance's at every scale: 0.70 to 0.78,
+## median 0.74; the other three sheets' runs are within 5 % of their stance)
+HEAD_FIT = {"a_bandit_run": 0.69}
+## drawings of a sheet drawn this many times the sheet's scale (the caped brute's four jump drawings came out about
+## 0.83 of his stance and run, matched by the face: he shrank as he leapt)
+FRAME_FIT = {"a_bandit_strong": {17: 1.18, 18: 1.18, 19: 1.18, 20: 1.18}}
+HEAD_TALL = 0.36  ## its head, of its figure's height (fit_head)
+PINCH_OUT = 1.7  ## the warp reaches this many times the head's ellipse out
 FOOT = 34  # px over a cell's bottom edge where a drawing's pivot (the ground under it) is put
 PAD = 3
 ATLAS_W = 1024
@@ -125,6 +135,36 @@ def head_of(a: np.ndarray) -> tuple:
     return float(np.median(xs[top])), float(y0 + (y1 - y0) * 0.1)
 
 
+def fit_head(f: np.ndarray, s: float) -> np.ndarray:
+    """A drawing (premultiplied) with its head `s` times its size, as a liquify pinch draws it: an ellipse round the
+    head (HEAD_TALL of the figure's height, as wide as its wrap's dome, centred under the dome) drawn `s` times its size
+    about its middle, and the band round it out to PINCH_OUT times the ellipse stretched to meet the drawing unchanged
+    (one continuous warp: no seam, no gap at the scarf, the neck a little longer)."""
+    al = f[..., 3]
+    rgb = f[..., :3] / np.maximum(al[..., None], 1e-4)
+    ys = np.nonzero(al > 0.5)[0]
+    top, tall = int(ys.min()), float(ys.max() - ys.min())
+    dark = (al > 0.5) & (rgb.max(-1) < 0.34) & (rgb.max(-1) - rgb.min(-1) < 0.1)
+    dark[int(top + tall * 0.2):] = False
+    lab, _ = ndi.label(ndi.binary_closing(dark, iterations=2))
+    ty, tx = np.nonzero(lab[top:top + 6] > 0)
+    cap = lab == lab[top + ty[0], tx[0]]
+    cy, cx = np.nonzero(cap)
+    dome = [c for c in range(cx.min(), cx.max() + 1) if cap[:, c].any() and np.nonzero(cap[:, c])[0].min() < cy.min() + 14]
+    rx = (max(dome) - min(dome)) * 0.5 + 6.0
+    ry = tall * HEAD_TALL * 0.5
+    ox, oy = (max(dome) + min(dome)) * 0.5, top + ry
+    h, w = al.shape
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    dx, dy = (xx - ox) / rx, (yy - oy) / ry
+    rho = np.sqrt(dx * dx + dy * dy)  # dest radius, in ellipses
+    src = np.where(rho <= s, rho / s, 1.0 + (rho - s) * (PINCH_OUT - 1.0) / (PINCH_OUT - s))
+    src = np.where(rho >= PINCH_OUT, rho, src)
+    k = src / np.maximum(rho, 1e-6)
+    sx, sy = ox + (xx - ox) * k, oy + (yy - oy) * k
+    return np.dstack([ndi.map_coordinates(f[..., q], [sy, sx], order=3, mode="constant") for q in range(4)]).clip(0, 1)
+
+
 def pack(look: str) -> None:
     pre, post = ("", "") if look == "b" else ("a_", "_a")
     for kind in KINDS:
@@ -145,7 +185,9 @@ def pack(look: str) -> None:
                     f = figures(one, 1, 1)[0]
                     f = resized(f, h * k / (np.nonzero(f[..., 3] > 0.5)[0].ptp() + 1))
                 else:
-                    f = resized(f, k)
+                    f = resized(f, k * FRAME_FIT.get(f"{pre}{kind}", {}).get(m["frame"], 1.0))
+                if f"{pre}{kind}_{name}" in HEAD_FIT:
+                    f = fit_head(f, HEAD_FIT[f"{pre}{kind}_{name}"])
                 ys, xs = np.nonzero(f[..., 3] > 0.5)
                 pivot = (middle(f) + m["aside"], float(ys.max() + 1) + m["under"])
                 frames[m["frame"]] = (f, pivot)

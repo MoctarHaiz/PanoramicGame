@@ -70,6 +70,7 @@ const IMPACTS := {
 const FLASH_TIME := 0.035  ## the white of a blow: 2 frames, then the one hit shows (the views use it)
 const MAX_FLIERS := 6  ## Red Bobs flying to the counter at once (more just pop on it)
 const STREAK_SIZE_K := 0.8  ## the "×N" shows at this share of PLUS_SIZE (its node's scale)
+const STREAK_AT := Vector2(-110, -230)  ## where the "×N" pops, from the pickup (effects units): behind his head, over his scarf
 ## The streak badge's colour per tier (2-3, 4-5, 6-7, 8+ in a row).
 const STREAK_TIERS: Array[Color] = [Color("ffffff"), Color("ffd84a"), Color("ff9a2a"), Color("ff4a3a")]
 
@@ -587,7 +588,10 @@ static func streak_pop(parent: Node, at: Vector2, n: int) -> void:
 	node.z_index = 2  # (in view.fx, z 10) over the Red Bobs flying to the counter (z 11), under the panels (20)
 	# (2026-11-12, the blind judge: "the multiplier text is larger than his head and sits on his face": over his head and
 	# a little ahead of him now, clear of his drawing: he takes the Red Bobs at chest height)
-	node.position = at + Vector2(70, -190)
+	# (blind round 27, in three pairs: "The ×6 combo text and red gem overlap in the centre, so the effects clutter the
+	# action": ahead of him it stood on the Red Bob's way to the counter, up and to the right, and over the fight; it is
+	# over his scarf's tail now, behind his head: STREAK_AT)
+	node.position = at + STREAK_AT
 	var font := plus_font()
 	var text := "×%d" % n
 	# one font size and outline for every step, the "+1"'s (each new size would cache its own glyph
@@ -816,8 +820,16 @@ static func splash(parent: Node, at: Vector2, size := 1.0) -> void:
 ## as the fighters are: flat balls of the track's dust in two tones (DUST_TONES: lit from the upper left, shaded
 ## down-right), one ink line round the whole cloud (its ink is laid first, each ball a little bigger, then the balls
 ## over it: two emitters on one seed), solid, shrinking away at the end, never fading through.
-const DUST_TONES: Array[Color] = [Color(0.64, 0.54, 0.47), Color(0.46, 0.37, 0.4)]  # (round 24's check: "near-white blobs": a step over the track's own value, no more)
+## By the check of the HUD's framed plates, of the whole fight: "The dust puffs are flat, evenly round cartoon spheres":
+## a puff is a small cloud of five lobes on a flatter foot (DUST_LOBES), shaded in the creases between its lobes and
+## along its lower right, each turned a little its own way, and none so small that it reads as a bead.
+const DUST_TONES: Array[Color] = [Color(0.72, 0.58, 0.48), Color(0.5, 0.39, 0.39)]  # (round 24's check: "near-white blobs": a step over the track's own value, no more)
 const DUST_INK := Color(0.2, 0.13, 0.19)
+const DUST_LOBES: Array[Vector3] = [Vector3(0.0, 0.1, 0.56), Vector3(-0.42, 0.26, 0.33), Vector3(0.45, 0.28, 0.3),
+		Vector3(-0.2, -0.3, 0.36), Vector3(0.27, -0.24, 0.31)]  ## a puff's lobes: x, y and radius, of half its picture
+const DUST_LINE := 0.15  ## its ink line, of half its picture
+const DUST_LIGHT := Vector2(-0.1, -0.13)  ## the lit part: the cloud moved this far toward the light and drawn in by DUST_LINE
+const DUST_TURN := 25.0  ## degrees a puff may be turned, either way
 
 static func dust(parent: Node, at: Vector2, amount: int, spread: float, drift: float, size := 1.0) -> void:
 	var cloud := randi()
@@ -841,8 +853,10 @@ static func dust(parent: Node, at: Vector2, amount: int, spread: float, drift: f
 		p.gravity = Vector2(0, -60)
 		p.damping_min = spread * 1.2
 		p.damping_max = spread * 2.0
-		p.scale_amount_min = 0.2 * size
-		p.scale_amount_max = 0.42 * size
+		p.scale_amount_min = 0.3 * size
+		p.scale_amount_max = 0.5 * size
+		p.angle_min = -DUST_TURN
+		p.angle_max = DUST_TURN
 		var grow := Curve.new()
 		grow.add_point(Vector2(0, 0.5))
 		grow.add_point(Vector2(0.35, 1.0))
@@ -857,20 +871,24 @@ static func dust(parent: Node, at: Vector2, amount: int, spread: float, drift: f
 		p.finished.connect(p.queue_free)
 
 
-## A ball of the dust (dust()): its ink, a full disc, or its body: a smaller disc in the dust's two tones, lit from
-## the upper left, the shade a crescent down-right, hard-edged.
+## A puff of the dust (dust()): its ink, the cloud's whole shape (DUST_LOBES) grown by its line, or its body: the cloud
+## in the dust's two tones, lit from the upper left, the shade in its creases and down its right, hard-edged.
 static func dust_texture(body: bool) -> Texture2D:
 	if not _dust_tex[int(body)]:
 		var img := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
 		for y in 64:
 			for x in 64:
 				var u := Vector2(x + 0.5, y + 0.5) / 32.0 - Vector2.ONE
-				var r := u.length()
+				var d := 9.0  # how far outside the cloud (under 0: inside it),
+				var lit := 9.0  # ... and outside the cloud moved toward the light
+				for lobe in DUST_LOBES:
+					d = minf(d, (u - Vector2(lobe.x, lobe.y)).length() - lobe.z)
+					lit = minf(lit, (u - Vector2(lobe.x, lobe.y) - DUST_LIGHT).length() - lobe.z)
 				if not body:
-					img.set_pixel(x, y, Color(DUST_INK, clampf((0.97 - r) * 24.0, 0.0, 1.0)))
+					img.set_pixel(x, y, Color(DUST_INK, clampf((DUST_LINE - d) * 24.0, 0.0, 1.0)))
 					continue
-				var shade := clampf(((u - Vector2(-0.22, -0.3)).length() - 0.74) * 20.0, 0.0, 1.0)
-				img.set_pixel(x, y, Color(DUST_TONES[0].lerp(DUST_TONES[1], shade), clampf((0.8 - r) * 24.0, 0.0, 1.0)))
+				var shade := clampf((lit + DUST_LINE * 0.5) * 20.0, 0.0, 1.0)
+				img.set_pixel(x, y, Color(DUST_TONES[0].lerp(DUST_TONES[1], shade), clampf(-d * 24.0, 0.0, 1.0)))
 		img.generate_mipmaps()
 		_dust_tex[int(body)] = ImageTexture.create_from_image(img)
 	return _dust_tex[int(body)]

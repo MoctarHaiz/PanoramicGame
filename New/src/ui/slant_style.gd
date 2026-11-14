@@ -9,7 +9,11 @@ extends StyleBox
 ##   a little inside its edge
 ## Pressed, the plate sits down on its shadow. No gloss, no gradient, no rounded corner.
 ## The quiet plates beside it (Ui.plate_button: Home, Share, the pause's tiles, the settings' help) are the same shape
-## with no shadow (depth 0) and no cel band (shade = face): dark ink, a thin gold line just inside its edge.
+## with no shadow (depth 0) and no cel band (shade = face): dark ink in a gold frame of two flat tones, its top and
+## left edges lit, its foot and right edge a deeper gold, an ink hairline inside it: a cel bevel, no gradient (blind
+## round 27, in five pairs: "The HUD plates are small plain dark boxes with generic icons and no bevel or glow, unlike
+## the richer art"; the thin gold line they had lost its check to this frame on the HUD's two ends, 6.5 to 8.0 each,
+## on the whole fight, 7.4 to 8.3, and on the pause's tiles, 7.6 to 7.9).
 
 var face := Color("d9261c")  ## the hero's scarf red
 var shade := Color("b0180f")  ## its lower band
@@ -21,6 +25,9 @@ var line_inset := 7.0  ## the pale line, this far inside the ink
 var line_width := 2.5
 var shade_from := 0.6  ## the lower band starts this far down the face
 var depth := 10.0  ## its shadow: this far under it (and 0.6 of it to the right)
+var drop := Vector2.ZERO  ## a hard ink drop this far under it, its size unchanged (the HUD's plates over the painting)
+var frame := 0.0  ## in place of the thin line: a frame this wide, its top and left edges in `line`
+var frame_deep := Color("a8691a")  ## the frame's foot and right edge
 var pressed := false
 
 
@@ -30,6 +37,8 @@ func _draw(to: RID, rect: Rect2) -> void:
 		_fill(to, _plate(Rect2(rect.position + Vector2(depth * 0.6, depth), size)), Color(0.06, 0.02, 0.03, 0.6))
 	var at := rect.position + (Vector2(depth * 0.3, depth * 0.5) if pressed else Vector2.ZERO)
 	var outer := _plate(Rect2(at, size))
+	if drop != Vector2.ZERO:
+		_fill(to, _plate(Rect2(at + drop, size)), Color(ink, 0.55))
 	_fill(to, outer, ink)
 	var inner := _inset(outer, ink_width)
 	if inner.is_empty():
@@ -41,6 +50,15 @@ func _draw(to: RID, rect: Rect2) -> void:
 	if shade != face:
 		for part: PackedVector2Array in Geometry2D.intersect_polygons(inner, band):
 			_fill(to, part, shade)
+	if frame > 0.0:
+		var o := _plate_in(Rect2(at, size), ink_width + line_inset)
+		var i := _plate_in(Rect2(at, size), ink_width + line_inset + frame)
+		for side in 4:
+			var next := (side + 1) % 4
+			_fill(to, PackedVector2Array([o[side], o[next], i[next], i[side]]), line if side == 0 or side == 3 else frame_deep)
+		i.append(i[0])
+		RenderingServer.canvas_item_add_polyline(to, i, PackedColorArray([ink]), 1.5, true)
+		return
 	var ring := _inset(outer, ink_width + line_inset)
 	if not ring.is_empty() and line.a > 0.0:
 		ring.append(ring[0])
@@ -52,6 +70,16 @@ func _plate(r: Rect2) -> PackedVector2Array:
 	var s := r.size.y * slant
 	return PackedVector2Array([r.position + Vector2(s, 0.0), r.position + Vector2(r.size.x, 0.0),
 			r.position + Vector2(r.size.x - s, r.size.y), r.position + Vector2(0.0, r.size.y)])
+
+
+## The plate standing in `r`, `by` inside its edge all round: its corners in _plate's order (top left, top right,
+## foot right, foot left).
+func _plate_in(r: Rect2, by: float) -> PackedVector2Array:
+	var s := r.size.y * slant
+	var dx := by * sqrt(r.size.y * r.size.y + s * s) / r.size.y
+	var lean := s * by / r.size.y
+	return PackedVector2Array([r.position + Vector2(s - lean + dx, by), r.position + Vector2(r.size.x - lean - dx, by),
+			r.position + Vector2(r.size.x - s + lean - dx, r.size.y - by), r.position + Vector2(lean + dx, r.size.y - by)])
 
 
 func _inset(points: PackedVector2Array, by: float) -> PackedVector2Array:

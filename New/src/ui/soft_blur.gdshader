@@ -40,7 +40,10 @@ vec4 cubic(float v) {
 }
 
 // The picture at `uv` through a cubic B-spline (four bilinear taps).
-vec4 spline(sampler2D tex, vec2 uv, vec2 texel) {
+// A cubic B-spline tap at `uv` as four bilinear ones: their places (o: x, y of the left/right and top/bottom pairs),
+// and the weights to mix them by (returned). The texture is read in fragment(): a builtin TEXTURE handed to a
+// function is refused by the shader compiler of some renderers (the suite's screens: "custom_samplers").
+vec2 spline_taps(vec2 uv, vec2 texel, out vec4 o) {
 	vec2 p = uv / texel - 0.5;
 	vec2 f = fract(p);
 	p -= f;
@@ -48,14 +51,8 @@ vec4 spline(sampler2D tex, vec2 uv, vec2 texel) {
 	vec4 yc = cubic(f.y);
 	vec4 c = p.xxyy + vec2(-0.5, 1.5).xyxy;
 	vec4 s = vec4(xc.xz + xc.yw, yc.xz + yc.yw);
-	vec4 o = (c + vec4(xc.yw, yc.yw) / s) * texel.xxyy;
-	vec4 s0 = texture(tex, o.xz);
-	vec4 s1 = texture(tex, o.yz);
-	vec4 s2 = texture(tex, o.xw);
-	vec4 s3 = texture(tex, o.yw);
-	float sx = s.x / (s.x + s.y);
-	float sy = s.z / (s.z + s.w);
-	return mix(mix(s3, s2, sx), mix(s1, s0, sx), sy);
+	o = (c + vec4(xc.yw, yc.yw) / s) * texel.xxyy;
+	return vec2(s.x / (s.x + s.y), s.z / (s.z + s.w));
 }
 
 void fragment() {
@@ -64,9 +61,15 @@ void fragment() {
 	// background shows blocky low-resolution artefacts")
 	vec2 texel = TEXTURE_PIXEL_SIZE;
 	vec2 d = texel * 1.05;
-	vec4 blur = spline(TEXTURE, UV, texel) * 0.28
-			+ (spline(TEXTURE, UV + d, texel) + spline(TEXTURE, UV - d, texel)
-			+ spline(TEXTURE, UV + vec2(d.x, -d.y), texel) + spline(TEXTURE, UV + vec2(-d.x, d.y), texel)) * 0.18;
+	vec2 at[5] = {UV, UV + d, UV - d, UV + vec2(d.x, -d.y), UV + vec2(-d.x, d.y)};
+	vec4 blur = vec4(0.0);
+	for (int i = 0; i < 5; i++) {
+		vec4 o;
+		vec2 w = spline_taps(at[i], texel, o);
+		vec4 tap = mix(mix(texture(TEXTURE, o.yw), texture(TEXTURE, o.xw), w.x),
+				mix(texture(TEXTURE, o.yz), texture(TEXTURE, o.xz), w.x), w.y);
+		blur += tap * (i == 0 ? 0.28 : 0.18);
+	}
 	float lum = dot(blur.rgb, vec3(0.3, 0.59, 0.11));
 	blur.rgb = mix(blur.rgb, vec3(lum), grey);
 	blur.rgb *= 1.0 - 0.6 * tame * smoothstep(0.38, 0.9, lum);  // the sun's bloom: no bright smudge

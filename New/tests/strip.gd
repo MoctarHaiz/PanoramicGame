@@ -5,7 +5,7 @@ extends Node
 ## Godot --path . --fixed-fps 60 --resolution 200x200 --always-on-top res://tests/strip.tscn -- \
 ##     --out=build/strips/run.png [--frames=12] [--every=2] [--crop=x,y,w,h] [--cols=6]
 ##     [--moment="ticks >= 250"] [--bot] [--warm=30] [--act=throw@0,jump@10]
-##     [--bandit=220] [--hurt=1] [--bobs=90] [--hang=1] [--scale=0.5] [--size=1280x720]
+##     [--bandit=220] [--strong=1] [--pick=1] [--idle=1] [--hurt=1] [--bobs=90] [--hang=1] [--scale=0.5] [--size=1280x720]
 ##     [--at=2440] [--keep=1] [--y=380] [--lives=1] [--falls=1] [--film=DIR] [--layers=1] [--hide=cast,FrontGrass]
 ##     [--level=FILE]
 ## Each picture is drawn on demand (_draw_now): macOS skips drawing covered windows.
@@ -84,9 +84,12 @@ func _ready() -> void:
 		for b in w.bandits:
 			if absf(b.x - w.scroll - w.x) < 1500.0:
 				b.gone = true
-		var b: World.Bandit = w.bandits.filter(func(o: World.Bandit) -> bool: return not o.strong)[-1]  # (the last plain one)
+		# (the last plain one; --strong=1 a strong one; --pick=N the Nth of them from the end: their looks take turns)
+		var strong := a.has("strong")
+		var kin := w.bandits.filter(func(o: World.Bandit) -> bool: return o.strong == strong)
+		var b: World.Bandit = kin[-1 - int(a.get("pick", "0"))]
 		b.gone = false
-		b.active = true
+		b.active = not a.has("idle")  # (--idle=1: it waits for him to come into its sight, then wakes)
 		b.health = World.BANDIT_HEALTH - int(a.get("hurt", "0"))
 		b.hurt = b.health < World.BANDIT_HEALTH
 		b.x = w.scroll + w.x + float(a.bandit)
