@@ -816,7 +816,7 @@ func _test_save_round_trip() -> void:
 		var v: Variant = a.get(key)
 		match typeof(v):
 			TYPE_BOOL: a.set(key, not v)
-			TYPE_INT: a.set(key, 2 if key == &"best_stars" else v + 7)
+			TYPE_INT: a.set(key, 2 if key in [&"best_stars", &"best_stars_2"] else (1 if key == &"world" else v + 7))
 			TYPE_FLOAT: a.set(key, 0.375)
 			TYPE_STRING: a.set(key, "fr")
 	var dir := "user://qa_save_round_trip"

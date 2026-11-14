@@ -10,7 +10,7 @@ extends Node2D
 
 const Y := -4.0  ## top of the spans (the rope's centre at its knots is 4 units below)
 const SPAN := 200.0  ## level units between two knots (round 19: longer, deeper swags)
-const TEXTURE := preload("res://assets/art/world/vine.png")
+var TEXTURE: Texture2D = load(Worlds.art("vine.png"))  # (the current world's: Worlds.art)
 const VARIANTS := 8  ## (round 12: 8: "cloned leaves")
 const SLICES := 8  ## per span: the rope bends between them
 const HOLD_DIP := 5.0  ## units the vine sags where he hangs, once it has settled
@@ -35,7 +35,12 @@ const BACK_TINT := Color(0.4, 0.36, 0.44, 0.85)  ## .. in the shade behind (roun
 ## (vine_leaves.png: tools/art/vine_leaves.py), each cluster and each tendril with a clear margin round it, hung from its
 ## own point (*_AT: its x share of the width); they were rectangles cut out of vine.png's spans, so a leaf crossing the
 ## rectangle's edge ended on a straight line, the rope's edge a hairline at the cut. vine.png is the rope alone now.
-const LEAF_TEX := preload("res://assets/art/world/vine_leaves.png")
+var LEAF_TEX: Texture2D = leaf_tex()
+
+
+## The leaves' picture (the current world's: Worlds.art; TerrainView draws them too).
+static func leaf_tex() -> Texture2D:
+	return load(Worlds.art("vine_leaves.png"))
 const CLUSTERS := [Rect2(0, 0, 74, 48), Rect2(74, 0, 69, 52), Rect2(143, 0, 84, 47), Rect2(227, 0, 51, 54), Rect2(278, 0, 65, 48), Rect2(343, 0, 111, 69), Rect2(0, 69, 82, 50), Rect2(82, 69, 106, 66), Rect2(188, 69, 81, 56), Rect2(269, 69, 78, 66)]
 const CLUSTER_AT := [0.568, 0.710, 0.464, 0.059, 0.231, 0.631, 0.707, 0.585, 0.877, 0.231]
 const TENDRILS := [Rect2(347, 69, 34, 201), Rect2(381, 69, 37, 106), Rect2(418, 69, 31, 186), Rect2(449, 69, 35, 96), Rect2(484, 69, 22, 187), Rect2(0, 270, 44, 180)]

@@ -57,10 +57,29 @@ const FOOT_SINK := 24.0  ## units its foot reaches under the waterline / into th
 ## wide standing in the river is a painted pinnacle (spires.png: three of them, each in a cell with its small cap rock
 ## at the top middle; tools/art/kie/world.py spires prints the sizes), drawn by spire_art.gdshader: a steep craggy
 ## rock that only its small flat top can be stood on, broad at the waterline; no two alike side by side.
-const SPIRES := preload("res://assets/art/world/spires.png")
+## the painted pinnacles (the current world's: Worlds.art)
+## (kept here: loaded in a draw and dropped at its end, it was freed before the frame was drawn, a white slab)
+static var _spires: Texture2D
+
+
+static func spires_tex() -> Texture2D:
+	var path := Worlds.art("spires.png")
+	if _spires == null or _spires.resource_path != path:
+		_spires = GameArt.fetch(path)
+	return _spires
 const SPIRE_ART := preload("res://src/game/spire_art.gdshader")
-const SPIRE_CELL := Vector2(738.0, 1079.0)  ## px: a pinnacle's cell
-const SPIRE_CAPS: Array[float] = [130.0, 113.0, 91.0]  ## px: how wide each one's cap rock is
+const SPIRE_CELL_1 := Vector2(738.0, 1079.0)  ## px: a pinnacle's cell
+const SPIRE_CAPS_1: Array[float] = [130.0, 113.0, 91.0]  ## px: how wide each one's cap rock is
+const SPIRE_CELL_2 := Vector2(834.0, 1122.0)  ## ... in world 2's spires.png (WORLD=2 world.py spires prints them)
+const SPIRE_CAPS_2: Array[float] = [105.0, 90.0, 92.0]
+
+
+static func spire_cell() -> Vector2:
+	return SPIRE_CELL_2 if Worlds.is_moon() else SPIRE_CELL_1
+
+
+static func spire_caps() -> Array[float]:
+	return SPIRE_CAPS_2 if Worlds.is_moon() else SPIRE_CAPS_1
 const SPIRE_CAP_UNITS: Array[float] = [40.0, 38.0, 34.0]  ## ... and drawn (its cell is 32: the cap a little wider)
 const SPIRE_TABLE := 35.0  ## units across every one's cap rock as drawn, whatever its build: the mat's width (spire_art.gdshader's cap_wide)
 const TIP_INK := 1.3  ## texels of ink round a pinnacle's cap, a mat's being 2 (its check, 2026-11-14: "the ink line around the cap is much heavier than the rock's thin outline, so the cap still reads as a sticker")
@@ -296,21 +315,21 @@ func build(lvl: Level, first_col: int, end_col: int) -> void:
 	soil.set_shader_parameter(&"home_reach", HomeView.GROUND_REACH)
 	soil.set_shader_parameter(&"home_dusk", HomeView.SOIL_DUSK)
 	soil.set_shader_parameter(&"home_warm", HomeView.GROUND_FIRE)
-	if ResourceLoader.exists(DIR + "earth.png"):  # the painted bank of the main ground
-		var earth: Texture2D = load(DIR + "earth.png")
+	if ResourceLoader.exists(Worlds.art("earth.png")):  # the painted bank of the main ground
+		var earth: Texture2D = load(Worlds.art("earth.png"))
 		soil.set_shader_parameter(&"earth_tex", earth)
 		soil.set_shader_parameter(&"earth_k", 1.0)
 		soil.set_shader_parameter(&"earth_size", Vector2(earth.get_width(), earth.get_height()) * (128.0 / earth.get_height()))
 	var textures := {
-		&"soil": load(DIR + "terrain_shape.png"),
-		&"roots": load(DIR + "roots.png"), &"caps": load(DIR + "grass_cap.png"),
-		&"pole_caps": load(DIR + "grass_cap.png"),
-		&"ends": load(DIR + "grass_ends.png"), &"pole_ends": load(DIR + "grass_ends.png"),
-		&"tip_ends": load(DIR + "grass_ends.png"),
-		&"tufts": load(DIR + "tufts.png"),
+		&"soil": load(Worlds.art("terrain_shape.png")),
+		&"roots": load(Worlds.art("roots.png")), &"caps": load(Worlds.art("grass_cap.png")),
+		&"pole_caps": load(Worlds.art("grass_cap.png")),
+		&"ends": load(Worlds.art("grass_ends.png")), &"pole_ends": load(Worlds.art("grass_ends.png")),
+		&"tip_ends": load(Worlds.art("grass_ends.png")),
+		&"tufts": load(Worlds.art("tufts.png")),
 		&"foot": soft_disc(), &"cast": cast_shade(),
 	}
-	textures[&"lane"] = load(DIR + "lane.png")
+	textures[&"lane"] = load(Worlds.art("lane.png"))
 	textures[&"lane_far"] = textures[&"lane"]
 	textures[&"flat"] = flat_shade()
 	_textures = textures
@@ -695,14 +714,14 @@ func _run_under_limit(c: int, n: int, r: int) -> float:
 ## Blind round 13: the stack one cell wide standing in the river whose top is at column c: a painted pinnacle (SPIRES),
 ## its cap rock a little wider than its cell, from its top (level y) down to the waterline, its foot in the water.
 func _pinnacle(c: int, top: float) -> void:
-	var kind := _pole_nth(c) % SPIRE_CAPS.size()
-	var k := SPIRE_CAP_UNITS[kind] / SPIRE_CAPS[kind]  # units a px
+	var kind := _pole_nth(c) % TerrainView.spire_caps().size()
+	var k := SPIRE_CAP_UNITS[kind] / TerrainView.spire_caps()[kind]  # units a px
 	var water := (Level.ROWS - 2) * T + 7.0
 	var art := SpireArt.new()
-	art.src = Rect2(SPIRE_CELL.x * kind, 0.0, SPIRE_CELL.x, SPIRE_CELL.y)
+	art.src = Rect2(TerrainView.spire_cell().x * kind, 0.0, TerrainView.spire_cell().x, TerrainView.spire_cell().y)
 	# (blind round 14: "the three pinnacles the same cone": each its own build, a slim one beside a broad one)
 	var build := 0.84 + 0.36 * _hash(c, 41, 100) / 100.0
-	art.rect = Rect2((c + 0.5) * T - SPIRE_CELL.x * k * build * 0.5, top, SPIRE_CELL.x * k * build, water + SPIRE_WET - top)
+	art.rect = Rect2((c + 0.5) * T - TerrainView.spire_cell().x * k * build * 0.5, top, TerrainView.spire_cell().x * k * build, water + SPIRE_WET - top)
 	var m := ShaderMaterial.new()
 	m.shader = SPIRE_ART
 	m.set_shader_parameter(&"top", top)
@@ -712,7 +731,10 @@ func _pinnacle(c: int, top: float) -> void:
 	m.set_shader_parameter(&"seed", float(_hash(c, 31, 997)) + 1.0)
 	m.set_shader_parameter(&"cap_wide", SPIRE_TABLE / (SPIRE_CAP_UNITS[kind] * build))
 	m.set_shader_parameter(&"half_w", art.rect.size.x * 0.5)
-	m.set_shader_parameter(&"u_per_unit", SPIRE_CELL.x / SPIRES.get_width() / art.rect.size.x)
+	# (of the sheet's width: it is its cells side by side. Not the picture's own width: the ground is built on a worker
+	# thread, where a picture loaded there reads 0 wide: the scale was infinite and the pinnacles drew as white slabs)
+	m.set_shader_parameter(&"u_per_unit", 1.0 / TerrainView.spire_caps().size() / art.rect.size.x)
+	m.set_shader_parameter(&"painted", Worlds.is_moon())
 	art.material = m
 	_layers[&"spires"].add_child(art)
 
@@ -739,7 +761,7 @@ class SpireArt extends Node2D:
 	var src: Rect2
 
 	func _draw() -> void:
-		draw_texture_rect_region(SPIRES, rect, src)
+		draw_texture_rect_region(TerrainView.spires_tex(), rect, src)
 
 
 ## 2026-11-13 (the director, of the bare bar of earth high under the vine, row 3: "a great bough of the riverside figs
@@ -803,7 +825,7 @@ class LeafSprays extends Node2D:
 			if TerrainView._hash(seed, 11, 2) == 0:
 				size.x = -size.x
 			var at: Vector2 = it[0]
-			draw_texture_rect_region(VineView.LEAF_TEX, Rect2(at.x - size.x * VineView.CLUSTER_AT[pick], at.y - 3.0, size.x, size.y),
+			draw_texture_rect_region(VineView.leaf_tex(), Rect2(at.x - size.x * VineView.CLUSTER_AT[pick], at.y - 3.0, size.x, size.y),
 					src, CanopyView.SHADE)
 
 

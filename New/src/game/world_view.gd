@@ -260,10 +260,10 @@ func _add_water() -> void:
 			m.shader = preload("res://src/game/water.gdshader")
 			m.set_shader_parameter("rect_size", rect.size)
 			m.set_shader_parameter("x_offset", rect.position.x)
-			m.set_shader_parameter("soil_tex", load("res://assets/art/world/soil.png"))
+			m.set_shader_parameter("soil_tex", load(Worlds.art("soil.png")))
 			m.set_shader_parameter("level_top", rect.position.y)  # (round 9) the savanna mirrored in it
 			for name: String in WATER_MIRRORS:
-				m.set_shader_parameter(name, load(SavannaView.DIR + WATER_MIRRORS[name] + ".png"))
+				m.set_shader_parameter(name, load(Worlds.art(WATER_MIRRORS[name] + ".png")))
 			m.set_shader_parameter("hills_strip", _strip(&"far_hills"))
 			_water.append(m)
 			rect.material = m
@@ -351,6 +351,10 @@ func _add_grade() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://src/game/light_grade.gdshader")
 	_grade.material = m
+	if Worlds.is_moon():  # (world 2) the moon's cold silver over the world, not the low sun's gold; the corners deeper
+		m.set_shader_parameter(&"warm", Color(0.78, 0.86, 1.0))
+		m.set_shader_parameter(&"cool", Color(0.02, 0.03, 0.09))
+		m.set_shader_parameter(&"wash", 0.05)
 	add_child(_grade)
 
 

@@ -96,7 +96,7 @@ var _welcome := 0.0  # the fire flares when he walks in (1 -> 0)
 
 func build() -> void:
 	# (round 20: the campfire's shader is compiled in the menu, BobView._warm_up_world())
-	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + "home.json"))
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Worlds.art("home.json")))
 	back = Node2D.new()
 	back.name = &"HomeBack"
 	front = Node2D.new()
@@ -269,7 +269,7 @@ func welcome() -> void:
 
 func _sprite(name: String, k: float) -> Sprite2D:
 	var s := Sprite2D.new()
-	s.texture = load(DIR + name + ".png")
+	s.texture = load(Worlds.art(name + ".png"))
 	s.centered = false
 	s.scale = Vector2(k, k) * 0.5  # pictures are 2 px per unit
 	s.offset = Vector2(0, -s.texture.get_height())
@@ -358,7 +358,7 @@ func _foot_shade(prop: Sprite2D) -> Polygon2D:
 ## One of the big things near the camera (FOREGROUND), its foot centred at x, under the ground's top.
 func _near(piece: int, x: float, k: float) -> Sprite2D:
 	var s := Sprite2D.new()
-	s.texture = load(DIR + "fg_props.png")
+	s.texture = load(Worlds.art("fg_props.png"))
 	var cell := s.texture.get_size() / Vector2(3, 2)
 	s.region_enabled = true
 	s.region_rect = Rect2(Vector2(piece % 3, piece / 3) * cell, cell)
@@ -394,7 +394,7 @@ func _put(layer: Node2D, name: String, x: float, k: float, colour: Color, flip :
 ## The palisade from x0 to x1. Round 3: in stretches of different height and wear, each from another
 ## part of its picture, with a gap now and then (it was one strip repeated at one height).
 func _fence(layer: Node2D, x0: float, x1: float) -> void:
-	var tex: Texture2D = load(DIR + "home_fence.png")
+	var tex: Texture2D = load(Worlds.art("home_fence.png"))
 	var fence := Painted.new()
 	var x := x0
 	var i := 0
@@ -471,7 +471,7 @@ class Ember extends Node2D:
 
 	func _draw() -> void:
 		var flicker := 0.84 + 0.16 * sin(_clock * 8.0) * sin(_clock * 3.1 + 1.0)
-		var glow: Texture2D = load(DIR + "home_glow.png")
+		var glow: Texture2D = load(Worlds.art("home_glow.png"))
 		for ring: Array in [[120.0, 0.45], [44.0, 0.8]]:
 			var r: float = ring[0] * (0.92 + 0.08 * flicker)
 			draw_texture_rect(glow, Rect2(-r, -r * 0.8, r * 2.0, r * 1.6), false, Color(EMBER, float(ring[1]) * flicker))
@@ -495,7 +495,7 @@ class Fire extends Node2D:
 
 	func _ready() -> void:
 		_glow = Sprite2D.new()
-		_glow.texture = load(DIR + "home_glow.png")
+		_glow.texture = load(Worlds.art("home_glow.png"))
 		_glow.scale = Vector2(0.85, 0.42)  # (round 22: x the fire's own 2.3 it spread ~940 units wide: the left third orange)
 		_glow.position = Vector2(0, -8)
 		var add := CanvasItemMaterial.new()
@@ -515,9 +515,9 @@ class Fire extends Node2D:
 		# a bigger, redder body behind and a smaller, hotter one in front, each its own flicker
 		# (blind rounds 5 to 7: "the fire is flat flame shapes, half see-through: the fence shows through it": the fire
 		# painted in the world's inked cel style, four frames; the shader's flames and the drawn stones stay as the fallback)
-		if ResourceLoader.exists(DIR + "home_fire.png"):
+		if ResourceLoader.exists(Worlds.art("home_fire.png")):
 			_painted = Sprite2D.new()
-			_painted.texture = load(DIR + "home_fire.png")
+			_painted.texture = load(Worlds.art("home_fire.png"))
 			_painted.centered = false
 			var size := _painted.texture.get_size()
 			var k := 56.0 / size.x  # units wide at the fire's own scale (HomeView doubles it)
@@ -527,7 +527,7 @@ class Fire extends Node2D:
 			# smaller yellow tongue laid in it: the flames are painted alone now, soft, a white-hot heart, embers, and
 			# stand behind the logs: a frame as wide as the hearth, its foot on the embers)
 			_flame = Sprite2D.new()
-			_flame.texture = load(DIR + "home_flames.png")
+			_flame.texture = load(Worlds.art("home_flames.png"))
 			_flame.hframes = FRAMES
 			_flame.centered = false
 			_flame.scale = Vector2(k, k)
@@ -635,7 +635,7 @@ class Fire extends Node2D:
 	## Sparks rising from the fire, flickering out.
 	func _sparks() -> CPUParticles2D:
 		var p := CPUParticles2D.new()
-		p.texture = load(DIR + "mote.png")  # (a soft glowing speck, 32 px)
+		p.texture = load(Worlds.art("mote.png"))  # (a soft glowing speck, 32 px)
 		p.amount = 14
 		p.lifetime = 1.3
 		p.preprocess = 1.3

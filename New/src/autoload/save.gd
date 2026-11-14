@@ -11,18 +11,30 @@ extends Node
 signal changed
 
 const PATH := "user://save.cfg"
-const VERSION := 2  ## 1: the first release (no version, no checksum); 2: version and checksum
-const _KEYS: Array[StringName] = [
+const VERSION := 3  ## 1: the first release (no version, no checksum); 2: version and checksum; 3: the worlds
+## The keys of a version 2 save (its checksum is over these),
+const _KEYS_V2: Array[StringName] = [
 	&"best_bobs", &"best_stars", &"best_progress", &"games_played", &"wins", &"total_bobs",
 	&"total_knocked_out", &"music_on", &"sounds_on", &"vibration_on", &"language", &"ads_removed",
 	&"tutorial_seen", &"notifications_asked", &"music_volume", &"sounds_volume", &"screen_shake",
 	&"reduce_motion", &"tutorial_learned",
+]
+## ... and a version 3 one's: the world chosen and world 2's own bests (the best_* above are world 1's).
+const _KEYS: Array[StringName] = [
+	&"best_bobs", &"best_stars", &"best_progress", &"games_played", &"wins", &"total_bobs",
+	&"total_knocked_out", &"music_on", &"sounds_on", &"vibration_on", &"language", &"ads_removed",
+	&"tutorial_seen", &"notifications_asked", &"music_volume", &"sounds_volume", &"screen_shake",
+	&"reduce_motion", &"tutorial_learned", &"world", &"best_bobs_2", &"best_stars_2", &"best_progress_2",
 ]
 const LANGUAGES := ["", "en", "fr"]
 
 var best_bobs := 0
 var best_stars := 0
 var best_progress := 0.0
+var world := 0  ## the world chosen on the menu (Worlds.LIST)
+var best_bobs_2 := 0  ## world 2's bests
+var best_stars_2 := 0
+var best_progress_2 := 0.0
 var games_played := 0
 var wins := 0
 var total_bobs := 0
@@ -56,6 +68,7 @@ var game_overs_since_ad := 0
 
 func _ready() -> void:
 	_load()
+	Worlds.current = world
 	apply_language()
 
 
@@ -68,12 +81,25 @@ func record_run(w: World) -> Dictionary:
 		wins += 1
 	else:
 		game_overs_since_ad += 1
-	var news := {"best_bobs": w.bobs > best_bobs, "best_stars": w.stars() > best_stars}
-	best_bobs = maxi(best_bobs, w.bobs)
-	best_stars = maxi(best_stars, w.stars())
-	best_progress = maxf(best_progress, w.progress())
+	var news := {"best_bobs": w.bobs > best(&"bobs"), "best_stars": w.stars() > best(&"stars")}
+	_set_best(&"bobs", maxi(best(&"bobs"), w.bobs))
+	_set_best(&"stars", maxi(best(&"stars"), w.stars()))
+	_set_best(&"progress", maxf(best(&"progress"), w.progress()))
 	write()
 	return news
+
+
+## The best `what` (bobs, stars, progress) in the world being played (Worlds.current).
+func best(what: StringName) -> Variant:
+	return get(_best_key(what))
+
+
+func _set_best(what: StringName, value: Variant) -> void:
+	set(_best_key(what), value)
+
+
+static func _best_key(what: StringName) -> StringName:
+	return StringName("best_%s%s" % [what, "_2" if Worlds.current == 1 else ""])
 
 
 ## Changes one setting and saves it (nothing is written if it didn't change).
@@ -125,9 +151,9 @@ func _values() -> Dictionary:
 
 
 ## (Fractions are summed to 6 decimals: the text keeps them, not always to the last bit.)
-static func _checksum(values: Dictionary) -> String:
+static func _checksum(values: Dictionary, keys: Array[StringName] = _KEYS) -> String:
 	var parts := PackedStringArray()
-	for key in _KEYS:
+	for key in keys:
 		var v: Variant = values.get(key)
 		parts.append("%s=%s" % [key, "%.6f" % v if v is float else var_to_str(v)])
 	return "\n".join(parts).md5_text()
@@ -189,10 +215,11 @@ static func decode(text: String) -> Dictionary:
 		if StringName(key) in _KEYS:
 			values[StringName(key)] = cfg.get_value("save", key)
 	if version >= 2:
+		var keys := _KEYS_V2 if version == 2 else _KEYS
 		var full := {}
-		for key in _KEYS:
+		for key in keys:
 			full[key] = values.get(key)
-		if cfg.get_value("meta", "checksum", "") != _checksum(full):
+		if cfg.get_value("meta", "checksum", "") != _checksum(full, keys):
 			return {}  # cut short or garbled
 	return migrate(values, version)
 
@@ -202,6 +229,8 @@ static func migrate(values: Dictionary, from_version: int) -> Dictionary:
 	var out := values.duplicate()
 	if from_version < 2:
 		pass  # version 1 had the same keys: only the version and the checksum are new
+	if from_version < 3:
+		pass  # version 2 had no world: world 1, and world 2's bests start at nothing
 	return out
 
 
@@ -215,8 +244,10 @@ func _valid(key: StringName, value: Variant) -> Variant:
 			if not (value is int or value is float) or is_nan(float(value)):
 				return null
 			var n := int(value)
-			if key == &"best_stars":
+			if key == &"best_stars" or key == &"best_stars_2":
 				return clampi(n, 0, 3)
+			if key == &"world":
+				return clampi(n, 0, Worlds.LIST.size() - 1)
 			return maxi(n, 0)
 		TYPE_FLOAT:
 			if not (value is int or value is float) or is_nan(float(value)):

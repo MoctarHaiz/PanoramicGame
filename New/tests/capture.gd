@@ -4,7 +4,7 @@ extends Node
 ## are repeatable.
 ##
 ## Godot --path . --fixed-fps 60 --resolution 200x200 --always-on-top res://tests/capture.tscn -- \
-##     --out=DIR [--devices=a,b] [--shots=x,y] [--lang=fr|en,fr] [--ads=on] [--boxes=on]
+##     --out=DIR [--world=2] [--devices=a,b] [--shots=x,y] [--lang=fr|en,fr] [--ads=on] [--boxes=on]
 ## Pictures are taken without the ad banner (review rounds and store screenshots: a grey test box
 ## reads as an unfinished game); --ads=on shows where AdMob's banner goes, to check the layouts round it.
 ## --boxes=on draws the collision boxes over the level (CollisionOverlay: what the rules test).
@@ -59,6 +59,9 @@ var _moments := {}  # name -> World snapshot
 func _ready() -> void:
 	Save.persist = false
 	var args := _args()
+	if args.has("world"):  # (--world=2: the second world's level and art; 1 by default)
+		Worlds.current = int(args.world) - 1
+		Save.world = Worlds.current
 	var out: String = args.get("out", "user://captures")
 	var langs: PackedStringArray = String(args.get("lang", "")).split(",", false)
 	_ads = args.get("ads", "off") == "on"  # (a release never shows this box: tests/ is not exported)

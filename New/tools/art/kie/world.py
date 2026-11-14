@@ -29,6 +29,7 @@ A strip repeats: its right end is laid over its left end along the path where th
 grass), or faded across it (the sky, the far wall: smooth things), and that much is cut off its width.
 """
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -36,8 +37,13 @@ import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
 
-GEN = Path(__file__).resolve().parents[1] / "gen/kie/world"
-OUT = Path(__file__).resolve().parents[3] / "assets/art/world"
+## WORLD=2 cuts the second world's layers (2026-11-14, the Moon Kingdom: tools/art/gen/kie/world2/NAME.txt -> NAME.png,
+## into assets/art/world2/; the same cuts, its own paintings and the few measures below that are its own)
+WORLD = int(os.environ.get("WORLD", "1"))
+GEN = Path(__file__).resolve().parents[1] / ("gen/kie/world" if WORLD == 1 else "gen/kie/world%d" % WORLD)
+OUT = Path(__file__).resolve().parents[3] / ("assets/art/world" if WORLD == 1 else "assets/art/world%d" % WORLD)
+## world 2's paintings by world 1's names (world 1 kept each layer's last try under a new name)
+SOURCE = {} if WORLD == 1 else {"sky2": "sky", "plain7": "plain", "river3": "river"}
 ## landform kinds, in the sheet's order (SavannaView.MESA_KINDS: a spire stands taller and sinks at dusk, a low one squats)
 MESA_KINDS = ["block", "block", "arch", "spire", "low", "block", "block", "spire", "arch", "low", "spire", "low"]
 TREES = ["tree_acacia_1", "tree_acacia_2", "tree_acacia_3", "tree_acacia_4", "tree_acacia_5",
@@ -53,7 +59,7 @@ FLAME_FOOT = 52  # px over the cell's bottom the flames stand: behind the logs, 
 PLAIN_ENDS = 70  # px cut off each end of a wide painting (plain, river: the painter smears its two ends into level streaks)
 PLAIN_ROWS = 545  # px of the plain kept under its horizon (SavannaView: the rest is under the screen)
 PLAIN_JOIN = 600  # px of each end its join may wander in (a drawn bush or rock is one end's or the other's, whole)
-PLAIN_INK = ((0.13, 0.17, 0.25), 0.75)  # the plain's ink line: this deep blue-green and no darker, by this much (the fighters' line alone is black)
+PLAIN_INK = ((0.13, 0.17, 0.25), 0.75) if WORLD == 1 else ((0.05, 0.07, 0.11), 0.75)  # the plain's ink line: this deep blue-green and no darker, by this much (the fighters' line alone is black)
 RIVER_ROWS = 760  # px of the river kept under its far waterline
 RIVER_JOIN = 640
 FRONT_CELL = (440, 390)  # px: SavannaView.FRONT_PROP at 1.7 px a unit (dark shapes passing fast: no finer)
@@ -61,6 +67,7 @@ FRONT_CELL = (440, 390)  # px: SavannaView.FRONT_PROP at 1.7 px a unit (dark sha
 
 def load(name) -> np.ndarray:
     """Premultiplied RGBA, 0..1."""
+    name = SOURCE.get(name, name)
     a = np.asarray(Image.open(GEN / (name + ".png")).convert("RGBA")).astype(np.float32) / 255.0
     a[..., :3] *= a[..., 3:4]
     return a
@@ -653,6 +660,7 @@ LANE_ROWS = (566, 684, 752)  # px of the painting: its far edge, the line they w
 LANE_ABOVE = 160  # px of the game's picture over the walking line (40 units at 4 px a unit, the painting's own size)
 LANE_BANK = (56, 36)  # px of its cut bank kept under the near edge, and the px it fades out over (the ground's own earth under it)
 LANE_JOIN = 256  # px of each end its join may wander in
+LANE2_EDGES = (562, 718)  # px of world 2's painting: its far edge and its near edge (measured: the top's band)
 LANE_CELLS = 27  # cells of 128 px it is long, joined
 
 
@@ -664,6 +672,12 @@ def lane() -> None:
     repeating; its length brought to a whole number of cells (a hair: 3444 px to 3456)."""
     a = load("lane")[:, PLAIN_ENDS:-PLAIN_ENDS]
     far, walk, near = LANE_ROWS
+    if WORLD == 2:  # (its top is 156 px from its far edge to its near one, world 1's 186: stretched to world 1's, so the
+        # walking line, both edges and lane.gdshader's far_v and near_v are the same in the game's units in both worlds)
+        k = (near - far) / (LANE2_EDGES[1] - LANE2_EDGES[0])
+        a = resize(a, (a.shape[1], round(a.shape[0] * k)))
+        shift = round(LANE2_EDGES[0] * k) - far
+        a = a[shift:] if shift > 0 else np.pad(a, ((-shift, 0), (0, 0), (0, 0)))
     top = walk - LANE_ABOVE
     a = seam(a[top:near + sum(LANE_BANK)], LANE_JOIN, feather=2.0, reach=2)
     a = resize(a, (LANE_CELLS * 128, a.shape[0]))

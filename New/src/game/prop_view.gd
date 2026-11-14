@@ -78,7 +78,7 @@ func build(level: Level, solid: Callable, first_col: int, end_col: int) -> void:
 	_solid = solid
 	_first_col = first_col
 	_end_col = end_col
-	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + "tree_info.json"))
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Worlds.art("tree_info.json")))
 	for name: String in info:
 		_tree_anchor[StringName(name)] = float(info[name].anchor_x)
 	for d: Array in DRESSING:
@@ -208,7 +208,7 @@ func _dress_here(level: Level, solid: Callable, c: int, r: int) -> bool:
 ## than 0: upside down, hanging from `foot`: a reflection), kept for its chunk.
 func _add(name: StringName, foot: Vector2, height: float, flip: bool, colour: Color) -> void:
 	if not _tex.has(name):
-		_tex[name] = load(DIR + String(name) + ".png")
+		_tex[name] = load(Worlds.art(String(name) + ".png"))
 	var tex: Texture2D = _tex[name]
 	var k := 0.5 if height == 0.0 else absf(height) / tex.get_height()  # pictures are 2 px per unit
 	var size := tex.get_size() * k

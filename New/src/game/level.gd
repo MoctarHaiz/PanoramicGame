@@ -37,9 +37,10 @@ var bobs_total := 0
 var spawns: Array = []
 
 
+## The level of the world being played (Worlds.level_path(): world 1's, PATH, unless world 2 is chosen).
 static func load_default() -> Level:
 	var level := Level.new()
-	level.parse(FileAccess.get_file_as_string(PATH))
+	level.parse(FileAccess.get_file_as_string(Worlds.level_path()))
 	return level
 
 

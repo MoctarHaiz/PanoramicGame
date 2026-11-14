@@ -6,6 +6,8 @@
 (Fonts stay normal dynamic fonts: MSDF clipped thin glyphs such as "!" in Godot 4.7.)
 
 Usage (from New/): python3 tools/import_settings.py && Godot --headless --path . --import
+(2026-11-14: it is behind the interface's committed imports, which are VRAM-compressed: it sets them lossless.
+Check `git status` after running it and restore what it should not have changed.)
 """
 import re
 from pathlib import Path
@@ -30,8 +32,8 @@ def set_params(path: Path, values: dict) -> bool:
 # quarter of the memory, 1 byte a pixel): Panoramic's atlases and the big painted layers of the
 # world and the bandits. Not the pictures whose channels are data (terrain_shape.png), the smooth
 # sky gradients (blocks would show), the big menu pictures, nor the interface.
-VRAM = ["hero/hero_atlas_", "world/", "bandit/"]
-LOSSLESS = ["world/terrain_shape.png", "world/sky.png", "world/sunset_sky.png",
+VRAM = ["hero/hero_atlas_", "world/", "world2/", "bandit/"]  # (world2/: the second world's art, 2026-11-14)
+LOSSLESS = ["world/terrain_shape.png", "world/sky.png", "world/sunset_sky.png", "world2/sky.png", "world2/moon.png",
             "world/far_mesas.png"]  # (round 5: its painted bands drawn 2-3x: no 4x4 blocks)
 
 

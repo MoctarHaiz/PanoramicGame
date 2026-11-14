@@ -15,6 +15,7 @@ uniform float seed = 1.0;
 uniform float cap_wide = 1.0;  // how much wider its cap rock is drawn than its build draws it (TerrainView.SPIRE_TABLE)
 uniform float half_w = 200.0;  // units: half its picture's cell as drawn
 uniform float u_per_unit = 0.001;  // of the texture's width, for a unit across it
+uniform bool painted = false;  // (world 2) its colours as painted: no turn toward world 1's sandstone and lilac
 
 const float MOSS_HALF = 19.0;  // units each side of its cap's middle the moss reaches: under its mat, not beside it
 const float CAP_DEEP = 15.0;  // units from its top its cap rock keeps the table's width; by CAP_BUILD its build's
@@ -55,30 +56,34 @@ void fragment() {
 	float lum = dot(c, vec3(0.3, 0.59, 0.11));
 	// each its own stone: a little redder, paler or rosier than the next
 	float st = hash(seed * 13.3);
-	c *= st < 0.33 ? vec3(1.04, 0.95, 0.9) : (st < 0.66 ? vec3(0.97, 0.96, 1.0) : vec3(1.02, 0.93, 0.95));
+	if (!painted) {
+		c *= st < 0.33 ? vec3(1.04, 0.95, 0.9) : (st < 0.66 ? vec3(0.97, 0.96, 1.0) : vec3(1.02, 0.93, 0.95));
+	}
 	// one palette with the landforms behind it (blind round 16: "hard-faceted, saturated, chunky orange pinnacles"
 	// against "soft pale pastel mesas"): its orange a step toward their rose sandstone, its darkest lines lifted
 	// into the dusk's violet air
-	c = mix(c, lum * vec3(1.14, 0.9, 0.86), 0.5);  // (2026-11-13, the judge: "a saturated orange": a step further)
-	// (2026-11-13, the next judge: "saturated orange, hard-inked rock … a cut-out from another palette": graded into the
-	// backdrop's dusk: toward the mesas' rose, its shadows toward their violet, and its ink lines lifted to a warm
-	// violet-brown, lighter than a character's)
-	c = mix(c, lum * vec3(1.1, 0.9, 0.92) + vec3(0.04, 0.02, 0.05), 0.35);
-	// (and "soft-airbrushed": its values gathered into a few painted planes, as the inked mesas' are)
-	float q = (floor(lum * 5.0) + smoothstep(0.35, 0.65, fract(lum * 5.0))) / 5.0;
-	c *= mix(1.0, q / max(lum, 0.02), 0.45);
-	c = mix(c, vec3(0.5, 0.38, 0.56), (1.0 - smoothstep(0.0, 0.42, lum)) * 0.34);
-	c = mix(c, vec3(0.44, 0.32, 0.4), (1.0 - smoothstep(0.06, 0.24, lum)) * 0.6);  // (the ink, lifted)
-	c *= vec3(0.85, 0.83, 0.92);  // (blind round 21: "pinker and paler than the rest of the palette": a value down, toward the mesas' lilac)
-	// moss: a short hem of leaves hanging from under the grass mat
-	// (2026-11-13: two of the turf's own tones, turf.gdshader's FRINGE and FACE, cut flat: it was a yellow olive under a
-	// mat that is a moss green in the plain's shade. Later that day, the blind check: "the two green drip tongues down
-	// the pinnacle's sides are flat untextured triangles with a soft, non-inked edge": drawn as the mat's fringe is: a
-	// hem of blade tips, an ink line along it, its tips a tone down)
-	// (no thin tongue down its side: inked, it was a black needle; and none on the rock's shoulders beside the mat, where
-	// it was a soft dark blob outside the mat's ink line)
-	// (the blind check of that hem, on the second pinnacle: "a dense curtain of long dark-green vertical strands ... It
-	// reads as hairy and noisy": a few broad leaves, each to a point, short under the mat)
+	if (!painted) {
+		c = mix(c, lum * vec3(1.14, 0.9, 0.86), 0.5);  // (2026-11-13, the judge: "a saturated orange": a step further)
+		// (2026-11-13, the next judge: "saturated orange, hard-inked rock … a cut-out from another palette": graded into the
+		// backdrop's dusk: toward the mesas' rose, its shadows toward their violet, and its ink lines lifted to a warm
+		// violet-brown, lighter than a character's)
+		c = mix(c, lum * vec3(1.1, 0.9, 0.92) + vec3(0.04, 0.02, 0.05), 0.35);
+		// (and "soft-airbrushed": its values gathered into a few painted planes, as the inked mesas' are)
+		float q = (floor(lum * 5.0) + smoothstep(0.35, 0.65, fract(lum * 5.0))) / 5.0;
+		c *= mix(1.0, q / max(lum, 0.02), 0.45);
+		c = mix(c, vec3(0.5, 0.38, 0.56), (1.0 - smoothstep(0.0, 0.42, lum)) * 0.34);
+		c = mix(c, vec3(0.44, 0.32, 0.4), (1.0 - smoothstep(0.06, 0.24, lum)) * 0.6);  // (the ink, lifted)
+		c *= vec3(0.85, 0.83, 0.92);  // (blind round 21: "pinker and paler than the rest of the palette": a value down, toward the mesas' lilac)
+		// moss: a short hem of leaves hanging from under the grass mat
+		// (2026-11-13: two of the turf's own tones, turf.gdshader's FRINGE and FACE, cut flat: it was a yellow olive under a
+		// mat that is a moss green in the plain's shade. Later that day, the blind check: "the two green drip tongues down
+		// the pinnacle's sides are flat untextured triangles with a soft, non-inked edge": drawn as the mat's fringe is: a
+		// hem of blade tips, an ink line along it, its tips a tone down)
+		// (no thin tongue down its side: inked, it was a black needle; and none on the rock's shoulders beside the mat, where
+		// it was a soft dark blob outside the mat's ink line)
+		// (the blind check of that hem, on the second pinnacle: "a dense curtain of long dark-green vertical strands ... It
+		// reads as hairy and noisy": a few broad leaves, each to a point, short under the mat)
+	}
 	float blade = at.x * 0.11 + noise(at.x * 0.05 + seed * 2.0) * 0.6;
 	float leaf = pow(1.0 - abs(fract(blade) - 0.5) * 2.0, 1.5);
 	// (its leaves hang over the table's face from under the mat's hem, the stone seen between them)
@@ -99,7 +104,7 @@ void fragment() {
 	// pinnacles"): its side toward the low sun (left) a step warmer and lighter, its side away from it in the dusk's
 	// violet shade, the turn between them a painter's soft edge wandering down it
 	float side = (at.x - mid_x) / (15.0 + y * 0.2) + (noise(y * 0.06 + seed * 3.0) - 0.5) * 0.5;
-	c *= mix(vec3(1.09, 1.03, 0.94), vec3(0.66, 0.62, 0.86), smoothstep(0.02, 0.5, side));
+	c *= painted ? vec3(1.0) : mix(vec3(1.09, 1.03, 0.94), vec3(0.66, 0.62, 0.86), smoothstep(0.02, 0.5, side));
 	// the light falls off down it, cooler toward its foot
 	// (2026-11-13, the judge: "its foot dissolves into the fog": the foot keeps its value down to the water)
 	c *= mix(1.04, 0.93, smoothstep(0.1, 1.0, down));

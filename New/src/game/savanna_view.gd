@@ -25,7 +25,7 @@ const DIR := "res://assets/art/world/"
 ## Where the light comes from: above the screen's top left corner (share of the visible width, y from the top of the
 ## screen): the painted light of every layer, and the light grade's (WorldView). The redesign: no sun glow, no god
 ## rays (the judges: "a pale wash across the sky"): the sky is painted lit.
-const SUN_AT := Vector2(0.02, -70.0)
+static var SUN_AT := Vector2(0.02, -70.0)
 const MOON_AT := Vector2(972.0, 338.0)  ## the dusk's moon, in the play window (see _draw_moon)
 const MOON_R := 11.0
 const MOON_THIN := 0.55  ## its inner edge: this share of the radius toward the lit side (1: no moon, 0: a half moon)
@@ -42,10 +42,10 @@ const HIGH_CLOUDS := Vector2(-236.0, 400.0)  ## the high row of clouds: its top 
 const HIGH_CLOUDS_SCROLL := 0.032
 ## (round 23's check, under the vine: "the pale cloth still sits on the cream cumulus": the high row is past the low
 ## sun's light, a rose-mauve a value under his loincloth and his skin)
-const HIGH_CLOUDS_TONE := Color(0.63, 0.59, 0.86)
+static var HIGH_CLOUDS_TONE := Color(0.63, 0.59, 0.86)
 ## (the same check: the cumulus behind him under the vine is the sky's own: the evening deepens overhead, the sky and
 ## its clouds a value down toward its top, the clouds over the horizon alone in the last light)
-const SKY_TOP := Color(0.58, 0.55, 0.86)
+static var SKY_TOP := Color(0.58, 0.55, 0.86)
 const SKY_DRIFT := 2.5
 
 ## Strips that repeat left to right: texture, scroll factor, bottom y, units per texture pixel.
@@ -68,10 +68,10 @@ const SKY_DRIFT := 2.5
 ## (plain3: inked bushes, rocks and acacias with cel shade planes, herds, a cattle kraal with its cooking smoke, all
 ## shrinking to the far band), and no lens over it (SOFT_PLAIN 0).
 const PLAIN_K := 0.44  ## units a px of it (1360 units before it repeats: wider than the camera ever sees)
-const PLAIN_HORIZON := 74.0  ## px from its picture's top to its horizon (its acacias stand over it)
-const PLAIN_ROWS := 619.0  ## px tall
+static var PLAIN_HORIZON := 74.0  ## px from its picture's top to its horizon (its acacias stand over it)
+static var PLAIN_ROWS := 619.0  ## px tall
 const PLAIN_SHIFT := 1241.0  ## units along it the level starts at (open plain and its trail behind the first fights)
-const STRIPS := {
+static var STRIPS := {
 	&"far_wall": [0.008, 508.0, 1.0],
 	&"far_hills": [0.07, HORIZON + (PLAIN_ROWS - PLAIN_HORIZON) * PLAIN_K, PLAIN_K],
 }
@@ -102,10 +102,10 @@ const HORIZON := 416.0  ## play y of the plain's far edge: the landforms stand b
 ## whole background back one clear value step, lighter and hazier, a quarter less colour": every layer behind the
 ## play is drawn toward a pale air and flattened (haze.gdshader's flatten: less colour, less contrast, its ink with it),
 ## more the farther it is; the characters and the pickups are the only full-contrast layer)
-const AIR := Color(0.76, 0.66, 0.84)  ## the far air, a pale blue-violet: what distance draws the landforms toward
+static var AIR := Color(0.76, 0.66, 0.84)  ## the far air, a pale blue-violet: what distance draws the landforms toward
 ## (round 23's check, under the vine: "the same pink shapes still repeat at the same size": the two far rows' gaps and the
 ## far row's sizes range wider: 30 to 190 and 60 to 300 units between two, 0.2 to 0.28 of its size, before)
-const MESA_ROWS := [
+static var MESA_ROWS := [
 	{scroll = 0.014, bottom = 422.0, scale = Vector2(0.15, 0.3), haze = 0.7, foot = 0.14, haze_colour = AIR,
 		tint = Color(1, 1, 1), mirror = 0.0, gap = Vector2(40.0, 460.0), kinds = [3.0, 1.5, 1.2, 1.0], cloud = 0.0, ink = 0.0, planes = 0.0,
 		flatten = 0.58, ink_amount = 0.0, ink_colour = Color(0.5, 0.53, 0.68)},
@@ -125,14 +125,14 @@ const MESA_CLUSTERS := 6  ## clusters in a row before its order repeats
 ## last stretch to home dusk falls: the sky cools from the top to a blue-violet, the escarpments and the far
 ## plain to rose and mauve (each multiplied by these, as `dusk` goes 0 -> 1); the warm hut, fire and hero stand
 ## out against it.
-const DUSK_HIGH := Color(0.56, 0.6, 1.0)
-const DUSK_LOW := Color(0.8, 0.74, 0.96)
+static var DUSK_HIGH := Color(0.56, 0.6, 1.0)
+static var DUSK_LOW := Color(0.8, 0.74, 0.96)
 ## (2026-11-12, three blind judges on the home picture: "the far mesas are translucent rectangular ghosts: a rendering
 ## fault": at dusk the two far rows stood at the sky's own value; now a clear step under it, solid silhouettes)
-const DUSK_MESAS := [Color(0.44, 0.44, 0.76), Color(0.48, 0.48, 0.8), Color(0.6, 0.55, 0.86)]  # (blind round 21: a step deeper: the night plain under them is dark)
+static var DUSK_MESAS := [Color(0.44, 0.44, 0.76), Color(0.48, 0.48, 0.8), Color(0.6, 0.55, 0.86)]  # (blind round 21: a step deeper: the night plain under them is dark)
 ## (blind round 15, of the home: "a pale wedge-shaped streak from the fire's base toward the hut like a rendering
 ## glitch": the tall grass behind the path kept the day's pale gold, its plumes the one bright thing in the dusk)
-const DUSK_STRIPS := {&"far_wall": Color(0.6, 0.6, 0.9), &"far_hills": Color(0.5, 0.5, 0.78)}
+static var DUSK_STRIPS := {&"far_wall": Color(0.6, 0.6, 0.9), &"far_hills": Color(0.5, 0.5, 0.78)}
 ## (blind round 20: the two rows of trees that stood behind the ridges are gone with them: the plain carries its own
 ## groves, far off under its horizon, every tree whole and on its own ground)
 ## Blind round 11 ("the mid-ground is as sharp and saturated as the fighters: push it back"): the world behind the
@@ -171,7 +171,7 @@ const SOFT_RIVER := 0.0
 ## the horizon's air (PLAIN_FAR more haze at its top)
 const PLAIN_FLATTEN := 0.0
 const PLAIN_HAZE := 0.02
-const PLAIN_FAR := 0.34  ## the air over its far band: its groves and its village deep in the horizon's rose, a step back from the fighters
+static var PLAIN_FAR := 0.34  ## the air over its far band: its groves and its village deep in the horizon's rose, a step back from the fighters
 const PLAIN_FAR_TO := 0.42  ## ... gone by this far down its picture
 ## Blind round 21 (of the fight: "the plain fills about 60% of the frame at a mid olive-yellow value close to the
 ## fighters' skin and loincloth, peppered with low-contrast brown scribbles: no value step between lane and backdrop",
@@ -188,7 +188,7 @@ const PLAIN_FAR_TO := 0.42  ## ... gone by this far down its picture
 ## yellow band on a ruled horizontal line"): the shade is in the painting now (plain4: blue-green and slate under a
 ## violet sky, the acacias' long shadows breaking its edge), so in play the shader lays none (PLAIN_SHADE: from = full);
 ## the night at home is still the shader's, over all of it, its drawn forms kept (less grey, less flat).
-const PLAIN_SHADE := [Color(1.0, 1.0, 1.0), 0.0, 0.0, 0.0, 0.0, 0.44, 10.0]
+static var PLAIN_SHADE := [Color(1.0, 1.0, 1.0), 0.0, 0.0, 0.0, 0.0, 0.44, 10.0]
 ## Round 24's check of the night ("a flat, nearly black navy mass with almost no drawn form") took it a step up, and
 ## blind round 26 still had it "a near-black navy mass with little drawn form"; a second step up was a toss-up in its
 ## check ("No moonlit rim on the bushes, no value steps in the grass"). The night's plain is moonlit now: greyer, its
@@ -198,16 +198,16 @@ const PLAIN_SHADE := [Color(1.0, 1.0, 1.0), 0.0, 0.0, 0.0, 0.0, 0.44, 10.0]
 ## the plain close up: 6.6 to 7.0 ("more value steps and drawn detail, so the plain is less of a dark void"); of the
 ## bushes' lights there, "The icy white speckle ... looks like frost or snow": the lights' cap a tenth lower after it
 ## (0.5 to 0.4), not judged again.
-const PLAIN_NIGHT := [Color(0.62, 0.68, 1.0), -0.3, -0.2, 0.6, -0.9, 0.15, 0.4]
+static var PLAIN_NIGHT := [Color(0.62, 0.68, 1.0), -0.3, -0.2, 0.6, -0.9, 0.15, 0.4]
 ## Blind round 23 (under the vine: "No single light: the sky is violet dusk, the plain is in full yellow daylight, the
 ## river mirrors a hot orange sunset"): once the camera has risen to the vine the whole plain, its far band too, is in the dusk: greyer, a
 ## value down, in the sky's violet (PLAIN_RISEN, as PLAIN_SHADE), and so are the river and what is in it (RIVER_SHADE:
 ## the mirrored band, the crocodile's belly, its splash).
-const PLAIN_RISEN := [Color(0.84, 0.76, 0.94), -0.3, -0.2, 0.3, 0.12, 0.5, 10.0]
-const RIVER_SHADE := {shade = Color(0.86, 0.8, 0.98), shade_from = -0.3, shade_full = -0.2, shade_grey = 0.28, shade_flat = 0.08, shade_value = 0.5}
+static var PLAIN_RISEN := [Color(0.84, 0.76, 0.94), -0.3, -0.2, 0.3, 0.12, 0.5, 10.0]
+static var RIVER_SHADE := {shade = Color(0.86, 0.8, 0.98), shade_from = -0.3, shade_full = -0.2, shade_grey = 0.28, shade_flat = 0.08, shade_value = 0.5}
 ## ... "only tiny warm points far off": the cooking fires of the painted kraal and of the village under the horizon
 ## glow at night: [px across the plain's picture, px down it, units across its glow].
-const PLAIN_FIRES: Array[Vector3] = [Vector3(2806.0, 206.0, 13.0), Vector3(2168.0, 99.0, 6.0), Vector3(2262.0, 101.0, 5.0), Vector3(2214.0, 97.0, 4.0)]
+static var PLAIN_FIRES: Array[Vector3] = [Vector3(2806.0, 206.0, 13.0), Vector3(2168.0, 99.0, 6.0), Vector3(2262.0, 101.0, 5.0), Vector3(2214.0, 97.0, 4.0)]
 const PLAIN_FIRE := Color(1.0, 0.56, 0.24)
 ## Blind round 18 ("two lights in one picture: a saturated violet dusk sky with sunset-lit peach clouds above, and a
 ## bleached, shadowless, midday-pale plain below"; the fighters "stickers on a pastel backdrop"): the picture is staged
@@ -226,14 +226,14 @@ const PLAIN_FIRE := Color(1.0, 0.56, 0.24)
 ## is the blurriest": "paint the river's near water with drawn structure"): river3, cel water: the bank and the towers
 ## mirrored as crisp slivers, ripple rings round wet rocks, sandbars, lily pads, egrets on its far bank; no lens.
 const RIVER_K := 0.4  ## units a px of it
-const RIVER_WATER := 183.0  ## px from its picture's top to its far waterline
+static var RIVER_WATER := 183.0  ## px from its picture's top to its far waterline
 const RIVER_SQUASH := 0.46
 const RIVER_AT := 500.0  ## play y of its far waterline, the camera risen (the backdrop's own y: see WorldView.BACKDROP_FOLLOW)
 const RIVER_LOW := 730.0  ## ... and from the ground: its bank's tallest papyrus under the screen
 const RIVER_UP := 1.05
 const RIVER_SCROLL := 0.17
 const RIVER_SHIFT := 260.0  ## units its picture is slid along: open bank behind the crocodile's jaws at the first vine (its fallen log was in them)
-const RIVER_DUSK := Color(0.62, 0.62, 0.9)
+static var RIVER_DUSK := Color(0.62, 0.62, 0.9)
 ## Blind round 21 (under the vine: "a postcard, not an action beat: nothing threatens him and no goal is in view":
 ## "make the vine an event: a drawn threat breaking the water under him"): a crocodile of the river keeps under him
 ## while he hangs over it. Each time he swings back, his legs trailing, it lunges out of the water at them, jaws open
@@ -244,10 +244,10 @@ const CROC_BEHIND := 185.0  ## units behind him its middle keeps: its jaws open 
 const CROC_LINE := 86.0  ## units under the river's far waterline it breaks the water
 const CROC_RISE := 9.0  ## how fast it comes up (/s) ...
 const CROC_SINK := 4.5  ## ... and sinks
-const CROC_RIPPLE := Color(0.93, 0.86, 1.0)
+static var CROC_RIPPLE := Color(0.93, 0.86, 1.0)
 const LANE_DROP := 0.8  ## the tall grass at the path's back, its shade and its dust: nearest, they sink away soonest as the camera rises
-const MIST := Color(0.96, 0.74, 0.64)  ## the low dust behind the path (_draw_lane_mist)
-const MIST_DUSK := Color(0.3, 0.375, 0.86)  ## ... at dusk
+static var MIST := Color(0.96, 0.74, 0.64)  ## the low dust behind the path (_draw_lane_mist)
+static var MIST_DUSK := Color(0.3, 0.375, 0.86)  ## ... at dusk
 const MIST_FULL := 0.07  ## how much of it at its thickest, at dusk (round 17: it was 0.2, see DUSK_CLEAR)
 const MIST_DAY := 0.05  ## ... and by day (blind round 16: "a milky pale veil over the grass band flattens the mid-ground": the rise behind the path is quiet in its paint now, rise2)
 const MIST_FROM := 430.0  ## play y where it starts (the far plain's foot)
@@ -256,8 +256,8 @@ const MIST_AT := 470.0  ## ... and where it is at its thickest (the rise's top, 
 ## the giraffes ghosted"): at dusk the air thins: the plain, its trees and its animals lose this share of their haze,
 ## their flattening and their lift, so they are shapes in the night under the dusk's colour, not ghosts in a veil.
 const DUSK_CLEAR := 0.75
-const LANE_AIR := Color(0.96, 0.82, 0.66)  ## what the lane's layers are drawn toward: the golden hour's dust (blind round 13: it was a pale neutral air, "a milky white overlay")
-const PLAIN_AIR := Color(0.96, 0.72, 0.64)  ## the far plain's: the horizon's rose glow lying on it (blind round 13)
+static var LANE_AIR := Color(0.96, 0.82, 0.66)  ## what the lane's layers are drawn toward: the golden hour's dust (blind round 13: it was a pale neutral air, "a milky white overlay")
+static var PLAIN_AIR := Color(0.96, 0.72, 0.64)  ## the far plain's: the horizon's rose glow lying on it (blind round 13)
 ## (blind round 6: "acacias, mound, pool and boulders at full strength right at his height; his white loincloth and legs
 ## on pale straw": pale was the wrong step for a hero who is both white cloth and dark skin) a cloud's shadow lies
 ## across the middle ground behind the play: from the far plain's near half down, everything behind the path is
@@ -271,7 +271,7 @@ const FRONT_PROP_SCROLL := 1.45  ## round 9: the big things in front, nearer sti
 const FRONT_PROP := Vector2(260, 230)  ## one piece of fg_props.png (units, 2 px a unit), in 3 columns
 const FRONT_PIECES := 6  ## tall grass, an aloe, a boulder, a fallen log, a thorn bush, broad leaves and a mound
 const FRONT_COLS := 3
-const FRONT_TINT := Color(0.74, 0.68, 0.72)
+static var FRONT_TINT := Color(0.74, 0.68, 0.72)
 const FRONT_PROP_GAP := 420.0  ## units of the foreground between two of them (some left open)
 const FRONT_ZONE := 95.0  ## round 20: they show only this far and more behind him (the corner behind his back)
 ## Blind round 21 (under the vine: the pinnacle "standing on the soft water with no waterline or reflection and cut by
@@ -313,6 +313,85 @@ var _wall_mat: ShaderMaterial
 var _mesa_pitch := 0.0  # px between two rows of landforms in far_mesa_pieces.png
 
 
+## World 2, the Moon Kingdom (2026-11-14): the same backdrop with its own paintings (Worlds.art), its own measures and
+## its night's colours. The values above are world 1's; theme() keeps them (_W1, the first time) and sets the current
+## world's (Worlds.current) before the backdrop is built: the Moon Kingdom's air is a cold slate, not the sunset's rose
+## and gold; no dusk falls on it (it is night from the start: DUSK_* a faint cool step); its plain has no cooking fires;
+## its moon is tonight's (moon_phase()), painted, big, high in the upper left: the light of the whole world (SUN_AT).
+static var _W1 := {}
+const MOON_AIR := Color(0.3, 0.36, 0.5)  ## the night air the far landforms are drawn toward
+const MOON_R2 := 46.0  ## units: the moon's radius
+const MOON_HALO2 := Color(0.62, 0.74, 1.0)
+const MOON_THEME := {
+	SUN_AT = Vector2(0.2, 128.0), SKY_TOP = Color(1, 1, 1), HIGH_CLOUDS_TONE = Color(0.92, 0.94, 1.0),
+	PLAIN_HORIZON = 260.0, PLAIN_ROWS = 805.0, DUSK_HIGH = Color(0.92, 0.94, 1.0), DUSK_LOW = Color(0.94, 0.95, 1.0),
+	DUSK_MESAS = [Color(0.88, 0.9, 1.0), Color(0.88, 0.9, 1.0), Color(0.9, 0.92, 1.0)],
+	DUSK_STRIPS = {&"far_wall": Color(0.88, 0.9, 1.0), &"far_hills": Color(0.86, 0.88, 1.0)},
+	PLAIN_FAR = 0.12, PLAIN_SHADE = [Color(1.0, 1.0, 1.0), 0.0, 0.0, 0.0, 0.0, 0.44, 10.0],
+	PLAIN_NIGHT = [Color(0.88, 0.9, 1.0), -0.3, -0.2, 0.0, 0.0, 0.5, 10.0],
+	PLAIN_RISEN = [Color(1.0, 1.0, 1.0), -0.3, -0.2, 0.0, 0.0, 0.5, 10.0],
+	RIVER_SHADE = {shade = Color(1, 1, 1), shade_from = -0.3, shade_full = -0.2, shade_grey = 0.0, shade_flat = 0.0, shade_value = 0.5},
+	RIVER_WATER = 190.0, RIVER_DUSK = Color(0.92, 0.94, 1.0), CROC_RIPPLE = Color(0.72, 0.84, 1.0),
+	MIST = Color(0.34, 0.44, 0.6), MIST_DUSK = Color(0.3, 0.38, 0.56), LANE_AIR = Color(0.44, 0.52, 0.66),
+	PLAIN_AIR = Color(0.4, 0.48, 0.62), FRONT_TINT = Color(0.84, 0.86, 0.94),
+}
+
+
+static func theme() -> void:
+	if _W1.is_empty():
+		_W1 = {SUN_AT = SUN_AT, SKY_TOP = SKY_TOP, HIGH_CLOUDS_TONE = HIGH_CLOUDS_TONE, PLAIN_HORIZON = PLAIN_HORIZON,
+			PLAIN_ROWS = PLAIN_ROWS, AIR = AIR, MESA_ROWS = MESA_ROWS.duplicate(true), DUSK_HIGH = DUSK_HIGH,
+			DUSK_LOW = DUSK_LOW, DUSK_MESAS = DUSK_MESAS, DUSK_STRIPS = DUSK_STRIPS, PLAIN_FAR = PLAIN_FAR,
+			PLAIN_SHADE = PLAIN_SHADE, PLAIN_NIGHT = PLAIN_NIGHT, PLAIN_RISEN = PLAIN_RISEN, RIVER_SHADE = RIVER_SHADE,
+			PLAIN_FIRES = PLAIN_FIRES.duplicate(), RIVER_WATER = RIVER_WATER, RIVER_DUSK = RIVER_DUSK,
+			CROC_RIPPLE = CROC_RIPPLE, MIST = MIST, MIST_DUSK = MIST_DUSK, LANE_AIR = LANE_AIR, PLAIN_AIR = PLAIN_AIR,
+			FRONT_TINT = FRONT_TINT}
+	var t: Dictionary = _W1.merged(MOON_THEME, true) if Worlds.is_moon() else _W1
+	SUN_AT = t.SUN_AT
+	SKY_TOP = t.SKY_TOP
+	HIGH_CLOUDS_TONE = t.HIGH_CLOUDS_TONE
+	PLAIN_HORIZON = t.PLAIN_HORIZON
+	PLAIN_ROWS = t.PLAIN_ROWS
+	STRIPS = {&"far_wall": [0.008, 508.0, 1.0], &"far_hills": [0.07, HORIZON + (PLAIN_ROWS - PLAIN_HORIZON) * PLAIN_K, PLAIN_K]}
+	AIR = MOON_AIR if Worlds.is_moon() else t.AIR
+	MESA_ROWS = (t.MESA_ROWS as Array).duplicate(true)
+	if Worlds.is_moon():
+		for row: Dictionary in MESA_ROWS:  # (nearer, deeper: the far ones in the night air, the near ones darker than it)
+			row.haze_colour = MOON_AIR
+			row.haze = float(row.haze) * 0.6
+			row.flatten = float(row.flatten) * 0.5
+	DUSK_HIGH = t.DUSK_HIGH
+	DUSK_LOW = t.DUSK_LOW
+	DUSK_MESAS = t.DUSK_MESAS
+	DUSK_STRIPS = t.DUSK_STRIPS
+	PLAIN_FAR = t.PLAIN_FAR
+	PLAIN_SHADE = t.PLAIN_SHADE
+	PLAIN_NIGHT = t.PLAIN_NIGHT
+	PLAIN_RISEN = t.PLAIN_RISEN
+	RIVER_SHADE = t.RIVER_SHADE
+	PLAIN_FIRES.assign([] if Worlds.is_moon() else _W1.PLAIN_FIRES)
+	RIVER_WATER = t.RIVER_WATER
+	RIVER_DUSK = t.RIVER_DUSK
+	CROC_RIPPLE = t.CROC_RIPPLE
+	MIST = t.MIST
+	MIST_DUSK = t.MIST_DUSK
+	LANE_AIR = t.LANE_AIR
+	PLAIN_AIR = t.PLAIN_AIR
+	FRONT_TINT = t.FRONT_TINT
+
+
+## Tonight's moon: 0 new, 0.25 first quarter, 0.5 full, 0.75 last quarter (a mean synodic month from the new moon of
+## 6 January 2000, 18:14 UTC: within about a day of the sky's). It is never drawn thinner than a crescent of
+## MOON_LEAST: the Moon Kingdom always has its moon (on a new moon's night, the thinnest crescent).
+const MOON_LEAST := 0.07
+
+
+static func moon_phase() -> float:
+	var days := (Time.get_unix_time_from_system() - 947182440.0) / 86400.0
+	var p := fposmod(days / 29.530588853, 1.0)
+	return clampf(p, MOON_LEAST, 1.0 - MOON_LEAST)
+
+
 class Painter extends Node2D:
 	var paint: Callable
 
@@ -321,16 +400,24 @@ class Painter extends Node2D:
 
 
 func _ready() -> void:
+	theme()
 	for name in ["sky", "sky_clouds", "far_wall", "far_mesa_pieces", "far_hills", "river", "croc", "mote", "bird"]:
-		_tex[StringName(name)] = load(DIR + name + ".png")
+		_tex[StringName(name)] = load(Worlds.art(name + ".png"))
 	var add := CanvasItemMaterial.new()
 	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 	var _back_plain := ShaderMaterial.new()  # (the sky, its clouds, the dust and the clouds' shadows: back_tone.gdshaderinc)
 	_back_plain.shader = preload("res://src/game/back_plain.gdshader")
 	_painter(_draw_sky, true).material = _back_plain
 	_painter(_draw_high_clouds, true).material = _back_plain
+	if Worlds.is_moon():  # (world 2) tonight's moon, painted, at its phase
+		_tex[&"moon"] = load(Worlds.art("moon.png"))
+		var moon := ShaderMaterial.new()
+		moon.shader = preload("res://src/game/moon.gdshader")
+		moon.set_shader_parameter(&"phase", moon_phase())
+		_painter(_draw_big_moon).material = moon
 	# the far escarpment: as painted, its foot behind the plain
-	_wall_mat = _haze([0, 0, 0, 0, 0.3, 0.0, 0, Color(0.8, 0.72, 0.86)], Color.WHITE, 0.0, 0.0, true, {flatten = 0.3})
+	_wall_mat = _haze([0, 0, 0, 0, 0.3, 0.0, 0, MOON_AIR if Worlds.is_moon() else Color(0.8, 0.72, 0.86)], Color.WHITE, 0.0, 0.0,
+			true, {flatten = 0.3})
 	_painter(_draw_strip.bind(&"far_wall"), true).material = _wall_mat
 	_place_mesas()
 	for row in MESA_ROWS.size():  # three rows of landforms, the farther ones deeper in the air
@@ -355,7 +442,7 @@ func _ready() -> void:
 	_painter(_draw_cloud_shadows).material = _back_plain  # (round 10) shadows of the clouds sliding over the plain
 	_painter(_draw_motes).material = add
 	_painter(_draw_birds)
-	_tex[&"fg_props"] = load(DIR + "fg_props.png")
+	_tex[&"fg_props"] = load(Worlds.art("fg_props.png"))
 	front = Painter.new()
 	front.name = &"Bg_front"
 	front.paint = _draw_front
@@ -477,7 +564,20 @@ func _draw_sky(ci: CanvasItem) -> void:
 ## Blind round 17 (at home, "the upper right is empty violet sky"): the new moon rises as the dusk falls, a thin
 ## crescent turned to where the sun went down, in the clear band between the clouds and the mesas, a few first stars
 ## round it. It stands still in the screen (it is far away): over the small hut in the home's pushed-in shot.
+## (world 2) Tonight's moon (moon.gdshader: its phase), MOON_R2 units round where the light comes from (_sun()).
+func _draw_big_moon(ci: CanvasItem) -> void:
+	var at := _sun()
+	ci.draw_texture_rect(_tex[&"moon"], Rect2(at - Vector2.ONE * MOON_R2, Vector2.ONE * MOON_R2 * 2.0), false)
+
+
 func _draw_moon(ci: CanvasItem) -> void:
+	if Worlds.is_moon():  # (its halo, in the sky: the moon itself is drawn over it, _draw_big_moon)
+		var lit := 0.35 + 0.65 * sin(PI * moon_phase())
+		for ring: Vector2 in [Vector2(2.2, 0.22), Vector2(4.6, 0.14)]:
+			var h := MOON_R2 * ring.x
+			ci.draw_texture_rect(Fx.puff_texture(), Rect2(_sun() - Vector2(h, h), Vector2(h, h) * 2.0), false,
+					Color(MOON_HALO2, ring.y * lit))
+		return
 	var a := smoothstep(0.45, 1.0, dusk)
 	if a <= 0.0:
 		return
@@ -529,7 +629,7 @@ func _draw_high_clouds(ci: CanvasItem) -> void:
 ## never the same landform twice in a row (nor across the repeat); each its own scale, proportions (a spire stands
 ## taller, a low one squats) and sink into the haze (its foot hidden lower: its visible height varies).
 func _place_mesas() -> void:
-	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + "far_mesa_pieces.json"))
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Worlds.art("far_mesa_pieces.json")))
 	var h := float(info["height"])
 	_mesa_pitch = float(info.get("pitch", h + 6.0))
 	for p: Array in info["pieces"]:
@@ -775,6 +875,8 @@ func _draw_lane_shade(ci: CanvasItem) -> void:
 ## Round 10 ("a flat olive band"): the shadows of the clouds lying across the plain, long and soft,
 ## sliding slowly with the wind and the midground's scroll.
 func _draw_cloud_shadows(ci: CanvasItem) -> void:
+	if Worlds.is_moon():  # (no sun: no clouds' shadows sliding over the plain at night)
+		return
 	var tex: Texture2D = _tex[&"mote"]
 	var x0 := _x0()
 	var x1 := _x1()
@@ -805,7 +907,9 @@ func _draw_motes(ci: CanvasItem) -> void:
 		var twinkle := 0.5 + 0.5 * sin(_clock * (1.2 + sx * 2.0) + i * 1.7)
 		var r := (3.0 + 5.0 * _hash(i * 23 + 9)) * (0.7 + depth)
 		var a := (0.08 + 0.3 * twinkle) * smoothstep(400.0, 450.0, y) * (1.0 - smoothstep(560.0, 600.0, y))
-		ci.draw_texture_rect(tex, Rect2(x - r, y - r, r * 2, r * 2), false, Color(1, 0.85, 0.55, a))
+		# (world 2: fireflies, a cold turquoise, smaller and sharper)
+		var tone := Color(0.45, 1.0, 0.88, a * 1.2) if Worlds.is_moon() else Color(1, 0.85, 0.55, a)
+		ci.draw_texture_rect(tex, Rect2(x - r, y - r, r * 2, r * 2) if not Worlds.is_moon() else Rect2(x - r * 0.6, y - r * 0.6, r * 1.2, r * 1.2), false, tone)
 
 
 ## A few birds far away, crossing the sky now and then in a loose line; round 3: and vultures

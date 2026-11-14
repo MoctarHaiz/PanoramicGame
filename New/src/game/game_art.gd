@@ -10,8 +10,9 @@ const FEET_SINK := 15.0 * World.KY  ## old tileAndFeetShading: the feet stand a 
 
 ## Folders whose pictures are loaded on background threads while the logo and the menu show, then
 ## kept, so starting a run doesn't stall on decoding textures (about 0.3 s on a desktop at first).
-const PRELOAD_DIRS := ["res://assets/art/world", "res://assets/art/hero", "res://assets/art/bandit",
-		"res://assets/art/bob"]
+## (the world's own pictures are the chosen world's: world_files(); 2026-11-14, a second world: only one world's art
+## is kept, so the texture budget holds for each)
+const PRELOAD_DIRS := ["res://assets/art/hero", "res://assets/art/bandit", "res://assets/art/bob"]
 const LEVEL_SCRIPT := "res://src/game/game_screen.gd"  ## kept loaded with the art (preload_art)
 ## Menu-only pictures (the menu and the cards load them themselves): not kept, so they leave memory
 ## with the menu.
@@ -24,16 +25,55 @@ static var _kept: Array[Resource] = []
 static func preload_art() -> void:
 	if not _pending.is_empty() or not _kept.is_empty():
 		return
+	var files := world_files()
 	for dir: String in PRELOAD_DIRS:
 		for file in ResourceLoader.list_directory(dir):
-			if not file.ends_with(".png") or MENU_ONLY.any(func(p: String) -> bool: return file.begins_with(p)):
-				continue
-			if ResourceLoader.load_threaded_request(dir.path_join(file)) == OK:
-				_pending.append(dir.path_join(file))
+			if file.ends_with(".png"):
+				files.append(dir.path_join(file))
+	for path in files:
+		if MENU_ONLY.any(func(p: String) -> bool: return path.get_file().begins_with(p)):
+			continue
+		if ResourceLoader.load_threaded_request(path) == OK:
+			_pending.append(path)
 	# New (env, round 3): the level's scripts too (loading and compiling them took ~160 ms in the frame
 	# the level opened, under the wipe)
 	if ResourceLoader.load_threaded_request(LEVEL_SCRIPT) == OK:
 		_pending.append(LEVEL_SCRIPT)
+
+
+## The chosen world's pictures (Worlds.art: its own, else world 1's).
+static func world_files() -> PackedStringArray:
+	var names := PackedStringArray()
+	for world: Dictionary in [Worlds.LIST[0], Worlds.info()]:
+		for file in ResourceLoader.list_directory(world.art):
+			if file.ends_with(".png") and not names.has(file):
+				names.append(file)
+	var out := PackedStringArray()
+	for file in names:
+		out.append(Worlds.art(file))
+	return out
+
+
+## The world chosen on the menu changed: the other world's pictures leave memory and the new one's are loaded.
+static func switch_world() -> void:
+	for path in _pending:
+		ResourceLoader.load_threaded_get(path)  # (a request must be collected before it can be dropped)
+	_pending.clear()
+	_kept.clear()
+	preload_art()
+
+
+## A picture now: if the menu's preload has it on a thread still, it is waited for and kept (a plain load() of a path
+## being loaded on a thread gave a blank white picture: the pinnacles under the vine drew as white slabs, 2026-11-14).
+static func fetch(path: String) -> Resource:
+	var i := _pending.find(path)
+	if i >= 0:
+		var res := ResourceLoader.load_threaded_get(path)
+		_pending.remove_at(i)
+		if res:
+			_kept.append(res)
+			return res
+	return load(path)
 
 
 ## Keeps what has finished loading (called every frame by the menu; cheap).

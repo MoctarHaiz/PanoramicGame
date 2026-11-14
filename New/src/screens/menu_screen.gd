@@ -15,6 +15,9 @@ extends Screen
 
 const LOGO := "res://assets/art/ui/logo.png"  ## loaded with the menu (a preload held it all run long)
 const KEYART := "res://assets/art/ui/menu_keyart.png"  ## the painted title key art (hero + scene in one picture)
+## (2026-11-14, a second world) each world's key art: world 2's is its own once painted, else world 1's
+const KEYARTS := ["res://assets/art/ui/menu_keyart.png", "res://assets/art/ui/menu_keyart_moon.png"]
+const WORLD_H := 64.0  ## the world picker's plates (_world_picker)
 const KEYART_FOCUS := 0.8  ## how far the picture falls back away from his chest and the ring (grade.gdshader's focus)
 ## Where things are in the key art, as shares of its size: the tip of his gauntleted hand (the title
 ## column keeps clear of it), the left edge of his ring (never pushed off the screen: a tablet shifts the
@@ -54,6 +57,7 @@ var _play_box: Control
 var _play_pop: Control  # unmanaged inside _play_box: what the entrance scales
 var _play: JuicyButton
 var _best: Control  # the best run's strip on the board (a returning player)
+var _world_buttons: Array[JuicyButton] = []  # the world picker over PLAY, one plate a world
 var _gear: JuicyButton
 var _fit := 1.0  # the column's contents shrunk to a narrow column (a tablet)
 var _pop_u := 1.0  # PLAY's entrance (its pop)
@@ -62,7 +66,7 @@ var _pop_u := 1.0  # PLAY's entrance (its pop)
 func enter(_data: Dictionary) -> void:
 	if ResourceLoader.exists(KEYART):
 		_art = TextureRect.new()
-		_art.texture = load(KEYART)
+		_art.texture = load(_keyart())
 		_art_size = _art.texture.get_size()
 		_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_art.stretch_mode = TextureRect.STRETCH_SCALE
@@ -123,6 +127,7 @@ func enter(_data: Dictionary) -> void:
 	_board.add_theme_constant_override(&"separation", 20)
 	_board.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_board_fit.add_child(_board)
+	_board.add_child(_world_picker())
 	_play_box = Control.new()
 	_play_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_play_box.custom_minimum_size = Vector2(PLAY_W, PLAY_H)
@@ -150,6 +155,60 @@ func enter(_data: Dictionary) -> void:
 	_arrive()
 	Audio.play_music(&"menu")
 	Services.ads.show_banner(true)
+
+
+## The world picker (the owner, 2026-11-14: "let me choose if I want to play the first world I already have now or the
+## second from the start of the game"): one plate a world over PLAY, as wide as it between them; the chosen one gold
+## (the kit's rule: gold is what is on), the other a dark quiet plate. A tap chooses it: its key art, its best run.
+func _world_picker() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override(&"separation", 14)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var each := Vector2((PLATE_W - 14.0) / Worlds.LIST.size(), WORLD_H)
+	for i in Worlds.LIST.size():
+		var b := Ui.plate_button("", each, tr(Worlds.LIST[i].title), 28)
+		b.pressed.connect(_pick_world.bind(i))
+		row.add_child(b)
+		_world_buttons.append(b)
+	_show_world()
+	return row
+
+
+func _show_world() -> void:
+	for i in _world_buttons.size():
+		var b := _world_buttons[i]
+		var on := i == Worlds.current
+		for state in [&"normal", &"hover", &"pressed"]:
+			b.add_theme_stylebox_override(state, Ui.on_style(WORLD_H) if on else Ui.plate_style(state == &"pressed", WORLD_H))
+		for l in b.content.find_children("*", "Label", true, false):
+			(l as Label).add_theme_color_override(&"font_color", Ui.ON_INK if on else Ui.BONE)
+
+
+func _pick_world(i: int) -> void:
+	if i == Worlds.current:
+		return
+	Save.set_option(&"world", i)
+	Worlds.current = i
+	GameArt.switch_world()
+	_show_world()
+	if _art:
+		_art.texture = load(_keyart())
+		_art_size = _art.texture.get_size()
+	if _best:  # the best run of the world chosen
+		var at := _best.get_index()
+		_best.queue_free()
+		_best = _best_strip()
+		_best.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_board.add_child(_best)
+		_board.move_child(_best, at)
+		_fit_best()
+	_layout()
+
+
+static func _keyart() -> String:
+	var own: String = KEYARTS[Worlds.current]
+	return own if ResourceLoader.exists(own) else KEYART
 
 
 func _exit_tree() -> void:
@@ -219,7 +278,7 @@ func _best_row(k: float) -> HBoxContainer:
 	bob.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bob.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(bob)
-	row.add_child(Ui.label(str(Save.best_bobs), roundi(46 * k), Ui.BONE))
+	row.add_child(Ui.label(str(Save.best(&"bobs")), roundi(46 * k), Ui.BONE))
 	var best := Ui.label(tr("BEST"), roundi(30 * k), Ui.INK_GOLD)
 	best.size_flags_vertical = Control.SIZE_SHRINK_END
 	row.add_child(best)
@@ -227,7 +286,7 @@ func _best_row(k: float) -> HBoxContainer:
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(gap)
-	var stars := StarRow.new(Save.best_stars, roundi(38 * k))
+	var stars := StarRow.new(Save.best(&"stars"), roundi(38 * k))
 	stars.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	stars.add_theme_constant_override(&"separation", 4)
 	row.add_child(stars)
