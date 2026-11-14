@@ -80,7 +80,7 @@ const NARROW_CELLS := 6  ## a wall at most this many cells wide is a pillar (sha
 ## its clumps there (a stack keeps its turf).
 const LANE := preload("res://src/game/lane.gdshader")
 const LANE_PX := 4.0  ## px of lane.png a unit
-const LANE_ABOVE := 48.0  ## units of it over the walking line (its far edge 28 units up, its tussocks and their seed heads over that)
+const LANE_ABOVE := 40.0  ## units of it over the walking line (its far edge 29.5 units up, its tussocks over that)
 const LANE_BELOW := 40.0  ## ... and under it (its near edge 17 units down, then its bank, fading out)
 ## (blind round 26: "The hero and the bandit stand on a thin grass strip": its near band drawn on down to the frame's
 ## bottom, no bank under the fighters, lost its check on four frames, 6.9 against 7.2 in the fight: "Its ground has a
@@ -89,12 +89,11 @@ const LANE_BELOW := 40.0  ## ... and under it (its near edge 17 units down, then
 const LANE_LEDGE := 34.0  ## ... on a ledge one cell thick: squeezed into its cell (the rock it carries hangs under it)
 const LANE_RUN := 5  ## cells: a shorter top keeps its turf (on a floating block two cells long the painted ground was a striped tile)
 const LANE_FLOAT := 8  ## ... and a ledge in the air shorter than this (five cells with no room for rock under them: a striped slab on a smear of earth)
-const LANE_FAR := 28.0  ## units over the walking line: its far edge
+const LANE_FAR := 29.0  ## units over the walking line: its far edge
 const WEDGE_IN := 5.0  ## units a wall's shadow starts inside its cell (its rock is narrower than its cells)
 const STEP_SHADE := Vector2(38.0, 11.0)  ## the pool of shade at the far foot of a stone one cell high
 const WEDGE := Rect2(0, 0, 128, 128)  ## flat_shade(): a wall's shadow on the painted ground,
 const POOL := Rect2(128, 0, 128, 128)  ## ... and a floating ledge's
-const LANE_SATURATION := 0.75  ## (the owner, 2026-11-14: "still too much saturation") lane2's colours this share of their own: the ground band as saturated as the ground before it
 const LANE_END := 6.0  ## units its end stands out past a cell's open side (lane.gdshader's end_out)
 const DIR := "res://assets/art/world/"
 
@@ -285,7 +284,6 @@ func build(lvl: Level, first_col: int, end_col: int) -> void:
 	painted.shader = LANE
 	painted.set_shader_parameter(&"end_w", T + LANE_END)
 	painted.set_shader_parameter(&"end_out", LANE_END)
-	painted.set_shader_parameter(&"saturation", LANE_SATURATION)
 	for layer: Node2D in [lane, back]:
 		layer.material = painted
 		layer.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED  # (an end's piece reads past the strip's ends)

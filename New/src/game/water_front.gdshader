@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://src/game/back_tone.gdshaderinc"  // (the scenery less saturated: the owner, 2026-11-14)
 // The part of a bank or a pole standing in a pool, seen through the water (WorldView draws it over
 // the ground): under the surface it is tinted towards the water's blue, deeper further down, and a
 // ring of foam laps where it meets the surface. The surface waves are those of water.gdshader (the
@@ -54,4 +55,5 @@ void fragment() {
 		a = max(a, in_wedge * smoothstep(0.0, 2.0, d));
 	}
 	COLOR = vec4(c, a * side * smoothstep(dry - 1.5, dry + 1.5, p.y));
+	COLOR.rgb = back_tone(COLOR.rgb);
 }

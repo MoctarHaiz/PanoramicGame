@@ -649,24 +649,20 @@ def canopy() -> None:
             int(np.flatnonzero((al > 0.5).mean(axis=1) > 0.97).max()), int(np.flatnonzero((al > 0.5).mean(axis=1) > 0.3).max())))
 
 
-LANE_ROWS = (572, 684, 754)  # px of the painting: its far edge, the line they walk on (the worn track's near side), its near edge
-LANE_ABOVE = 192  # px of the game's picture over the walking line (48 units at 4 px a unit, the painting's own size: up to the far tussocks' seed heads)
+LANE_ROWS = (566, 684, 752)  # px of the painting: its far edge, the line they walk on (the worn track's near side), its near edge
+LANE_ABOVE = 160  # px of the game's picture over the walking line (40 units at 4 px a unit, the painting's own size)
 LANE_BANK = (56, 36)  # px of its cut bank kept under the near edge, and the px it fades out over (the ground's own earth under it)
 LANE_JOIN = 256  # px of each end its join may wander in
 LANE_CELLS = 27  # cells of 128 px it is long, joined
 
 
 def lane() -> None:
-    """The ground they run on (lane.png: TerrainView._lane), from lane2: a level ribbon of trodden grass with a worn
+    """The ground they run on (lane.png: TerrainView._lane), from lane: a level ribbon of trodden grass with a worn
     track along it, seen from the side and a little from above, painted in the plain's ink and cel planes (blind round
-    23: "both figures float on a thin tile ... give them a real lit ground of about 15% of the frame"). lane2 is lane
-    drawn again on the same lines (blind round 27, in five pairs: "The ground band is a flat green strip with little
-    detail, so the foreground is weaker than the midground"; the ground's own check: "The bottom fringe is a repetitive
-    "comb" of ticks that looks mechanical"): the grass in three cel tones, stones, leaves, flowers and aloes on it,
-    ruts and grit on the track, uneven clumps hanging over a bank with stones and roots in it. Cut from the
+    23: "both figures float on a thin tile ... give them a real lit ground of about 15% of the frame"). Cut from the
     tips of its far tussocks to the top of its cut bank, which fades into the ground's own earth (terrain.gdshader);
     repeating; its length brought to a whole number of cells (a hair: 3444 px to 3456)."""
-    a = load("lane2")[:, PLAIN_ENDS:-PLAIN_ENDS]
+    a = load("lane")[:, PLAIN_ENDS:-PLAIN_ENDS]
     far, walk, near = LANE_ROWS
     top = walk - LANE_ABOVE
     a = seam(a[top:near + sum(LANE_BANK)], LANE_JOIN, feather=2.0, reach=2)

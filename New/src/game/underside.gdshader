@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://src/game/back_tone.gdshaderinc"  // (the scenery less saturated: the owner, 2026-11-14)
 // Round 20 (the judges, j16: the floating rocks' undersides "cracked flat slabs with crude outlines, a broken
 // biscuit, clip art"): the underside of a floating ledge (TerrainView), one rectangle per ledge, painted here
 // in its units. Its front face (a band of lit sandstone under the grass mat), then the underside: an upside-down
@@ -286,4 +287,5 @@ void fragment() {
 	c = mix(c, vec3(0.2, 0.12, 0.1), root * (1.0 - shape));
 	c = mix(c, vec3(0.44, 0.36, 0.42), root_back * (1.0 - shape));  // (the roots behind: in the haze under it)
 	COLOR = vec4(c, alpha);
+	COLOR.rgb = back_tone(COLOR.rgb);
 }

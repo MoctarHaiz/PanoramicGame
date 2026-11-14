@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://src/game/back_tone.gdshaderinc"  // (the scenery less saturated: the owner, 2026-11-14)
 // 2026-11-13 (the owner, on the vine: "Some leaves next to the rope that looks cut"): canopy.png's hanging strands all
 // fade out in one band across the picture, at one height: a soft straight line along the bottom of every strand and
 // leaf. Here each ends at its own height (a slow noise across the canopy in its own units), over a short fade.
@@ -34,4 +35,5 @@ void fragment() {
 	vec3 deep = mix(vec3(dot(COLOR.rgb, vec3(0.3, 0.59, 0.11))), COLOR.rgb, 0.4) * vec3(0.4, 0.45, 0.62);
 	deep = mix(deep, vec3(0.085, 0.1, 0.17), 0.34);
 	COLOR.rgb = mix(COLOR.rgb, deep, ceiling * 0.9);
+	COLOR.rgb = back_tone(COLOR.rgb);
 }

@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://src/game/back_tone.gdshaderinc"  // (the scenery less saturated: the owner, 2026-11-14)
 // Round 5: an ink line just inside a picture's silhouette, as round the hero (the playfield's props).
 // In Godot 4 COLOR already holds the texture times the modulate.
 // Round 21 (the judges, j17: "a sapling lines up with his forward hand: he carries a twig"): what of a prop would
@@ -54,4 +55,5 @@ void fragment() {
 		COLOR.a *= smoothstep(0.0, clear_soft, max(d.x, d.y));
 	}
 	COLOR.a *= mix(1.0, 1.0 - smoothstep(0.43, 0.60, UV.y), fringe_trim);
+	COLOR.rgb = back_tone(COLOR.rgb);
 }

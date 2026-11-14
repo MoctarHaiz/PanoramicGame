@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://src/game/back_tone.gdshaderinc"  // (the scenery less saturated: the owner, 2026-11-14)
 // Blind round 13 ("the rock pillars are plain smooth-gradient posts with a green cap, identical in profile, far cheaper
 // than the richly drawn plain behind them"): a stack of rock standing in the river is a painted pinnacle (spires.png,
 // three of them: TerrainView), drawn here: moss creeping down from under its grass mat and the mat's shade on its cap
@@ -130,4 +131,5 @@ void fragment() {
 		c = mix(c, vec3(0.95, 0.99, 1.0), lap * 0.88);
 	}
 	COLOR = vec4(c * drawn.rgb, a * drawn.a);
+	COLOR.rgb = back_tone(COLOR.rgb);
 }

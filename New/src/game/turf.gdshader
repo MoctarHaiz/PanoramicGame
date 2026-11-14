@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://src/game/back_tone.gdshaderinc"  // (the scenery less saturated: the owner, 2026-11-14)
 // 2026-11-13: the turf along the tops (grass_cap.png: 100 px tall, the walking line 24 px down), lit as ink.gdshader's
 // `turf` lit it (round 23: a sunlit top a value lighter, the band in a sage light, its underside in the cool shade,
 // inked), but: the blind judge, of the turf, "a neon yellow-lime turf line that reads as a light strip, not a pool of
@@ -117,4 +118,5 @@ void fragment() {
 	}
 	c = mix(c, ink_colour.rgb, edge * 0.9);
 	COLOR = vec4(c * drawn.rgb, a * drawn.a);
+	COLOR.rgb = back_tone(COLOR.rgb);
 }

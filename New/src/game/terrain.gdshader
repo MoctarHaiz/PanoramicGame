@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://src/game/back_tone.gdshaderinc"  // (the scenery less saturated: the owner, 2026-11-14)
 // The body of the ground (TerrainView). Each cell is drawn from terrain_shape.png (its outline,
 // rounded open corners and edge light) while the paint comes from soil.png and rock.png sampled in
 // level units, so the soil runs on across cells without seams. Deeper under an open top the soil
@@ -552,4 +553,5 @@ void fragment() {
 		c *= mix(vec3(1.0), mix(home_dusk, home_warm, exp(-d * d * 2.2)), smoothstep(home_from - 512.0, home_from, level_pos.x));
 	}
 	COLOR = vec4(c, shape.a * (1.0 - erode) * (1.0 - taper) * (1.0 - under_cut));
+	COLOR.rgb = back_tone(COLOR.rgb);
 }

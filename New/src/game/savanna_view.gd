@@ -325,8 +325,10 @@ func _ready() -> void:
 		_tex[StringName(name)] = load(DIR + name + ".png")
 	var add := CanvasItemMaterial.new()
 	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
-	_painter(_draw_sky, true)
-	_painter(_draw_high_clouds, true)
+	var _back_plain := ShaderMaterial.new()  # (the sky, its clouds, the dust and the clouds' shadows: back_tone.gdshaderinc)
+	_back_plain.shader = preload("res://src/game/back_plain.gdshader")
+	_painter(_draw_sky, true).material = _back_plain
+	_painter(_draw_high_clouds, true).material = _back_plain
 	# the far escarpment: as painted, its foot behind the plain
 	_wall_mat = _haze([0, 0, 0, 0, 0.3, 0.0, 0, Color(0.8, 0.72, 0.86)], Color.WHITE, 0.0, 0.0, true, {flatten = 0.3})
 	_painter(_draw_strip.bind(&"far_wall"), true).material = _wall_mat
@@ -346,11 +348,11 @@ func _ready() -> void:
 	_painter(_draw_plain_fires).material = glow
 	_river_mat = _haze([0, 0, 0, 0, 0.0, 0.0, 0, PLAIN_AIR], Color.WHITE, 0.0, 0.0, true, RIVER_SHADE.merged({soft = SOFT_RIVER}))
 	_painter(_draw_river, true).material = _river_mat
-	_painter(_draw_lane_mist)
+	_painter(_draw_lane_mist).material = _back_plain
 	var mul := CanvasItemMaterial.new()
 	mul.blend_mode = CanvasItemMaterial.BLEND_MODE_MUL
 	_painter(_draw_lane_shade).material = mul
-	_painter(_draw_cloud_shadows)  # (round 10) shadows of the clouds sliding over the plain
+	_painter(_draw_cloud_shadows).material = _back_plain  # (round 10) shadows of the clouds sliding over the plain
 	_painter(_draw_motes).material = add
 	_painter(_draw_birds)
 	_tex[&"fg_props"] = load(DIR + "fg_props.png")

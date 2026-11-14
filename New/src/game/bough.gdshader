@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://src/game/back_tone.gdshaderinc"  // (the scenery less saturated: the owner, 2026-11-14)
 // 2026-11-13 (the director: the bare bar of earth high under the vine, row 3: "a great bough of the riverside figs the
 // liana hangs from, in the canopy's wood language"): a one-row wall floating high in the air is drawn as a bough of the
 // figs (TerrainView), as canopy.png's are: rounded bark lit from the upper left, its grain running along it, knots, a
@@ -88,4 +89,5 @@ void fragment() {
 	c = mix(c, min(lit * 1.25, vec3(1.0)), (1.0 - smoothstep(0.0, 0.12, v)) * smoothstep(0.35, 0.6, noise(p.x * 0.05 + seed * 7.0)) * 0.6);
 	c = mix(c, vec3(0.2, 0.11, 0.07), line * 0.85);
 	COLOR = vec4(c * tint.rgb, a);
+	COLOR.rgb = back_tone(COLOR.rgb);
 }

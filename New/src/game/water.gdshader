@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://src/game/back_tone.gdshaderinc"  // (the scenery less saturated: the owner, 2026-11-14)
 // Water in a gap, stylised to sit with the painted ground: clear turquoise under a wavy surface
 // that reflects the warm evening sky, deep blue below, a bright foam line, a web of light
 // (caustics) in the shallows, streaks of sun glitter and a few twinkling sparkles. Darker and
@@ -182,4 +183,5 @@ void fragment() {
 		c = mix(c, foam.rgb, froth * 0.85);
 		COLOR = vec4(c, 1.0);
 	}
+	COLOR.rgb = back_tone(COLOR.rgb);
 }

@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://src/game/back_tone.gdshaderinc"  // (the scenery less saturated: the owner, 2026-11-14)
 // Background sprites (trees) seen through warm air: their colour drawn towards the haze of the
 // horizon, more at their foot (the air is thickest near the ground). One material per depth.
 // Round 21 (the judges, j17: "the mesas stamped, no atmospheric layering"): on the landforms, the shadows of the
@@ -159,4 +160,5 @@ void fragment() {
 	}
 	float a = solid ? smoothstep(0.2, 0.8, t.a) : t.a;
 	COLOR = vec4(mix(c, haze_colour.rgb * air_tint.rgb, k), a * drawn.a);
+	COLOR.rgb = back_tone(COLOR.rgb);
 }

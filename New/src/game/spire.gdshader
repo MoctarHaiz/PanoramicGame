@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://src/game/back_tone.gdshaderinc"  // (the scenery less saturated: the owner, 2026-11-14)
 // Round 20 (the judges, j16: "the two river pillars identical chimneys"; round 19's spires.png columns read as
 // cardboard with ruled lines): a stack of rock standing in the river or on the plain (TerrainView), painted
 // here in its units as the plain's carved pillar is (terrain.gdshader): a cap rock under its grass mat with an
@@ -265,4 +266,5 @@ void fragment() {
 		c = mix(c, vec3(0.97, 1.0, 1.0), lap * 0.9);
 	}
 	COLOR = vec4(c, a);
+	COLOR.rgb = back_tone(COLOR.rgb);
 }

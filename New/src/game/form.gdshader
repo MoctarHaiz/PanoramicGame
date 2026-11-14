@@ -1,4 +1,5 @@
 shader_type canvas_item;
+#include "res://src/game/back_tone.gdshaderinc"  // (the scenery less saturated: the owner, 2026-11-14)
 // Volume for a prop painted flat (the huts, the granary, the fence, the sign): its picture lit as a
 // rounded form by the game's sun (upper left, golden hour), the side away from it darker and
 // cooler, a warm rim on the edges that face the sun, the foot darkened by the ground's occlusion.
@@ -43,4 +44,5 @@ void fragment() {
 		c.rgb *= mix(dusk, fire_tint, exp(-dot(d, d) * 1.6));
 	}
 	COLOR = c;
+	COLOR.rgb = back_tone(COLOR.rgb);
 }
