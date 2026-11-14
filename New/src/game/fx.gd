@@ -442,7 +442,10 @@ static func knock_out(parent: Node, at: Vector2, feet: Vector2) -> void:
 ## `radius`: the size of the blow (effects units: the burst reaches about twice as far past the contact).
 ## (A ring's blow lies under the ring, WorldView._blows. Its nose led 1.3 of its radius past the contact, clear of the
 ## ring's far rim, lost the blind check to the burst over the ring, 6.4 against 7.6: "a thin amber crescent and a
-## cream streak partly behind it. The contact reads as a swipe": led as every blow.)
+## cream streak partly behind it. The contact reads as a swipe": led as every blow. Blind round 26, "there is no spark
+## or ink flash at the hit point": a sliver of its heat and five inked splinters thrown on from its nose, drawn over
+## the ring, lost their check, 6.5 against 6.9: "thin, evenly spaced, straight needles that look like generic
+## clip-art sparks pasted on": nothing drawn here is added to the painted burst.)
 static func hit_spark(parent: Node, at: Vector2, along: Vector2, radius: float) -> void:
 	var node := Node2D.new()
 	node.position = at

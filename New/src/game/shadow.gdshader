@@ -6,6 +6,10 @@ render_mode blend_mul;
 // see-through over the ground, a grey-violet veil on the grass and the track alike; it is the ground's own drawing
 // now, darkened by that colour: the grass under it a deep green, the track a plum brown)
 
+// The picture's own rectangle on its page, in UV (x, y, width, height): HeroView draws his quad past his frame while
+// he is bent, and the frames beside his on the page were laid on the ground with him, stray dark dashes at his feet.
+uniform vec4 frame = vec4(0.0, 0.0, 1.0, 1.0);
+
 varying vec4 drawn;
 
 void vertex() {
@@ -13,5 +17,6 @@ void vertex() {
 }
 
 void fragment() {
-	COLOR = vec4(mix(vec3(1.0), drawn.rgb, smoothstep(0.35, 0.65, texture(TEXTURE, UV).a) * drawn.a), 1.0);
+	vec2 inside = step(frame.xy, UV) * step(UV, frame.xy + frame.zw);
+	COLOR = vec4(mix(vec3(1.0), drawn.rgb, smoothstep(0.35, 0.65, texture(TEXTURE, UV).a) * inside.x * inside.y * drawn.a), 1.0);
 }

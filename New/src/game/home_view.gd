@@ -66,6 +66,8 @@ const NEIGHBOURS := [
 ]
 const NEIGHBOUR_DUSK := Color(0.6, 0.6, 0.9)  ## (in the night's air)
 const NEIGHBOUR_FAR := Color(0.36, 0.38, 0.78)  ## ... and the furthest toward the night plain's own colour
+const FOOT_SHADE := Vector3(1.16, 0.15, 0.2)  ## a hut's pool of shade (_foot_shade), of its half width: across, deep, led left
+const FOOT_SHADE_COLOUR := Color(0.07, 0.07, 0.22, 0.55)
 ## The big things near the camera at the yard's two ends (the same round: "shelf staging … in a row on one straight
 ## ground line"): a boulder and tall grass before the small hut, an aloe before the palisade's left end, in the
 ## night's shade, their feet under the screen. Each: [piece of fg_props.png, from LEFT, size].
@@ -327,11 +329,30 @@ func _neighbours() -> Node2D:
 			var prop := _put(far, p[0], p[1], p[2], tone, p[3])
 			prop.material = form(1.0)
 			_fire_lit(prop, fire.position)
+			far.add_child(_foot_shade(prop))
+			far.move_child(far.get_child(-1), 0)
 		var fence: Array = n[6]
 		if not fence.is_empty():
 			_fence(far, fence[0], fence[1])
 		all.add_child(far)
 	return all
+
+
+## The night's shade on the plain under a neighbour's hut: a flat lying pool round its foot, led a little to the left,
+## away from the moon (on the moonlit plain, PLAIN_NIGHT, a hut's foot was a straight cut standing on nothing; the
+## near-black plain before it hid that).
+func _foot_shade(prop: Sprite2D) -> Polygon2D:
+	var half := prop.texture.get_width() * prop.scale.x * 0.5
+	var ring := PackedVector2Array()
+	for i in 24:
+		var w := TAU * i / 24.0
+		ring.append(Vector2(cos(w) * half * FOOT_SHADE.x - half * FOOT_SHADE.z, sin(w) * half * FOOT_SHADE.y))
+	var pool := Polygon2D.new()
+	pool.polygon = ring
+	pool.position = prop.position - Vector2(0.0, half * FOOT_SHADE.y * 0.5)
+	pool.color = FOOT_SHADE_COLOUR
+	pool.antialiased = true
+	return pool
 
 
 ## One of the big things near the camera (FOREGROUND), its foot centred at x, under the ground's top.

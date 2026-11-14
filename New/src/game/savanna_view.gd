@@ -68,8 +68,8 @@ const SKY_DRIFT := 2.5
 ## (plain3: inked bushes, rocks and acacias with cel shade planes, herds, a cattle kraal with its cooking smoke, all
 ## shrinking to the far band), and no lens over it (SOFT_PLAIN 0).
 const PLAIN_K := 0.44  ## units a px of it (1360 units before it repeats: wider than the camera ever sees)
-const PLAIN_HORIZON := 78.0  ## px from its picture's top to its horizon (its acacias stand over it)
-const PLAIN_ROWS := 623.0  ## px tall
+const PLAIN_HORIZON := 74.0  ## px from its picture's top to its horizon (its acacias stand over it)
+const PLAIN_ROWS := 619.0  ## px tall
 const PLAIN_SHIFT := 1241.0  ## units along it the level starts at (open plain and its trail behind the first fights)
 const STRIPS := {
 	&"far_wall": [0.008, 508.0, 1.0],
@@ -182,18 +182,28 @@ const PLAIN_FAR_TO := 0.42  ## ... gone by this far down its picture
 ## value and hue (deep blue-violet)"): the plain under its far band lies in the evening's shade (haze.gdshader's
 ## `shade`): greyer, its values drawn together, in the sky's cool light: a sage a value under his lit skin and over the
 ## bandits' darks; only its far band under the horizon keeps the last sun. Each: [colour, from, full (down its picture),
-## how grey, how flat, the value its values close on]; at home the whole of it is in the night.
+## how grey, how flat, the value its values close on, the value its lights are held near]; at home the whole of it is
+## in the night.
 ## Blind round 22 (of that shade: "a grey-olive veil ... a desaturating overlay, not painted shade, and meets the sunlit
 ## yellow band on a ruled horizontal line"): the shade is in the painting now (plain4: blue-green and slate under a
 ## violet sky, the acacias' long shadows breaking its edge), so in play the shader lays none (PLAIN_SHADE: from = full);
 ## the night at home is still the shader's, over all of it, its drawn forms kept (less grey, less flat).
-const PLAIN_SHADE := [Color(1.0, 1.0, 1.0), 0.0, 0.0, 0.0, 0.0, 0.44]
-const PLAIN_NIGHT := [Color(0.6, 0.6, 1.0), -0.3, -0.2, 0.3, 0.12, 0.38]  # (round 24's check: "a flat, nearly black navy mass with almost no drawn form": a step up, its drawn swells kept; it was (0.5, 0.52, 0.98), 0.35 grey, 0.22 flat)
+const PLAIN_SHADE := [Color(1.0, 1.0, 1.0), 0.0, 0.0, 0.0, 0.0, 0.44, 10.0]
+## Round 24's check of the night ("a flat, nearly black navy mass with almost no drawn form") took it a step up, and
+## blind round 26 still had it "a near-black navy mass with little drawn form"; a second step up was a toss-up in its
+## check ("No moonlit rim on the bushes, no value steps in the grass"). The night's plain is moonlit now: greyer, its
+## values drawn APART about a dark one (a flat under 0: the grass steps up, its hollows and the bushes' bodies stay
+## dark), its lights held near the landforms' value (haze.gdshader's shade_top: the far band that keeps the day's last
+## sun stood out as a pale strip). It was (0.6, 0.6, 1.0), 0.3 grey, 0.12 flat about 0.38. Its check, old against new,
+## the plain close up: 6.6 to 7.0 ("more value steps and drawn detail, so the plain is less of a dark void"); of the
+## bushes' lights there, "The icy white speckle ... looks like frost or snow": the lights' cap a tenth lower after it
+## (0.5 to 0.4), not judged again.
+const PLAIN_NIGHT := [Color(0.62, 0.68, 1.0), -0.3, -0.2, 0.6, -0.9, 0.15, 0.4]
 ## Blind round 23 (under the vine: "No single light: the sky is violet dusk, the plain is in full yellow daylight, the
 ## river mirrors a hot orange sunset"): once the camera has risen to the vine the whole plain, its far band too, is in the dusk: greyer, a
 ## value down, in the sky's violet (PLAIN_RISEN, as PLAIN_SHADE), and so are the river and what is in it (RIVER_SHADE:
 ## the mirrored band, the crocodile's belly, its splash).
-const PLAIN_RISEN := [Color(0.84, 0.76, 0.94), -0.3, -0.2, 0.3, 0.12, 0.5]
+const PLAIN_RISEN := [Color(0.84, 0.76, 0.94), -0.3, -0.2, 0.3, 0.12, 0.5, 10.0]
 const RIVER_SHADE := {shade = Color(0.86, 0.8, 0.98), shade_from = -0.3, shade_full = -0.2, shade_grey = 0.28, shade_flat = 0.08, shade_value = 0.5}
 ## ... "only tiny warm points far off": the cooking fires of the painted kraal and of the village under the horizon
 ## glow at night: [px across the plain's picture, px down it, units across its glow].
@@ -399,7 +409,7 @@ func _process(delta: float) -> void:
 	var clear := 1.0 - DUSK_CLEAR * dusk
 	_far_mat.set_shader_parameter(&"amount", PLAIN_HAZE * clear)
 	_far_mat.set_shader_parameter(&"flatten", PLAIN_FLATTEN * clear)
-	var keys: Array[StringName] = [&"shade", &"shade_from", &"shade_full", &"shade_grey", &"shade_flat", &"shade_value"]
+	var keys: Array[StringName] = [&"shade", &"shade_from", &"shade_full", &"shade_grey", &"shade_flat", &"shade_value", &"shade_top"]
 	var risen := smoothstep(BANK_FROM, BANK_FULL, rise)
 	for i in keys.size():  # (blind round 21: the evening's shade over it, the night's at home; round 24: the dusk's from the vine)
 		_far_mat.set_shader_parameter(keys[i], lerp(lerp(PLAIN_SHADE[i], PLAIN_RISEN[i], risen), PLAIN_NIGHT[i], dusk))

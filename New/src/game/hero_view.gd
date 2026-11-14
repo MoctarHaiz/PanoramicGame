@@ -195,6 +195,7 @@ var _sprite: Sprite2D
 var _cast: Sprite2D  # his shadow on the hut at home (HOME_CAST)
 var _ground_cast: Sprite2D  # his shadow cast on the ground (CAST_LAY), under every runner (his parent's first child)
 var _cast_room := 0.0  # units of ground to his right (cast_room)
+var _frame := Vector4(0.0, 0.0, 1.0, 1.0)  # the frame shown, on its page (UV: x, y, width, height): his cast shadow keeps to it
 var _material: ShaderMaterial
 var _anim := &""
 var _index := 0
@@ -652,8 +653,9 @@ func show_state(w: World, p: Vector2, delta: float) -> void:
 		_material.set_shader_parameter(&"bend_blend", BEND_BLEND)
 	# (round 20) the form's shade is measured across this frame (its box about the anchor), its samples kept in it
 	var page_size := _sprite.texture.get_size()
-	_material.set_shader_parameter(&"region", Vector4(float(region[0]) / page_size.x, float(region[1]) / page_size.y,
-			float(region[2]) / page_size.x, float(region[3]) / page_size.y))
+	_frame = Vector4(float(region[0]) / page_size.x, float(region[1]) / page_size.y,
+			float(region[2]) / page_size.x, float(region[3]) / page_size.y)
+	_material.set_shader_parameter(&"region", _frame)
 	_material.set_shader_parameter(&"figure_box", Vector4(-anchor_px.x, -anchor_px.y, float(region[2]), float(region[3])))
 	_mid = (float(region[2]) * 0.5 - anchor_px.x) * _units
 	# a white flash on the blow, then (while bandits can't hurt him) a warm red flicker, 4 frames
@@ -768,6 +770,7 @@ func _lay_cast() -> void:
 		lift = minf(lift, ground - maxf((transform * Vector2(s.x, s.z)).y, (transform * Vector2(s.y, s.z)).y))
 	if lift == INF:
 		lift = ground - position.y
+	_ground_cast.material.set_shader_parameter(&"frame", _frame)
 	lay_cast(_ground_cast, _sprite, transform * _sprite.transform, ground, maxf(lift, 0.0), _cast_room,
 			_visible * lerpf(0.35, 1.0, _shadow_k), CAST_LAY.lerp(HOME_LAY, _home), lerpf(CAST_ALPHA, HOME_LAY_ALPHA, _home))
 

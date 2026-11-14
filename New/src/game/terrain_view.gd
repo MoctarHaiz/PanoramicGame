@@ -82,6 +82,10 @@ const LANE := preload("res://src/game/lane.gdshader")
 const LANE_PX := 4.0  ## px of lane.png a unit
 const LANE_ABOVE := 40.0  ## units of it over the walking line (its far edge 29.5 units up, its tussocks over that)
 const LANE_BELOW := 40.0  ## ... and under it (its near edge 17 units down, then its bank, fading out)
+## (blind round 26: "The hero and the bandit stand on a thin grass strip": its near band drawn on down to the frame's
+## bottom, no bank under the fighters, lost its check on four frames, 6.9 against 7.2 in the fight: "Its ground has a
+## defined top and bottom edge and an underside, so the fighters sit on a thick slab instead of a strip that fades off
+## the frame", "B's ground looks soft and unfinished": the bank stays)
 const LANE_LEDGE := 34.0  ## ... on a ledge one cell thick: squeezed into its cell (the rock it carries hangs under it)
 const LANE_RUN := 5  ## cells: a shorter top keeps its turf (on a floating block two cells long the painted ground was a striped tile)
 const LANE_FLOAT := 8  ## ... and a ledge in the air shorter than this (five cells with no room for rock under them: a striped slab on a smear of earth)

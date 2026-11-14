@@ -60,6 +60,7 @@ uniform float shade_full = 0.0;
 uniform float shade_grey = 0.0;
 uniform float shade_flat = 0.0;
 uniform float shade_value = 0.45;
+uniform float shade_top = 10.0;  // its lights over this value are held near it (the night's: a moonlit top is no brighter than the landforms)
 
 varying vec4 drawn;  // round 20: the colour each sprite is drawn with (COLOR in fragment() has the texture in it)
 varying vec2 at;  // round 21: where it is drawn (the layer's units)
@@ -143,6 +144,7 @@ void fragment() {
 		float l3 = dot(c, vec3(0.3, 0.59, 0.11));
 		vec3 g = mix(c, vec3(l3), shade_grey);
 		g = shade_value + (g - shade_value) * (1.0 - shade_flat);
+		g = min(g, shade_top + (g - shade_top) * 0.25);
 		c = mix(c, g * shade.rgb, smoothstep(shade_from, shade_full, v));
 	}
 	if (lift > 0.0) {
