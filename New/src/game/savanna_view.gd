@@ -172,10 +172,6 @@ const SOFT_RIVER := 0.0
 const PLAIN_FLATTEN := 0.0
 const PLAIN_HAZE := 0.02
 const PLAIN_FAR := 0.34  ## the air over its far band: its groves and its village deep in the horizon's rose, a step back from the fighters
-const PLAIN_VIVID := 0.5  ## (blind round 28: "a murky teal-grey with low contrast") its colours this much fuller,
-const PLAIN_PUNCH := 0.25  ## ... its values this much further apart (about PLAIN_PIVOT),
-const PLAIN_PIVOT := 0.4
-const PLAIN_WARM := 1.0  ## ... its blue-grey greens this far toward the savanna's olive: by day (gone at home's night)
 const PLAIN_FAR_TO := 0.42  ## ... gone by this far down its picture
 ## Blind round 21 (of the fight: "the plain fills about 60% of the frame at a mid olive-yellow value close to the
 ## fighters' skin and loincloth, peppered with low-contrast brown scribbles: no value step between lane and backdrop",
@@ -413,10 +409,6 @@ func _process(delta: float) -> void:
 	var clear := 1.0 - DUSK_CLEAR * dusk
 	_far_mat.set_shader_parameter(&"amount", PLAIN_HAZE * clear)
 	_far_mat.set_shader_parameter(&"flatten", PLAIN_FLATTEN * clear)
-	_far_mat.set_shader_parameter(&"vivid", PLAIN_VIVID * (1.0 - dusk))
-	_far_mat.set_shader_parameter(&"punch", PLAIN_PUNCH * (1.0 - dusk))
-	_far_mat.set_shader_parameter(&"pivot_value", PLAIN_PIVOT)
-	_far_mat.set_shader_parameter(&"warm", PLAIN_WARM * (1.0 - dusk))
 	var keys: Array[StringName] = [&"shade", &"shade_from", &"shade_full", &"shade_grey", &"shade_flat", &"shade_value", &"shade_top"]
 	var risen := smoothstep(BANK_FROM, BANK_FULL, rise)
 	for i in keys.size():  # (blind round 21: the evening's shade over it, the night's at home; round 24: the dusk's from the vine)
