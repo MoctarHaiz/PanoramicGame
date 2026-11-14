@@ -7,7 +7,7 @@ extends Node
 ##     [--moment="ticks >= 250"] [--bot] [--warm=30] [--act=throw@0,jump@10]
 ##     [--bandit=220] [--strong=1] [--pick=1] [--idle=1] [--hurt=1] [--bobs=90] [--hang=1] [--scale=0.5] [--size=1280x720]
 ##     [--at=2440] [--keep=1] [--y=380] [--lives=1] [--falls=1] [--film=DIR] [--layers=1] [--hide=cast,FrontGrass]
-##     [--level=FILE] [--world=2]
+##     [--level=FILE] [--world=2] [--mark=0.3]
 ## Each picture is drawn on demand (_draw_now): macOS skips drawing covered windows.
 ##
 ## Film mode (--film=DIR): every kept frame is saved whole (DIR/0001.png, ...) instead of a sheet,
@@ -31,10 +31,13 @@ extends Node
 func _ready() -> void:
 	Save.persist = false
 	Save.tutorial_seen = true
+	Save.tutorial_learned |= Tutorial.Move.RUNE  # (world 2's lesson too)
 	var a := _args()
 	if a.has("world"):  # (--world=2: the second world's level and art)
 		Worlds.current = int(a.world) - 1
 		Save.world = Worlds.current
+	if a.has("mark"):  # (--mark=0.3: world 2's best run ended 30 % of the way in: his mark there, MoonView)
+		Save.best_progress_2 = float(a.mark)
 	if a.has("level"):  # (--level=FILE: that file as the level, as tests/capture.gd)
 		preload("res://tests/level_pack.gd").use(a.level)
 	var px := Vector2i(1280, 720)

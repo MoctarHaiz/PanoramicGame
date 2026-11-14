@@ -31,6 +31,12 @@ signal splashed(level_x: float, hero: bool)  ## Panoramic or a bandit dropped in
 signal bumped  ## New: his head hit a ceiling on the way up (he drops back)
 signal died(reason: StringName)
 signal won
+## World 2's (a level marked "!moon": Level.moon)
+signal sprung(col: int, row: int)  ## a spirit spring threw him into a moon-leap
+signal rune_lit(col: int, row: int)  ## a ring struck a rune stone: its bridge builds
+signal bridge_built(col: int, row: int)  ## one cell of a moon bridge is built (solid from now on)
+signal bandit_flared(bandit: Bandit)  ## a Moon Mask's eyes flare: it is about to blink forward
+signal bandit_blinked(bandit: Bandit, from_x: float)  ## ... and it did (from level x `from_x`)
 
 const TICK := 1.0 / 40.0
 const MAX_TICKS_PER_ADVANCE := 6  ## a long hitch doesn't run the game ahead in a burst
@@ -157,6 +163,23 @@ const STRONG_FIST := Rect2(-66.2, -79.0, 20.0, 28.0)  ## (the strong one's at hi
 ## running bandit from 0.375 s of take-off moments (a strong one 0.325 s; 2017: 0.4 s, its head through his legs).
 const HURT_BOX := Rect2(-16.0, -56.0, 38.0, 96.0)
 
+## World 2, the Moon Kingdom (Level.moon; the owner, 2026-11-14: "change ... the whole gameplay, the whole world, the
+## element, the placement"):
+## - a spirit spring (Level.SPRING) throws him up at SPRING_SPEED as he lands on it or runs onto it: from the ground he
+##   reaches the vine (a 6.5-tile jump is JUMP_SPEED; the vine is 17 to 18 tiles over the grass);
+## - a ring that strikes a rune stone (Level.RUNE) lights it, and the cells of the bridge after it (Level.BRIDGE, up to
+##   the next rune stone) are built one by one, BRIDGE_PACE ticks apart, from BRIDGE_DELAY ticks on: a grass top each;
+## - a Moon Mask (a plain bandit of world 2) blinks forward once: its eyes flare BLINK_WARN ticks when it is at BLINK_FROM
+##   in the play window, then it is up to BLINK_DIST nearer, on its own grass; a ring that strikes it while its eyes
+##   flare knocks it out at once; it does not blink through a ring flying at it, nor into rock, nor nearer than
+##   BLINK_KEEP.
+const SPRING_SPEED := 52.0
+const BRIDGE_DELAY := 4
+const BRIDGE_PACE := 2
+const BLINK_FROM := Vector2(700.0, 820.0)  ## play-window x (the window is VIEW_W wide): on screen for a moment
+const BLINK_DIST := 4.0 * Level.TILE
+const BLINK_WARN := 20  ## (0.5 s: it closes 13 units a tick, so a ring thrown at the flare meets it as it blinks)
+const BLINK_KEEP := 170.0
 const RING_SPEED := 20.0 * KX  ## old: Projectile speedX = 20 px/tick (582 u/s)
 const RING_OFFSET := 40.0 * KX  ## old: thrown from centerX + 40
 ## New (collision pass): a ring's boxes are round its drawn middle, RING_CENTRE from its corner x, y (WorldView
@@ -250,6 +273,9 @@ class Bandit:
 	var landed_tick := -99  ## for views: the tick its last leap or drop ended on the ground
 	var hurt := false  ## hit once: drawn hurt
 	var touched_hero := false  ## each bandit can take only one life
+	var blinker := false  ## (world 2) a Moon Mask: it blinks forward once (BLINK_*)
+	var flare := 0  ## ticks left of its eyes' flare before the blink
+	var blinked := false
 	var gone := false
 	var active := false  ## has entered the play window (runs from then on)
 	var id := 0
@@ -265,6 +291,7 @@ class Bandit:
 		b.arc_to = arc_to; b.arc_v = arc_v; b.arc_g = arc_g; b.arc_late = arc_late; b.landed_tick = landed_tick
 		b.touched_hero = touched_hero; b.gone = gone; b.active = active; b.id = id
 		b.wait_x = wait_x; b.wait_y = wait_y
+		b.blinker = blinker; b.flare = flare; b.blinked = blinked
 		return b
 
 
@@ -315,6 +342,8 @@ var end_time := 0.0
 ## direction (unit, from the bandit to him, mostly back and a little up) and 0..1 its strength
 ## (0.6 a blow, 1 the last one).
 var hit_dir := Vector2.ZERO
+var lit_runes: Array[Vector2i] = []  ## (world 2) the rune stones a ring has lit
+var _bridge_queue: Array = []  # (world 2) [tick, cell] of bridge cells still to be built
 var hit_strength := 0.0
 ## For views: where he was when the run ended (play units; his centre), and the scroll then.
 var end_at := Vector2.ZERO
@@ -380,6 +409,7 @@ func _add_bandit(id: int, at_x: float, at_y: float, strong: bool, jumper: bool) 
 	b.jumper = jumper
 	b.dodges = DODGES if b.jumper else 0
 	b.health = STRONG_HEALTH if b.strong else BANDIT_HEALTH
+	b.blinker = level.moon and not b.strong and not b.jumper
 	bandits.append(b)
 
 
@@ -500,6 +530,8 @@ func tick() -> void:
 	ticks += 1
 	_apply_actions()
 	_update_rings()
+	if not _bridge_queue.is_empty():
+		_build_bridges()
 	_update_hero()
 	if state != State.RUNNING:
 		return
@@ -606,6 +638,9 @@ func _update_rings() -> void:
 			rings.erase(r)
 			b.hurt = true
 			b.health -= 1
+			if b.flare > 0:  # (world 2) struck while its eyes flare: out at once
+				b.health = 0
+				b.flare = 0
 			if b.health <= 0:
 				b.gone = true
 				knocked_out += 1
@@ -617,6 +652,8 @@ func _update_rings() -> void:
 					b.leaping = false
 			bandit_hit.emit(b, b.gone)
 			break
+		if level.moon and rings.has(r):
+			_strike_rune(r)
 
 
 func _update_hero() -> void:
@@ -715,6 +752,8 @@ func _update_bandits() -> void:
 				b.active = true
 			else:
 				continue
+		if b.blinker and not b.blinked:
+			_blink(b)
 		if b.dodges > 0 and _ring_coming(b):  # New: a jumper leaps over the ring (on this move)
 			b.dodges -= 1
 			b.leap = true
@@ -1098,6 +1137,8 @@ func _collide_hero() -> void:
 		_air_ticks += 1
 	elif top.x >= 0 and not climbing:
 		_land(stand)
+		if level.moon and not hanging:
+			_spring_from(top.y)
 	else:
 		_air_ticks += 1
 	on_ground = _air_ticks <= 1
@@ -1145,6 +1186,95 @@ func _collide_hero() -> void:
 
 
 ## On the grass at `stand` (his centre y): the end of a jump, a fall or a climb.
+## (world 2) Standing on a spirit spring (any cell of the grass under his feet in `row`): a moon-leap.
+func _spring_from(row: int) -> void:
+	var c0 := floori((scroll + x - HERO_SIZE.x / 4.0) / TILE)
+	var c1 := floori((scroll + x + HERO_SIZE.x / 4.0 - 0.01) / TILE)
+	for c in range(c0, c1 + 1):
+		if level.id_at(c, row) == Level.SPRING:
+			vy = -SPRING_SPEED
+			y -= 1.0
+			jumping = true
+			on_ground = false
+			_air_ticks = 2
+			_jump_buffer = 0
+			sprung.emit(c, row)
+			return
+
+
+## (world 2) A ring that strikes a rune stone not yet lit lights it, and its bridge's cells (those after it, up to the
+## next rune stone) are queued to be built.
+func _strike_rune(r: Ring) -> void:
+	var box := ring_box(r.x, r.y)
+	for i in level.runes.size():
+		var rune: Vector2i = level.runes[i]
+		if rune in lit_runes:
+			continue
+		if not _hits(box, rune_rect(rune, scroll)):
+			continue
+		rings.erase(r)
+		lit_runes.append(rune)
+		rune_lit.emit(rune.x, rune.y)
+		var until := level.runes[i + 1].x if i + 1 < level.runes.size() else Level.COLS
+		var first := -1
+		for cell: Vector2i in level.bridges:
+			if cell.x > rune.x and cell.x < until:
+				if first < 0:
+					first = cell.x
+				_bridge_queue.append([ticks + BRIDGE_DELAY + (cell.x - first) * BRIDGE_PACE, cell])
+		return
+
+
+## (world 2) A rune stone's box in the play window: 3 cells tall over its foot cell `rune`, a little wider than a cell.
+static func rune_rect(rune: Vector2i, at_scroll: float) -> Rect2:
+	return Rect2(rune.x * TILE - at_scroll, (rune.y - 2) * TILE, TILE, TILE * 3).grow(6.0)
+
+
+func _build_bridges() -> void:
+	for q: Array in _bridge_queue.duplicate():
+		if q[0] <= ticks:
+			_bridge_queue.erase(q)
+			level.build_bridge(q[1].x, q[1].y)
+			bridge_built.emit(q[1].x, q[1].y)
+
+
+## (world 2) A Moon Mask's blink: its eyes flare once it is BLINK_FROM in the play window (well on screen) on its grass,
+## and BLINK_WARN ticks later it is up to BLINK_DIST nearer on the same grass, never nearer him than BLINK_KEEP: unless a
+## ring is flying at it, or there is rock in the way or no grass there (then it runs on as any bandit: it blinks once,
+## or never).
+func _blink(b: Bandit) -> void:
+	if b.flare > 0:
+		b.flare -= 1
+		if b.flare > 0:
+			return
+		b.blinked = true
+		for r in rings:
+			if r.x < b.x - scroll and r.x > x:
+				return
+		var grass := _grass_under(b)
+		if grass.x < 0:
+			return
+		var to := maxf(b.x - BLINK_DIST, scroll + x + BLINK_KEEP)
+		if b.x - to < TILE:
+			return
+		for c in range(floori((to - BANDIT_SIZE.x / 2) / TILE), grass.x + 1):
+			if level.kind_at(c, grass.y) != Level.Kind.TOP:
+				return
+			for up in range(1, 4):
+				if level.kind_at(c, grass.y - up) in [Level.Kind.SIDE, Level.Kind.TOP]:
+					return
+		var from := b.x
+		b.x = to
+		b.prev_x = to
+		bandit_blinked.emit(b, from)
+		return
+	var at := b.x - scroll
+	if at >= BLINK_FROM.x and at <= BLINK_FROM.y and at - x > BLINK_KEEP + TILE and b.arc == 0 and not b.leaping \
+			and not b.holding and b.stagger == 0 and _grass_under(b).x >= 0:
+		b.flare = BLINK_WARN
+		bandit_flared.emit(b)
+
+
 func _land(stand: float) -> void:
 	if _air_ticks > 1:
 		land_speed = 0.0 if climbing else maxf(vy, 0.0)
@@ -1628,6 +1758,15 @@ func progress() -> float:
 ## the river after the pillars (row 12, cols 596-628: the drop is fatal). 80 % of all 95 asked for
 ## 76 of the 79, without a hit: nearly no player's 3 stars. (84 of 104 until the level of 2026-11-13.)
 const BOBS_REACHABLE := 79
+## World 2's (the Moon Kingdom, tools/level2.py): all 230 (the probe takes 226; the 4 left are the end of the vine's line
+## after the terraces' spring, 493-502, which its tries can't reach because the bot it starts from lets go of the vine at 473:
+## a run that hangs on takes them, as it takes 469-490).
+const BOBS_REACHABLE_MOON := 230
+
+
+## The Red Bobs of this level a run can take alive (the results' "/ N").
+func bobs_reachable() -> int:
+	return mini(BOBS_REACHABLE_MOON if level.moon else BOBS_REACHABLE, level.bobs_total)
 
 
 ## Stars for a finished level: 1 for getting home, 1 for half the Red Bobs he can take, 1 for 80 %
@@ -1635,7 +1774,7 @@ const BOBS_REACHABLE := 79
 func stars() -> int:
 	if state != State.WON:
 		return 0
-	var share := float(bobs) / mini(BOBS_REACHABLE, maxi(level.bobs_total, 1))
+	var share := float(bobs) / maxi(bobs_reachable(), 1)
 	return 1 + int(share >= 0.5) + int(share >= 0.8 and lives == LIVES)
 
 
@@ -1657,6 +1796,8 @@ func clone() -> World:
 	for r in rings:
 		w.rings.append(r.copy())
 	w._next_id = _next_id
+	w.lit_runes = lit_runes.duplicate()
+	w._bridge_queue = _bridge_queue.duplicate(true)
 	return w
 
 

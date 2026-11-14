@@ -71,6 +71,15 @@ func _path(fresh: bool) -> Dictionary:
 	return inputs
 
 
+## (world 2) Its rune stones lit and their bridges built from the start: the replays don't throw the bot's rings (the
+## path's rings were all thrown at rune stones, as it had no bandit), and he crosses where the bot did.
+static func _lit(w: World) -> World:
+	for cell: Vector2i in w.level.bridges:
+		w.level.build_bridge(cell.x, cell.y)
+	w.lit_runes = w.level.runes.duplicate()
+	return w
+
+
 static func _act(w: World, inputs: Dictionary) -> void:
 	for action: StringName in inputs.get(w.ticks, []):
 		match action:
@@ -89,7 +98,7 @@ static func _col(w: World) -> int:
 
 ## Every bandit against the bot's run: one row each (see the top of the file).
 func _bandits(inputs: Dictionary) -> Array:
-	var w := World.new()
+	var w := _lit(World.new())
 	var rows := {}
 	for b in w.bandits:
 		rows[b.id] = {"id": b.id, "col": int(b.x / Level.TILE), "kind": "strong" if b.strong else "leaps" if b.jumper else "plain",
@@ -190,7 +199,7 @@ func _answered(w: World, inputs: Dictionary) -> Array:
 ## Every jump of the bot's run, alone in the level: its take-off window and the ground he had before it.
 func _jumps(inputs: Dictionary) -> Array:
 	var level := Level.load_default()
-	var w := World.new(level, false)
+	var w := _lit(World.new(level, false))
 	var before: Array[World] = []  # the world before each of the last BACK ticks
 	var events := [false, false]  # jumped, landed on this tick
 	w.jumped.connect(func() -> void: events[0] = true)

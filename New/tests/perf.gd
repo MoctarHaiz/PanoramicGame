@@ -19,7 +19,7 @@ extends Node
 ##
 ## Godot --path . --fixed-fps 60 --resolution 200x200 --always-on-top res://tests/perf.tscn -- \
 ##     [--device=iphone15_2556x1179 | --size=2556x1179] [--seconds=40] [--pause-at=20] [--ads=on]
-##     [--jump-mb=4] [--hide=soil,tufts] [--textures=12] [--load-profile=12] [--out=build/perf/perf.json]
+##     [--jump-mb=4] [--hide=soil,tufts] [--textures=12] [--load-profile=12] [--out=build/perf/perf.json] [--world=2]
 ## --device takes a size and notches from tests/capture.gd (default iphone15_2556x1179); --seconds
 ## plays that much of the run (default: the whole level, about 2 minutes); --pause-at pauses the
 ## run that many seconds in (default 20); --ads=on keeps room for the ad banner; --jump-mb lists every
@@ -87,6 +87,7 @@ class _First extends Node:
 func _ready() -> void:
 	Save.persist = false
 	Save.tutorial_seen = true
+	Save.tutorial_learned |= Tutorial.Move.RUNE  # (world 2's lesson too)
 	var a := _args()
 	var device: String = a.get("device", "iphone15_2556x1179")
 	var px: Vector2i = Capture.DEVICES[device].size if Capture.DEVICES.has(device) else Vector2i(2556, 1179)
@@ -100,6 +101,9 @@ func _ready() -> void:
 	var k := design.y / px.y
 	Device.debug_insets = insets * k
 	Device.banner_height = 50.0 * px.y / 411.0 * k if a.get("ads", "off") == "on" else 0.0
+	if a.has("world"):  # (--world=2: the second world, its level and its art)
+		Worlds.current = int(a.world) - 1
+		Save.world = Worlds.current
 	if a.has("level"):  # (--level=FILE: measured on that level, not the one being edited)
 		preload("res://tests/level_pack.gd").use(a.level)
 	var replay := BotReplay.recorded(1)  # before measuring: the first time it takes minutes

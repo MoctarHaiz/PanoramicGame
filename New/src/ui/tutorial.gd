@@ -10,21 +10,23 @@ extends Control
 ## run would go wrong if nothing is done, and goes right if the move is made now. The throw is
 ## taught when the first bandit comes into view, the step forward at a calm moment once the jump
 ## is known.
+## World 2 (the Moon Kingdom) has a lesson of its own, RUNE: the first rune stone in a throw's reach (its bridge is the
+## only way over the water past it), taught in its first run whatever world 1 taught or skipped.
 
-enum Move { JUMP = 1, HANG = 2, LET_GO = 4, STEP = 8, THROW = 16 }
+enum Move { JUMP = 1, HANG = 2, LET_GO = 4, STEP = 8, THROW = 16, RUNE = 32 }
 
-const ALL := 31
+const ALL := 31  ## world 1's lessons (RUNE is world 2's: Skip in world 1 leaves it to teach)
 const LOOK_AHEAD := 30  ## ticks looked ahead (0.75 s; a look costs about 1.5 ms on a desktop)
 const CHECK_EVERY := 4  ## ticks between two looks (every needed jump has a window of 7 ticks or more)
 const STEP_EVERY := 20  ## ticks between two looks for a calm moment to teach the step
 const CALM_STEP := 200  ## ticks without a lesson before the step forward is taught (5 s)
 const HANG_LESSON := 30  ## ticks hanging before letting go is taught, if nothing forces it sooner
 const TEXTS := {Move.JUMP: "TUTORIAL_JUMP", Move.HANG: "TUTORIAL_HANG", Move.LET_GO: "TUTORIAL_LET_GO",
-		Move.STEP: "TUTORIAL_STEP", Move.THROW: "TUTORIAL_THROW"}
+		Move.STEP: "TUTORIAL_STEP", Move.THROW: "TUTORIAL_THROW", Move.RUNE: "TUTORIAL_RUNE"}
 const GESTURES := {Move.JUMP: Gesture.Kind.UP, Move.HANG: Gesture.Kind.TOP, Move.LET_GO: Gesture.Kind.DOWN,
-		Move.STEP: Gesture.Kind.RIGHT, Move.THROW: Gesture.Kind.TAP}
+		Move.STEP: Gesture.Kind.RIGHT, Move.THROW: Gesture.Kind.TAP, Move.RUNE: Gesture.Kind.TAP}
 const ACTIONS := {Move.JUMP: &"jump", Move.HANG: &"jump", Move.LET_GO: &"down", Move.STEP: &"right",
-		Move.THROW: &"throw"}
+		Move.THROW: &"throw", Move.RUNE: &"throw"}
 
 ## True while a lesson holds the world still.
 var holding := false
@@ -53,7 +55,8 @@ func _init(screen: Control, w: World) -> void:
 
 ## Whether the tutorial still has something to teach.
 static func pending() -> bool:
-	return not Save.tutorial_seen and (Save.tutorial_learned & ALL) != ALL
+	return (not Save.tutorial_seen and (Save.tutorial_learned & ALL) != ALL) \
+			or (Worlds.is_moon() and not Save.tutorial_learned & Move.RUNE)
 
 
 ## Forgets every lesson learned (Settings › Replay the tutorial).
@@ -75,6 +78,8 @@ static func lesson_for(w: World, learned: int, calm: int, hung: int, look_step :
 		return 0
 	if not w.on_ground or w.climbing:
 		return 0
+	if w.level.moon and not learned & Move.RUNE and _rune_in_reach(w):
+		return Move.RUNE
 	if not learned & Move.THROW and _bandit_coming(w):
 		return Move.THROW
 	if (learned & (Move.JUMP | Move.HANG)) != (Move.JUMP | Move.HANG):
@@ -100,6 +105,27 @@ static func _bandit_coming(w: World) -> bool:
 		var ahead := b.x - w.scroll - w.x
 		if ahead > 140.0 and ahead < 560.0 and absf(b.y - w.y) < 150.0:
 			return true
+	return false
+
+
+## (world 2) A rune stone still dark ahead that a ring thrown now would light.
+static func _rune_in_reach(w: World) -> bool:
+	var near := false
+	for r in w.level.runes:
+		var ahead := r.x * World.TILE - w.scroll - w.x
+		if ahead > 160.0 and ahead < 480.0 and not r in w.lit_runes:
+			near = true
+			break
+	if not near:
+		return false
+	var sim := w.clone()
+	sim.throw()
+	for i in 30:
+		sim.tick()
+		if sim.lit_runes.size() > w.lit_runes.size():
+			return true
+		if sim.state != World.State.RUNNING:
+			return false
 	return false
 
 
@@ -240,7 +266,7 @@ func _place() -> void:
 
 ## Ends every lesson (the Skip button).
 func skip() -> void:
-	Save.tutorial_learned = ALL
+	Save.tutorial_learned |= ALL | (Move.RUNE if lesson == Move.RUNE else 0)
 	Save.set_option(&"tutorial_seen", true)
 	_end()
 

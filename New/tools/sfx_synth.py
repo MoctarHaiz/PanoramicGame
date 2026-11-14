@@ -316,6 +316,66 @@ def spring() -> np.ndarray:
     return room(out, 0.15, 0.45, 7000)
 
 
+# ---------------------------------------------------------------- world 2, the Moon Kingdom (MoonView)
+
+def rune(v: int) -> np.ndarray:
+    """A rune stone wakes: a deep stone knock, a cold glassy A major swell of bells, and its bridge's blocks
+    clacking into place one by one, each a step higher (the bridge builds BRIDGE_PACE ticks a block)."""
+    seed(1200 + v)
+    out = buf(1.5)
+    place(out, 0, thud(0.25, 250, 900, 1.0, 0.05), 0.8)
+    place(out, 0, thump(160, 70, 0.4, 0.09), 0.45)
+    for i, d in enumerate((0, 4, 7, 9)):
+        place(out, 0.03 + i * 0.03, bell(note(d, 1), 1.1, 0.7), 0.3)
+    place(out, 0.02, whoosh(0.7, 900, 5000, 1.0, 0.25), 0.18)
+    for i in range(8):  # the blocks: a short stone clack and a glassy ping a step up each (a cascade over 0.5 s)
+        at = 0.18 + i * 0.065
+        place(out, at, woodblock(900 + 40 * i, 0.08), 0.22)
+        place(out, at, bell(note(i, 2), 0.25, 0.5), 0.12)
+    return room(out, 0.25, 0.8, 6500)
+
+
+def moon_spring() -> np.ndarray:
+    """A spirit spring throws him up: a round resonant 'whum', an upward rush of air and a glassy shimmer climbing
+    after him (the old spring's family, colder and bigger)."""
+    seed(1300)
+    out = buf(0.8)
+    place(out, 0, thump(220, 90, 0.35, 0.08, 1.2), 0.5)
+    place(out, 0, whoosh(0.5, 300, 4200, 1.2, 0.35), 0.5)
+    sec = 0.45
+    x = t(sec)
+    g = tone(glide(note(0, 0), note(0, 2), sec, 0.8) * (1 + 0.012 * np.sin(2 * np.pi * 9 * x)), (1.0, 0.25, 0.1))
+    place(out, 0.02, g * adsr(sec, 0.02, 0.25, 0.6, 0.15), 0.2)
+    place(out, 0.28, bell(note(4, 2), 0.4), 0.18)
+    place(out, 0.34, bell(note(0, 3), 0.45), 0.15)
+    return room(out, 0.2, 0.6, 7000)
+
+
+def flare() -> np.ndarray:
+    """A Moon Mask's eyes flare (a warning, 0.5 s before its blink): a thin glassy whine rising and a breathy
+    shimmer under it; quiet, but it cuts through."""
+    seed(1400)
+    sec = 0.5
+    out = buf(sec + 0.1)
+    x = t(sec)
+    g = tone(glide(note(4, 1), note(4, 2), sec, 1.6) * (1 + 0.02 * np.sin(2 * np.pi * 23 * x)), (1.0, 0.4, 0.2))
+    place(out, 0, g * adsr(sec, 0.12, 0.2, 0.9, 0.08), 0.35)
+    place(out, 0, whoosh(sec, 2500, 7000, 0.8, 0.8), 0.25)
+    return room(out, 0.12, 0.4, 8000)
+
+
+def blink(v: int) -> np.ndarray:
+    """The blink: a sharp snap of air, a reversed whoosh sucked in, a cold glassy ping where it lands; 0.3 s."""
+    seed(1500 + v)
+    out = buf(0.4)
+    w = whoosh(0.18, 6000, 1200, 1.2, 0.9)
+    place(out, 0, w, 0.55)
+    place(out, 0.16, snap(0.03), 0.5)
+    place(out, 0.16, bell(note(7 + v, 2), 0.25, 1.2), 0.3)
+    place(out, 0.16, thud(0.08, 600, 2200, 1.0, 0.015), 0.35)
+    return room(out, 0.1, 0.35, 8000)
+
+
 def splash(v: int) -> np.ndarray:
     r = np.random.default_rng(40 + v)
     seed(990 + v)
@@ -588,6 +648,14 @@ RECIPES = {
                  "'uh-oh' (C#5 to A4) over a small whoosh."),
     "sfx_spring": (lambda v: spring(), 1, -19.0, "Springing back out of the pit: a whoosh sweeping up, a shimmering "
                    "rising glide, two bright bells at the top."),
+    "sfx_rune": (rune, 2, -18.0, "A rune stone struck awake: a deep stone knock, a cold glassy A major swell of "
+                 "bells, then its bridge's blocks clacking into place in a rising cascade; 1.3 s."),
+    "sfx_moon_spring": (lambda v: moon_spring(), 1, -19.0, "A spirit spring: a round resonant whum, a rush of air "
+                        "upward and a glassy shimmer climbing after him; 0.7 s."),
+    "sfx_flare": (lambda v: flare(), 1, -24.0, "A Moon Mask's eyes flare: a thin glassy whine rising over a breathy "
+                  "shimmer; a warning 0.5 s before it blinks."),
+    "sfx_blink": (blink, 3, -21.0, "A Moon Mask blinks forward: a reversed whoosh sucked in, a snap of air and a "
+                  "cold glassy ping where it lands; 0.3 s."),
     "sfx_splash": (splash, 4, -19.0, "Into a pool: the slap of the surface, a rising 'plunk', the rush and spray, "
                    "small bubbles and drops."),
     "sfx_hang": (hang, 4, -21.0, "Catching the vine: a hand slapping on, the vine creaking as it takes his weight, "

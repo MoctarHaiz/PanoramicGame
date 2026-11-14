@@ -195,6 +195,7 @@ func _pick_world(i: int) -> void:
 	if _art:
 		_art.texture = load(_keyart())
 		_art_size = _art.texture.get_size()
+	_tint_motes(_embers, _dust)
 	if _best:  # the best run of the world chosen
 		var at := _best.get_index()
 		_best.queue_free()
@@ -389,11 +390,7 @@ func _ember_stream() -> CPUParticles2D:
 	curve.add_point(Vector2(0, 1.0))
 	curve.add_point(Vector2(1, 0.35))
 	p.scale_amount_curve = curve
-	var fade := Gradient.new()
-	fade.offsets = PackedFloat32Array([0.0, 0.08, 0.45, 1.0])
-	fade.colors = PackedColorArray([Color(1, 0.86, 0.52, 0.0), Color(1, 0.8, 0.42, 1.0), Color(1, 0.5, 0.14, 0.8),
-			Color(0.9, 0.24, 0.05, 0.0)])
-	p.color_ramp = fade
+	_tint_motes(p, null)
 	return p
 
 
@@ -412,11 +409,27 @@ func _dust_drift() -> CPUParticles2D:
 	p.gravity = Vector2(0, -6)
 	p.scale_amount_min = 0.5
 	p.scale_amount_max = 1.1
-	var fade := Gradient.new()
-	fade.offsets = PackedFloat32Array([0.0, 0.3, 1.0])
-	fade.colors = PackedColorArray([Color(0.92, 0.8, 0.62, 0.0), Color(0.92, 0.8, 0.62, 0.22), Color(0.9, 0.78, 0.6, 0.0)])
-	p.color_ramp = fade
+	_tint_motes(null, p)
 	return p
+
+
+## The embers' and the dust's colours, the chosen world's: world 1's hot white-gold embers turning orange and its warm
+## dust; the Moon Kingdom's (its key art lit by the moon) cold silver sparks turning a spirit turquoise, and silver dust.
+static func _tint_motes(embers: CPUParticles2D, dust: CPUParticles2D) -> void:
+	var moon := Worlds.is_moon()
+	if embers:
+		var fade := Gradient.new()
+		fade.offsets = PackedFloat32Array([0.0, 0.08, 0.45, 1.0])
+		fade.colors = PackedColorArray([Color(0.86, 0.94, 1, 0.0), Color(0.84, 0.93, 1, 0.9), Color(0.42, 0.9, 0.88, 0.7),
+				Color(0.2, 0.55, 0.7, 0.0)]) if moon else PackedColorArray([Color(1, 0.86, 0.52, 0.0), Color(1, 0.8, 0.42, 1.0),
+				Color(1, 0.5, 0.14, 0.8), Color(0.9, 0.24, 0.05, 0.0)])
+		embers.color_ramp = fade
+	if dust:
+		var c := Color(0.7, 0.76, 0.86) if moon else Color(0.92, 0.8, 0.62)
+		var fade := Gradient.new()
+		fade.offsets = PackedFloat32Array([0.0, 0.3, 1.0])
+		fade.colors = PackedColorArray([Color(c, 0.0), Color(c, 0.22), Color(c.darkened(0.02), 0.0)])
+		dust.color_ramp = fade
 
 
 static var _streak: GradientTexture2D

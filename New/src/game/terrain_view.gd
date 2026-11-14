@@ -243,6 +243,7 @@ func build(lvl: Level, first_col: int, end_col: int) -> void:
 	_white = ImageTexture.create_from_image(white)
 	var soil := ShaderMaterial.new()
 	soil.shader = preload("res://src/game/terrain.gdshader")
+	soil.set_shader_parameter(&"moon", 1.0 if lvl.moon else 0.0)  # (world 2: the night's granite, terrain.gdshader)
 	var sway := ShaderMaterial.new()
 	sway.shader = preload("res://src/game/sway.gdshader")
 	# (round 9: the masses over the soil: their top fades into the ledge, its underside line hidden)

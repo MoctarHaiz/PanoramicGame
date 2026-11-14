@@ -86,4 +86,6 @@ static func _sources_hash() -> String:
 	ctx.start(HashingContext.HASH_MD5)
 	for path: String in SOURCES:
 		ctx.update(FileAccess.get_file_as_bytes(path))
+	if Worlds.level_path() != Level.PATH:  # (world 2: its own level, its own run; world 1's key as it was)
+		ctx.update(FileAccess.get_file_as_bytes(Worlds.level_path()))
 	return ctx.finish().hex_encode().substr(0, 10)

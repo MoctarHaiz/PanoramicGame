@@ -61,6 +61,11 @@ const SFX := {
 	&"mantle": ["sfx_mantle_1", "sfx_mantle_2"],
 	&"bump": ["sfx_bump_1", "sfx_bump_2", "sfx_bump_3"],
 	&"door": ["sfx_door"],
+	# world 2, the Moon Kingdom (MoonView)
+	&"rune": ["sfx_rune_1", "sfx_rune_2"],
+	&"moon_spring": ["sfx_moon_spring"],
+	&"flare": ["sfx_flare"],
+	&"blink": ["sfx_blink_1", "sfx_blink_2", "sfx_blink_3"],
 }
 ## How a sound plays (anything left out: DEFAULT). Keys: db (level: the files are mastered for the
 ## mix, 0 dB); vary (random pitch, ± semitones); spread (random level, ± dB); voices (at most this
@@ -105,6 +110,10 @@ const HOW := {
 	&"mantle": {"vary": 1.0, "voices": 1},
 	&"bump": {"vary": 1.2, "voices": 1, "priority": 2},
 	&"door": {"vary": 0.0, "priority": 3},
+	&"rune": {"vary": 0.0, "priority": 3, "duck": 4.0},
+	&"moon_spring": {"vary": 0.3, "priority": 2},
+	&"flare": {"vary": 0.4, "voices": 2, "priority": 2},
+	&"blink": {"vary": 0.8, "voices": 2, "priority": 2},
 }
 const DEFAULT := {"db": 0.0, "vary": 0.5, "spread": 1.0, "priority": 1}
 ## The stingers (Ogg: they are long), played by stinger() on the SFX bus, so they sound with the music off.

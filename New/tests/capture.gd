@@ -409,6 +409,7 @@ func _reset_state() -> void:
 	Save.games_played = 0
 	Save.game_overs_since_ad = 0
 	Save.tutorial_seen = true
+	Save.tutorial_learned |= Tutorial.Move.RUNE  # (world 2's lesson too)
 
 
 func _wait(seconds: float) -> void:

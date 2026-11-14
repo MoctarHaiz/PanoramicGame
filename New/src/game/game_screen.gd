@@ -207,6 +207,15 @@ func enter(data: Dictionary) -> void:
 	world.fell.connect(_on_fell)
 	world.sprang.connect(func() -> void: _spring_due = true)
 	world.bandit_hit.connect(_on_bandit_hit)
+	if world.level.moon:  # (world 2's elements: MoonView draws them)
+		world.sprung.connect(func(_c: int, _r: int) -> void:
+			Audio.play_sfx(&"moon_spring")
+			Haptics.hang())
+		world.rune_lit.connect(func(_c: int, _r: int) -> void:
+			Audio.play_sfx(&"rune")
+			Haptics.hang())
+		world.bandit_flared.connect(func(_b: World.Bandit) -> void: Audio.play_sfx(&"flare"))
+		world.bandit_blinked.connect(func(_b: World.Bandit, _f: float) -> void: Audio.play_sfx(&"blink"))
 	world.bob_collected.connect(_on_bob)
 	view.bob_popped.connect(_on_bob_popped)
 	# (2026-11-10) the bandits' leaps are heard: a lighter, higher take-off than his, a thud as they land

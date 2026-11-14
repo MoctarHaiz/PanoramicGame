@@ -48,7 +48,7 @@ func act(w: World) -> void:
 	for step: Array in _plan:
 		if step[0] == _plan_tick:
 			_apply(w, step[1])
-	if w.ticks % THROW_EVERY == 0 and _bandit_ahead(w):
+	if w.ticks % THROW_EVERY == 0 and (_bandit_ahead(w) or _rune_ahead(w)):
 		w.throw()
 	_plan_tick += 1
 
@@ -71,6 +71,25 @@ static func _bandit_ahead(w: World) -> bool:
 				flying += 1
 		if flying < b.health:
 			return true
+	return false
+
+
+## (world 2) A rune stone not yet lit ahead, within 600 units, that a ring thrown now would strike and none flying will.
+static func _rune_ahead(w: World) -> bool:
+	if not w.level.moon:
+		return false
+	var ring := World.ring_box(0.0, World.VINE_DRAW_Y if w.hanging else w.y)
+	for rune: Vector2i in w.level.runes:
+		if rune in w.lit_runes:
+			continue
+		var stone := World.rune_rect(rune, w.scroll)
+		var ahead := stone.position.x - w.x
+		if ahead <= 0.0 or ahead > 600.0 or ring.end.y <= stone.position.y or ring.position.y >= stone.end.y:
+			continue
+		for r in w.rings:
+			if r.x < stone.position.x:
+				return false
+		return true
 	return false
 
 
@@ -107,7 +126,7 @@ func _score(w: World, plan: Array) -> float:
 		for step: Array in plan:
 			if step[0] == t:
 				_apply(sim, step[1])
-		if sim.ticks % THROW_EVERY == 0 and _bandit_ahead(sim):
+		if sim.ticks % THROW_EVERY == 0 and (_bandit_ahead(sim) or _rune_ahead(sim)):
 			sim.throw()
 		sim.tick()
 		if sim.state != World.State.RUNNING:

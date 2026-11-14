@@ -71,6 +71,9 @@ const FLASH_TIME := 0.035  ## the white of a blow: 2 frames, then the one hit sh
 const MAX_FLIERS := 6  ## Red Bobs flying to the counter at once (more just pop on it)
 const STREAK_SIZE_K := 0.8  ## the "×N" shows at this share of PLUS_SIZE (its node's scale)
 const STREAK_AT := Vector2(-110, -230)  ## where the "×N" pops, from the pickup (effects units): behind his head, over his scarf
+const STREAK_RISE := 80.0  ## how far it rises as it shows (effects units)
+const STREAK_TOP := 0.15  ## the screen's top share it keeps out of: the HUD's plates (the lives, the bar, the counter)
+const STREAK_ASCENT := 0.42  ## its glyphs' top over its node, of PLUS_SIZE (the text sits PLUS_SIZE * 0.36 under the node's middle)
 ## The streak badge's colour per tier (2-3, 4-5, 6-7, 8+ in a row).
 const STREAK_TIERS: Array[Color] = [Color("ffffff"), Color("ffd84a"), Color("ff9a2a"), Color("ff4a3a")]
 
@@ -83,7 +86,7 @@ static var _confetti_tex: Texture2D
 static var _bubble_tex: Texture2D
 static var _glow_tex: Texture2D
 static var _puff_tex: Texture2D
-static var _dust_tex: Array[Texture2D] = [null, null]
+static var _dust_tex: Array[Texture2D] = [null, null, null, null]  # ink and body, world 1's then the Moon Kingdom's
 static var _vignette_tex: Texture2D
 static var _edge_tex: Texture2D
 static var _additive: CanvasItemMaterial
@@ -597,6 +600,14 @@ static func streak_pop(parent: Node, at: Vector2, n: int) -> void:
 	# one font size and outline for every step, the "+1"'s (each new size would cache its own glyph
 	# pages: megabytes of texture per step); the badge grows with the node's scale instead
 	var grow := (0.62 + 0.05 * mini(n, 8)) * STREAK_SIZE_K / 0.8
+	# (world 2's blind round, in three pairs: "the ×7 combo overlaps the hearts and cuts them off": a Red Bob taken high, then
+	# the camera following him, carried it over the lives' plate) its top stays under the HUD's band (STREAK_TOP) each frame
+	var band := parent.get_viewport().get_visible_rect().size.y * STREAK_TOP
+	var from_y := node.position.y
+	var rise := func(v: float) -> void:
+		var to_screen := (parent as CanvasItem).get_global_transform_with_canvas()
+		var lowest := (band - to_screen.origin.y) / to_screen.get_scale().y + STREAK_ASCENT * PLUS_SIZE * node.scale.y
+		node.position.y = maxf(from_y - STREAK_RISE * v, lowest)
 	var colour := STREAK_TIERS[clampi((n - 2) / 2, 0, STREAK_TIERS.size() - 1)]
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, PLUS_SIZE).x
 	var base := Vector2(-w / 2, PLUS_SIZE * 0.36)
@@ -608,10 +619,11 @@ static func streak_pop(parent: Node, at: Vector2, n: int) -> void:
 	parent.add_child(node)
 	node.scale = Vector2.ONE * 0.4 * grow
 	node.rotation = -0.15
+	rise.call(0.0)
 	var t := node.create_tween().set_parallel(true)
 	t.tween_property(node, "scale", Vector2.ONE * 1.25 * grow, 0.1).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.tween_property(node, "rotation", 0.0, 0.2)
-	t.tween_property(node, "position:y", node.position.y - 80.0, 0.5).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	t.tween_method(rise, 0.0, 1.0, 0.5).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	t.tween_property(node, "scale", Vector2.ONE * grow, 0.15).set_delay(0.1)
 	# (it faded out over a fifth of a second: half see-through over the plain in any still of that time, as the tall
 	# grass blind round 23 called "half-transparent ghosts": it leaves as it came, solid, closing to nothing)
@@ -825,6 +837,9 @@ static func splash(parent: Node, at: Vector2, size := 1.0) -> void:
 ## along its lower right, each turned a little its own way, and none so small that it reads as a bead.
 const DUST_TONES: Array[Color] = [Color(0.72, 0.58, 0.48), Color(0.5, 0.39, 0.39)]  # (round 24's check: "near-white blobs": a step over the track's own value, no more)
 const DUST_INK := Color(0.2, 0.13, 0.19)
+## The Moon Kingdom's dust (Worlds.is_moon()): moonlit slate on the granite, its ink the night's.
+const MOON_DUST_TONES: Array[Color] = [Color(0.47, 0.54, 0.64), Color(0.27, 0.32, 0.43)]
+const MOON_DUST_INK := Color(0.05, 0.07, 0.13)
 const DUST_LOBES: Array[Vector3] = [Vector3(0.0, 0.1, 0.56), Vector3(-0.42, 0.26, 0.33), Vector3(0.45, 0.28, 0.3),
 		Vector3(-0.2, -0.3, 0.36), Vector3(0.27, -0.24, 0.31)]  ## a puff's lobes: x, y and radius, of half its picture
 const DUST_LINE := 0.15  ## its ink line, of half its picture
@@ -874,7 +889,10 @@ static func dust(parent: Node, at: Vector2, amount: int, spread: float, drift: f
 ## A puff of the dust (dust()): its ink, the cloud's whole shape (DUST_LOBES) grown by its line, or its body: the cloud
 ## in the dust's two tones, lit from the upper left, the shade in its creases and down its right, hard-edged.
 static func dust_texture(body: bool) -> Texture2D:
-	if not _dust_tex[int(body)]:
+	var k := int(body) + (2 if Worlds.is_moon() else 0)
+	if not _dust_tex[k]:
+		var tones := MOON_DUST_TONES if k >= 2 else DUST_TONES
+		var ink := MOON_DUST_INK if k >= 2 else DUST_INK
 		var img := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
 		for y in 64:
 			for x in 64:
@@ -885,13 +903,13 @@ static func dust_texture(body: bool) -> Texture2D:
 					d = minf(d, (u - Vector2(lobe.x, lobe.y)).length() - lobe.z)
 					lit = minf(lit, (u - Vector2(lobe.x, lobe.y) - DUST_LIGHT).length() - lobe.z)
 				if not body:
-					img.set_pixel(x, y, Color(DUST_INK, clampf((DUST_LINE - d) * 24.0, 0.0, 1.0)))
+					img.set_pixel(x, y, Color(ink, clampf((DUST_LINE - d) * 24.0, 0.0, 1.0)))
 					continue
 				var shade := clampf((lit + DUST_LINE * 0.5) * 20.0, 0.0, 1.0)
-				img.set_pixel(x, y, Color(DUST_TONES[0].lerp(DUST_TONES[1], shade), clampf(-d * 24.0, 0.0, 1.0)))
+				img.set_pixel(x, y, Color(tones[0].lerp(tones[1], shade), clampf(-d * 24.0, 0.0, 1.0)))
 		img.generate_mipmaps()
-		_dust_tex[int(body)] = ImageTexture.create_from_image(img)
-	return _dust_tex[int(body)]
+		_dust_tex[k] = ImageTexture.create_from_image(img)
+	return _dust_tex[k]
 
 
 ## The hero falling into the bushes: leaves torn off and fluttering down.

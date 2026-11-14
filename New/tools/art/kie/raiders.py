@@ -11,7 +11,9 @@ tools/art/gen/kie/world/raider_*.txt, the design sheet as its reference). Each r
 drawing's pivot, measured from its own lowest point and its own middle, at the old drawing's size on the whole
 (one scale for a sheet: nothing pulses), and packed with the same data as before (frames, heads, the run's pace).
 
-    python3 tools/art/kie/raiders.py pack b|a          gen/kie/raiders/[a_]<kind>_<run|poses>.png -> assets/art/bandit/
+    python3 tools/art/kie/raiders.py pack b|a|m        gen/kie/raiders/[a_|m_]<kind>_<run|poses>.png -> assets/art/bandit/
+                                                       (m: world 2's Moon Masks, 2026-11-14: raider_m_*.txt, the design
+                                                       sheet world2/bandits.png cut to ref_m_small/ref_m_big.jpg)
     python3 tools/art/kie/raiders.py gif               build/review/raider_runs.gif (the four runs at their pace)
     python3 tools/art/kie/raiders.py sheets            the pose sheets, gen/kie/raiders/<kind>_<run|poses>_sheet.jpg +
                                                        .json: made ONCE, from the bandits' sheets of commit 8e819d2
@@ -185,8 +187,23 @@ def soles(f: np.ndarray, px: float, py: float) -> list:
     return out
 
 
+def eyes_of(f: np.ndarray, px: float, py: float) -> list:
+    """(world 2's Moon Masks) the middle of its mask's glowing eyes, from its pivot (px), or None: the turquoise pixels
+    in the top third of the figure (BanditView.flare draws the flare there)."""
+    a = f[..., 3] > 0.5
+    ys, xs = np.nonzero(a)
+    top = ys.min() + (ys.max() - ys.min()) * 0.33
+    r, g, b = f[..., 0], f[..., 1], f[..., 2]
+    glow = a & (g > 0.4) & (b > 0.35) & (g - r > 0.15)  # (the big one's teal lines on black ebony are darker)
+    glow[int(top):] = False
+    gy, gx = np.nonzero(glow)
+    if len(gx) < 4:
+        return None
+    return [round(float(gx.mean()) - px, 1), round(float(gy.mean()) - py, 1)]
+
+
 def pack(look: str) -> None:
-    pre, post = ("", "") if look == "b" else ("a_", "_a")
+    pre, post = {"b": ("", ""), "a": ("a_", "_a"), "m": ("m_", "_m")}[look]
     for kind in KINDS:
         _, old = old_frames(kind)
         frames = {}
@@ -221,7 +238,7 @@ def pack(look: str) -> None:
             x += w
             row = max(row, h)
         atlas = np.zeros((y + row, ATLAS_W, 4), np.float32)
-        rects, heads, feet = [], [], []
+        rects, heads, feet, eyes = [], [], [], []
         for i, (ax, ay), (w, h) in zip(order, at, sizes):
             f, (px, py) = frames[i]
             atlas[ay + PAD:ay + PAD + f.shape[0], ax + PAD:ax + PAD + f.shape[1]] = f
@@ -229,11 +246,14 @@ def pack(look: str) -> None:
             hx, hy = head_of(f)
             heads.append([round(hx - px, 1), round(hy - py, 1)])
             feet.append(soles(f, px, py))
+            eyes.append(eyes_of(f, px, py) if look == "m" else None)
         al = atlas[..., 3:4]
         rgb = np.where(al > 1e-4, atlas[..., :3] / np.maximum(al, 1e-4), 0.0)
         Image.fromarray((np.dstack([rgb, al[..., 0]]).clip(0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(ART / f"{kind}{post}.png")
         data = dict(old)
         data.update({"frames": rects, "head": heads, "soles": feet})
+        if look == "m":
+            data["eyes"] = eyes
         if kind + post in RUN_FPS:
             data["run_fps"] = RUN_FPS[kind + post]
         (ART / f"{kind}{post}.json").write_text(json.dumps(data, indent=1))

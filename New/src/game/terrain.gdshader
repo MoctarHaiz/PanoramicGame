@@ -34,6 +34,12 @@ uniform float home_fire = 0.0;
 uniform float home_reach = 0.0;
 uniform vec3 home_dusk : source_color = vec3(0.6, 0.58, 0.82);
 uniform vec3 home_warm : source_color = vec3(1.16, 0.98, 0.8);
+// World 2 (the Moon Kingdom, TerrainView sets it): the rock is the night's granite, not world 1's warm sandstone (a
+// wall of it read as a brown crate under the blue night): its values kept, its colour that of the moonlit stone, slate
+// in the shade, silver-blue where the moon falls; the painted earth of the main bank (its own picture) is left as it is
+uniform float moon = 0.0;
+uniform vec3 moon_dark : source_color = vec3(0.07, 0.09, 0.15);
+uniform vec3 moon_lit : source_color = vec3(0.6, 0.68, 0.8);
 
 varying vec2 level_pos;
 
@@ -551,6 +557,11 @@ void fragment() {
 	if (home_reach > 0.0) {
 		float d = (level_pos.x - home_fire) / home_reach;
 		c *= mix(vec3(1.0), mix(home_dusk, home_warm, exp(-d * d * 2.2)), smoothstep(home_from - 512.0, home_from, level_pos.x));
+	}
+	if (moon > 0.0) {
+		float value = dot(c, vec3(0.3, 0.59, 0.11));
+		vec3 granite = mix(moon_dark, moon_lit, smoothstep(0.04, 0.9, value));
+		c = mix(c, mix(granite, c, 0.1), moon * (1.0 - wide * earth_k));
 	}
 	COLOR = vec4(c, shape.a * (1.0 - erode) * (1.0 - taper) * (1.0 - under_cut));
 	COLOR.rgb = back_tone(COLOR.rgb);

@@ -38,6 +38,7 @@ TUTORIAL_THROW,Tap to throw a ring,Touche l’écran pour lancer un anneau
 TUTORIAL_HANG,Swipe up to grab the vine,Glisse vers le haut pour attraper la liane
 TUTORIAL_LET_GO,Swipe down to let go,Glisse vers le bas pour lâcher
 TUTORIAL_STEP,Swipe right to step forward,Glisse vers la droite pour avancer
+TUTORIAL_RUNE,Tap to strike the rune stone,Touche pour frapper la pierre runique
 TUTORIAL_GOT_IT,Got it!,C’est parti !
 TUTORIAL_SKIP,Skip,Passer
 MOVE_JUMP,Jump,Sauter

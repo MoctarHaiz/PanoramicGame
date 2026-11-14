@@ -19,6 +19,11 @@ const WATER_BODY := 16  ## old water under the surface (drawn only)
 const BANDIT := 96
 const BANDIT_LEAPS := 97
 const BANDIT_STRONG := 98
+## World 2, the Moon Kingdom (2026-11-14: the owner, "change the whole gameplay, the whole world, the element, the
+## placement"), its own elements, in a level that says "!moon" on a line of its own (moon = true; world 1 has none):
+const SPRING := 90  ## a spirit spring: a rune slab in the grass (a grass top as solid as any): it throws him into a moon-leap
+const RUNE := 91  ## a rune stone (its foot cell: it stands 3 cells tall on the grass under it): a ring that strikes it lights it (solid for nothing)
+const BRIDGE := 92  ## a cell of a moon bridge: nothing until the rune stone before it is lit, then a grass top
 
 enum Kind {
 	NONE,   ## empty (ids -1, 0 and 86+)
@@ -35,6 +40,10 @@ var bobs_total := 0
 ## New: where the level's bandits start, by column: [column, row, id] for each bandit cell. Empty in a level with none:
 ## World then places them as the 2017 game did, one every 16 columns.
 var spawns: Array = []
+var moon := false  ## World 2's rules (the "!moon" line)
+var springs: Array[Vector2i] = []  ## where its spirit springs are (cells)
+var runes: Array[Vector2i] = []  ## its rune stones, left to right
+var bridges: Array[Vector2i] = []  ## its bridges' cells, left to right
 
 
 ## The level of the world being played (Worlds.level_path(): world 1's, PATH, unless world 2 is chosen).
@@ -45,6 +54,10 @@ static func load_default() -> Level:
 
 
 static func kind_of(id: int) -> Kind:
+	if id == SPRING:
+		return Kind.TOP
+	if id == RUNE:
+		return Kind.DECOR
 	if id <= 0 or id > 85:
 		return Kind.NONE
 	if id <= 3 or id in [22, 24, 28] or (id >= 37 and id <= 39) or (id >= 48 and id <= 59):
@@ -64,8 +77,14 @@ func parse(text: String) -> void:
 	kinds.resize(COLS * ROWS)
 	kinds.fill(Kind.NONE)
 	spawns = []
+	springs.clear()
+	runes.clear()
+	bridges.clear()
+	moon = false
 	var row := 0
 	for line in text.split("\n", false):
+		if line.strip_edges() == "!moon":
+			moon = true
 		if line.begins_with("!") or row >= ROWS:
 			continue
 		var col := 0
@@ -77,8 +96,16 @@ func parse(text: String) -> void:
 			kinds[row * COLS + col] = kind_of(id)
 			if id >= BANDIT and id <= BANDIT_STRONG:
 				spawns.append([col, row, id])
+			elif id == SPRING:
+				springs.append(Vector2i(col, row))
+			elif id == RUNE:
+				runes.append(Vector2i(col, row))
+			elif id == BRIDGE:
+				bridges.append(Vector2i(col, row))
 			col += 1
 		row += 1
+	for list: Array[Vector2i] in [springs, runes, bridges]:
+		list.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x < b.x or (a.x == b.x and a.y < b.y))
 	spawns.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
 	_flood_pits()
 	bobs_total = kinds.count(Kind.BOB)
@@ -113,6 +140,11 @@ func kind_at(col: int, row: int) -> int:
 	return kinds[row * COLS + col]
 
 
+## (world 2) a bridge's cell is built: a grass top from now on (its id stays BRIDGE: the views draw it as a slab).
+func build_bridge(col: int, row: int) -> void:
+	kinds[row * COLS + col] = Kind.TOP
+
+
 ## A collected Red Bob disappears from the map.
 func clear(col: int, row: int) -> void:
 	ids[row * COLS + col] = -1
@@ -125,4 +157,8 @@ func copy() -> Level:
 	l.kinds = kinds.duplicate()
 	l.bobs_total = bobs_total
 	l.spawns = spawns  # (never changed after parse(): shared)
+	l.moon = moon
+	l.springs = springs  # (the same: shared)
+	l.runes = runes
+	l.bridges = bridges
 	return l

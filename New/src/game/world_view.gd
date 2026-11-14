@@ -64,6 +64,7 @@ var _ground_task := -1  # round 10: the worker thread working out the ground's d
 var _water: Array[ShaderMaterial] = []  # the pools' (round 9: the scroll for their reflection)
 var _was_climbing := false
 var _bandit_air := {}  # bandit id -> it was in a leap in the last frame
+var _moon: MoonView  # (world 2: Level.moon) its rune stones, springs, bridges and the Moon Masks' blinks
 
 
 func setup(w: World) -> void:
@@ -84,6 +85,12 @@ func setup(w: World) -> void:
 	_add_ground()
 	_add_water_front()
 	_level_root.add_child(_home.yard)  # trodden earth over the grass before the hut's door
+	if w.level.moon:
+		_moon = MoonView.new(w)
+		_moon.set_mark(Save.best_progress_2)  # (his best run here: his mark, where it ended)
+		_level_root.add_child(_moon)
+		w.bandit_flared.connect(_on_flared)
+		w.bandit_blinked.connect(_on_blinked)
 	for c in Level.COLS:
 		for r in Level.ROWS:
 			if w.level.kind_at(c, r) == Level.Kind.BOB:
@@ -417,6 +424,9 @@ func refresh(delta := 0.0) -> void:
 	if _ground.is_built():  # (round 24: a prop asks the ground where its painted top lies: PropView.lane)
 		_props.ensure(scroll - view_left - 96.0, scroll - view_left + view_width + 96.0)
 		_props.build_ahead(scroll - view_left + view_width)
+	if _moon:
+		_moon.view_from = scroll - view_left - 96.0
+		_moon.view_to = scroll - view_left + view_width + 96.0
 	_home.front.position.x = -scroll
 	_home.near.position.x = -scroll
 	# (round 3) the jamb and the wall right of the doorway go over him from his walk in
@@ -621,6 +631,21 @@ func _place_bandits(scroll: float, delta: float) -> void:
 			v.visible = world.level.kind_at(clampi(floori(b.wait_x / Level.TILE), 0, Level.COLS - 1), clampi(feet_row, 0, Level.ROWS - 1)) == Level.Kind.TOP
 		else:
 			v.visible = true
+
+
+## (world 2) A Moon Mask's eyes flare: it is about to blink.
+func _on_flared(b: World.Bandit) -> void:
+	var v: BanditView = _bandits.get(b.id)
+	if v:
+		v.flare(World.BLINK_WARN * World.TICK)
+
+
+## (world 2) ... and it blinked from level x `from_x`: its afterimage where it stood, a streak to where it is.
+func _on_blinked(b: World.Bandit, from_x: float) -> void:
+	var v: BanditView = _bandits.get(b.id)
+	if v == null:
+		return
+	_moon.blink(v.afterimage(), from_x, b.x, b.y + World.BANDIT_SIZE.y / 2 + GameArt.FEET_SINK)
 
 
 func _place_rings() -> void:

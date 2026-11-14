@@ -65,7 +65,7 @@ static func open(game: Control, world: World, news: Dictionary, home: Callable, 
 	bob.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	big.add_child(bob)
 	# out of the Red Bobs the stars count (the ones he can reach), so the count and the stars agree
-	var total := " / %d" % mini(World.BOBS_REACHABLE, world.level.bobs_total)
+	var total := " / %d" % world.bobs_reachable()
 	var bobs := _ink_text("0" + total, 68)
 	bobs.custom_minimum_size.x = maxf(bobs.custom_minimum_size.x, 300.0)
 	bobs.size_flags_vertical = Control.SIZE_SHRINK_CENTER

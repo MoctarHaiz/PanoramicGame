@@ -26,9 +26,10 @@ static func preload_art() -> void:
 	if not _pending.is_empty() or not _kept.is_empty():
 		return
 	var files := world_files()
+	var bandits := BanditView.world_kinds(Worlds.is_moon())  # (the chosen world's bandits alone)
 	for dir: String in PRELOAD_DIRS:
 		for file in ResourceLoader.list_directory(dir):
-			if file.ends_with(".png"):
+			if file.ends_with(".png") and (not dir.ends_with("/bandit") or StringName(file.get_basename()) in bandits):
 				files.append(dir.path_join(file))
 	for path in files:
 		if MENU_ONLY.any(func(p: String) -> bool: return path.get_file().begins_with(p)):
@@ -60,6 +61,7 @@ static func switch_world() -> void:
 		ResourceLoader.load_threaded_get(path)  # (a request must be collected before it can be dropped)
 	_pending.clear()
 	_kept.clear()
+	BanditView.drop_other_world(Worlds.is_moon())
 	preload_art()
 
 

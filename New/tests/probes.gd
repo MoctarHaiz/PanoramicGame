@@ -1,6 +1,6 @@
 extends SceneTree
 ## Feel and fairness numbers from the rules, for the gameplay review (not part of the test suite):
-##   Godot --headless --path . -s tests/probes.gd -- [--probe=climb,falls,bot,windows] [--seeds=1,2,3]
+##   Godot --headless --path . -s tests/probes.gd -- [--probe=climb,falls,bot,windows] [--seeds=1,2,3] [--world=2]
 ## climb: his height tick by tick while he climbs the first wall; bandit: the jump window over a
 ## running bandit; hops: the take-off window of each hop across the small platforms at cols 456-503;
 ## falls: every landing of a bot run with its drop height; bot: where a bot run loses lives, per
@@ -19,6 +19,8 @@ func _initialize() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--") and "=" in arg:
 			a[arg.substr(2, arg.find("=") - 2)] = arg.substr(arg.find("=") + 1)
+	if a.has("world"):  # (--world=2: the second world's level)
+		Worlds.current = int(a.world) - 1
 	var probes: PackedStringArray = String(a.get("probe", "climb,falls,bot")).split(",")
 	if "climb" in probes:
 		_climb()
@@ -217,7 +219,7 @@ func _warning_on(device: String) -> void:
 	Device.banner_height = 0.0
 	Save.persist = false
 	Save.tutorial_seen = true
-	Save.tutorial_learned = 31
+	Save.tutorial_learned = 63
 	var vp := SubViewport.new()
 	vp.size = px
 	vp.size_2d_override = Vector2i(design.round())

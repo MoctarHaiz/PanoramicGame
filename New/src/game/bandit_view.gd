@@ -80,6 +80,9 @@ const ACCENT := {
 	&"bandit_strong": [Vector4(6.0, 34.0, 0.58, 0.22), 0.8, Vector4(-80.0, -70.0, 70.0, 8.0), 1.0, 1.0],
 	&"bandit_a": [Vector4(205.0, 268.0, 0.18, 0.18), 1.0, Vector4(-75.0, -95.0, 95.0, 8.0), 1.0, 1.0],
 	&"bandit_strong_a": [Vector4(6.0, 34.0, 0.58, 0.22), 0.8, Vector4(-80.0, -70.0, 70.0, 8.0), 1.0, 1.0],
+	# (world 2's Moon Masks: their own colours, their masks' turquoise eyes painted in)
+	&"bandit_m": [Vector4(205.0, 268.0, 0.18, 0.18), 1.0, Vector4(-75.0, -95.0, 95.0, 8.0), 1.0, 1.0],
+	&"bandit_strong_m": [Vector4(6.0, 34.0, 0.58, 0.22), 0.8, Vector4(-80.0, -70.0, 70.0, 8.0), 1.0, 1.0],
 }
 const SHADOW_WIDTH := 84.0  ## units across its shadow on the ground (Panoramic's: 100)
 const SHADOW_SHIFT := 20.0  ## its shadow falls right of it, away from the sun (upper left), as his does
@@ -87,13 +90,17 @@ const LEAP_SHADOW := 1.0  ## how much of its shadow shows under its leap
 const LEAP_SHADOW_UP := 5.0  ## units over the walking line it lies at (on the blades in front: on the line alone it was a sliver)
 const LEAP_SHADOW_WIDE := 1.3
 
-const KINDS: Array[StringName] = [&"bandit", &"bandit_strong", &"bandit_a", &"bandit_strong_a"]
+const KINDS: Array[StringName] = [&"bandit", &"bandit_strong", &"bandit_a", &"bandit_strong_a", &"bandit_m", &"bandit_strong_m"]
 ## Each kind's two looks (the user, 2026-11-12, having seen both: "use the 2 versions of the bandits"): the savanna
 ## raiders (a braid and a hyena pelt; the horned brute) and the user's own two bandits redrawn in the hero's
 ## proportions (the head-wrap and the scarf; the headband and the cape). A bandit is one or the other for good
 ## (look_of: in turns along the level), so a band of them is mixed. Same drawings, pivots and sizes in both: the
 ## rules see no difference.
 const LOOKS := {false: [&"bandit", &"bandit_a"], true: [&"bandit_strong", &"bandit_strong_a"]}
+## World 2's (Level.moon): the Moon Masks, night raiders of a moon cult (tools/art/kie/raiders.py pack m): the small one's
+## crescent half-mask, the big one's horned ebony mask and feather mantle, their eyes the runes' turquoise. A world's
+## sheets alone are loaded (GameArt.preload_art: world_kinds()), the other world's stay out of memory.
+const LOOKS_MOON := {false: [&"bandit_m"], true: [&"bandit_strong_m"]}
 static var _kinds := {}  # kind -> [its bandit.json data, its sheet]
 
 ## How far a running bandit's body reaches ahead of its centre (units): pressed on a wall, its crest
@@ -121,7 +128,8 @@ const DRAW_SCALE := 1.0
 ## screen (366 px against 344): 0.94 brings his whole silhouette, tufts included, to the hero's height. His run
 ## pace is raised by as much (a shorter stride at the same ground speed), so his planted boot doesn't slide. The
 ## rules' body (World.STRONG_BODY, to the top of his wrap at full size) is unchanged: its top now meets his tufts' tips.
-const KIND_SCALE := {&"bandit": 1.0, &"bandit_strong": 0.94, &"bandit_a": 1.0, &"bandit_strong_a": 0.94}
+const KIND_SCALE := {&"bandit": 1.0, &"bandit_strong": 0.94, &"bandit_a": 1.0, &"bandit_strong_a": 0.94,
+		&"bandit_m": 1.0, &"bandit_strong_m": 0.94}
 ## A strong one's heavier stride (World.run_of) slows its run cycle with it, to this share of the sheet's pace at
 ## most: slower, each drawing is held so long that the run reads as slow motion (its boot slides an eighth of a step).
 const RUN_SLOWEST := 0.8
@@ -171,24 +179,45 @@ var _lean := 0.0  # radians it leans along a leap
 var _facing := 1.0  # 1: left, as drawn; -1: turned round (a guard watching him go)
 var _stand_down := 0.0  # 0..1: he is caught: it stands down into its stance
 var landed_seen := -99  # the landing (World.Bandit.landed_tick) WorldView has shown
+## (world 2) A Moon Mask's eyes flare before it blinks (World.bandit_flared): two cold sparks in its mask's eyes (its
+## sheet's "eyes", raiders.py), a glow round its head growing to the blink, and it shivers on its feet.
+const FLARE_GLOW := Color(0.36, 1.0, 0.9)
+var _flare := 0.0  # seconds left of the flare
+var _flare_len := 0.5
+var _flare_node: Node2D  # (added light; made on its first flare)
 
 
-static func load_art() -> void:
-	if not _kinds.is_empty():
-		return
-	for k in KINDS:
-		if ResourceLoader.exists(DIR + k + ".png"):
-			_kinds[k] = [JSON.parse_string(FileAccess.get_file_as_string(DIR + k + ".json")), load(DIR + k + ".png")]
+## The kinds a world's bandits are drawn as (its looks).
+static func world_kinds(moon: bool) -> Array[StringName]:
+	var out: Array[StringName] = []
+	for looks: Array in (LOOKS_MOON if moon else LOOKS).values():
+		out.append_array(looks)
+	return out
+
+
+## A kind's sheet and data, loaded the first time it is needed (GameArt.fetch: the one the menu preloads, if it does).
+static func load_kind(k: StringName) -> bool:
+	if not _kinds.has(k) and ResourceLoader.exists(DIR + k + ".png"):
+		_kinds[k] = [JSON.parse_string(FileAccess.get_file_as_string(DIR + k + ".json")), GameArt.fetch(DIR + k + ".png")]
+	return _kinds.has(k)
+
+
+## The other world's kinds leave memory (GameArt.switch_world).
+static func drop_other_world(moon: bool) -> void:
+	var keep := world_kinds(moon)
+	for k: StringName in _kinds.keys():
+		if k not in keep:
+			_kinds.erase(k)
 
 
 func _init(w: World, b: World.Bandit) -> void:
 	world = w
 	bandit = b
-	load_art()
-	var looks: Array = LOOKS[b.strong]  # (World.is_strong)
-	kind = looks[look_of(w, b)]
-	if not _kinds.has(kind):
+	var looks: Array = (LOOKS_MOON if w.level.moon else LOOKS)[b.strong]  # (World.is_strong)
+	kind = looks[look_of(w, b) % looks.size()]
+	if not load_kind(kind):
 		kind = looks[0]
+		load_kind(kind)
 	_d = _kinds[kind][0]
 	_tex = _kinds[kind][1]
 	_run_frames = int(_d.run_frames)
@@ -420,10 +449,72 @@ func _process(delta: float) -> void:
 	_sprite.rotation = rock + _lean * signf(_facing)
 	_material.set_shader_parameter(&"amount", _flash * 0.85)
 	_material.set_shader_parameter(&"blow", _blow)
+	if _flare > 0.0:
+		_flare = maxf(_flare - dt, 0.0)
+		_sprite.position.x += sin(now * 90.0) * 1.2 * (1.0 - _flare / _flare_len)  # a shiver, building
+		_flare_node.queue_redraw()
 	queue_redraw()
 	_front.queue_redraw()
 	_ground_shadow.queue_redraw()
 	_lay_cast(lift, 1.0)
+
+
+## (world 2) Its eyes flare for `seconds` (World.BLINK_WARN): it is about to blink forward.
+func flare(seconds: float) -> void:
+	_flare = seconds
+	_flare_len = seconds
+	if _flare_node == null:
+		_flare_node = Node2D.new()
+		var add := CanvasItemMaterial.new()
+		add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+		_flare_node.material = add
+		_flare_node.draw.connect(_draw_flare)
+		add_child(_flare_node)
+
+
+func _eyes() -> Vector2:
+	var e: Variant = null
+	if _d.has("eyes"):
+		e = _d.eyes[_frame]
+	if e == null:
+		return _sprite.transform * (Vector2(_d.head[_frame][0], _d.head[_frame][1]) + Vector2(-14.0, 30.0))
+	return _sprite.transform * Vector2(e[0], e[1])
+
+
+func _draw_flare() -> void:
+	if _flare <= 0.0 or _ko:
+		return
+	var k := 1.0 - _flare / _flare_len  # 0 .. 1 to the blink
+	var eyes := _eyes()
+	var soft := MoonView.soft()
+	var halo := lerpf(26.0, 64.0, k)
+	_flare_node.draw_texture_rect(soft, Rect2(eyes - Vector2.ONE * halo, Vector2.ONE * halo * 2.0), false,
+			Color(FLARE_GLOW, 0.35 + 0.35 * k))
+	var flick := 0.8 + 0.2 * sin(_flare * 70.0)
+	# its eyes (seen from the side, one slit): a hard spark and a streak across, longer to the blink
+	_flare_node.draw_circle(eyes, (2.4 + 2.2 * k) * flick, Color(1, 1, 1, 0.9))
+	var reach := 9.0 + 16.0 * k
+	_flare_node.draw_line(eyes - Vector2(reach, 0.0), eyes + Vector2(reach, 0.0), Color(FLARE_GLOW, 0.85), 1.8)
+	_flare_node.draw_line(eyes - Vector2(0.0, reach * 0.4), eyes + Vector2(0.0, reach * 0.4), Color(FLARE_GLOW, 0.5), 1.2)
+
+
+## (world 2) Its picture as it is drawn now, for the afterimage of its blink (MoonView.blink): a sprite of its frame,
+## placed from its feet, in the turquoise of the runes.
+func afterimage() -> Node2D:
+	var ghost := Node2D.new()
+	var s := Sprite2D.new()
+	s.texture = _tex
+	s.region_enabled = true
+	s.region_rect = _sprite.region_rect
+	s.centered = false
+	s.offset = _sprite.offset
+	s.transform = _sprite.transform
+	s.position.y -= GameArt.FEET_SINK
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	s.material = add
+	ghost.add_child(s)
+	return ghost
 
 
 ## The frame of the punch (0: drawn back, 1: thrown) over gameplay's strike() (its last
