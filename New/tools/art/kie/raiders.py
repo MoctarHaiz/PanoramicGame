@@ -49,6 +49,7 @@ HEAD_FIT = {"a_bandit_run": 0.69}
 FRAME_FIT = {"a_bandit_strong": {17: 1.12, 18: 1.12, 19: 1.12, 20: 1.12}}
 HEAD_TALL = 0.36  ## its head, of its figure's height (fit_head)
 PINCH_OUT = 1.7  ## the warp reaches this many times the head's ellipse out
+SOLE_REACH = 30  ## px over its pivot's line a boot's lowest point may be and still have a sole (14 units: HeroView.SOLE_FADE)
 FOOT = 34  # px over a cell's bottom edge where a drawing's pivot (the ground under it) is put
 PAD = 3
 ATLAS_W = 1024
@@ -166,6 +167,24 @@ def fit_head(f: np.ndarray, s: float) -> np.ndarray:
     return np.dstack([ndi.map_coordinates(f[..., q], [sy, sx], order=3, mode="constant") for q in range(4)]).clip(0, 1)
 
 
+def soles(f: np.ndarray, px: float, py: float) -> list:
+    """Its boots near the ground (as hero_frames.json's "soles"): each run of columns whose lowest drawn pixel is within
+    SOLE_REACH px over the pivot's line, [left, right, its lowest point], px from the pivot."""
+    solid = f[..., 3] > 0.5
+    cols = np.nonzero(solid.any(axis=0))[0]
+    low = {int(c): int(np.nonzero(solid[:, c])[0].max()) + 1 for c in cols}
+    near = [c for c in sorted(low) if low[c] >= py - SOLE_REACH]
+    out, run = [], []
+    for c in near + [None]:
+        if c is not None and (not run or c - run[-1] <= 2):
+            run.append(c)
+            continue
+        if len(run) >= 6:
+            out.append([round(run[0] - px, 1), round(run[-1] + 1 - px, 1), round(max(low[q] for q in run) - py, 1)])
+        run = [c] if c is not None else []
+    return out
+
+
 def pack(look: str) -> None:
     pre, post = ("", "") if look == "b" else ("a_", "_a")
     for kind in KINDS:
@@ -202,18 +221,19 @@ def pack(look: str) -> None:
             x += w
             row = max(row, h)
         atlas = np.zeros((y + row, ATLAS_W, 4), np.float32)
-        rects, heads = [], []
+        rects, heads, feet = [], [], []
         for i, (ax, ay), (w, h) in zip(order, at, sizes):
             f, (px, py) = frames[i]
             atlas[ay + PAD:ay + PAD + f.shape[0], ax + PAD:ax + PAD + f.shape[1]] = f
             rects.append([ax, ay, w, h, round(px + PAD, 2), round(py + PAD, 2)])
             hx, hy = head_of(f)
             heads.append([round(hx - px, 1), round(hy - py, 1)])
+            feet.append(soles(f, px, py))
         al = atlas[..., 3:4]
         rgb = np.where(al > 1e-4, atlas[..., :3] / np.maximum(al, 1e-4), 0.0)
         Image.fromarray((np.dstack([rgb, al[..., 0]]).clip(0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(ART / f"{kind}{post}.png")
         data = dict(old)
-        data.update({"frames": rects, "head": heads})
+        data.update({"frames": rects, "head": heads, "soles": feet})
         if kind + post in RUN_FPS:
             data["run_fps"] = RUN_FPS[kind + post]
         (ART / f"{kind}{post}.json").write_text(json.dumps(data, indent=1))

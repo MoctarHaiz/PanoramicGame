@@ -149,7 +149,11 @@ void fragment() {
 	}
 	if (vivid != 0.0 || punch != 0.0 || warm != 0.0) {
 		float l5 = dot(c, vec3(0.3, 0.59, 0.11));
-		c = max(vec3(0.0), vec3(l5) + (c - vec3(l5)) * (1.0 + vivid));
+		// (round 29's check: "the pond is overly neon": what is already strong in colour, the pond's sky and the sun's
+		// bands, is made fuller the less)
+		float hi = max(c.r, max(c.g, c.b));
+		float sat = (hi - min(c.r, min(c.g, c.b))) / max(hi, 0.001);
+		c = max(vec3(0.0), vec3(l5) + (c - vec3(l5)) * (1.0 + vivid * (1.0 - sat)));
 		c = max(vec3(0.0), pivot_value + (c - pivot_value) * (1.0 + punch));
 		c *= mix(vec3(1.0), vec3(1.05, 1.03, 0.86), warm);
 	}

@@ -129,6 +129,7 @@ const RUN_SLOWEST := 0.8
 var _scale := 0.5
 var _last_time := -1.0
 var _run := 0.0  # position in the run cycle (frames)
+var _frame := 0  # the drawing shown (its soles: _draw_soles)
 var _stride := 1.0  # how fast the cycle plays against its sheet's pace (RUN_SLOWEST)
 var _breath := 0.0
 var _flash := 0.0
@@ -412,6 +413,7 @@ func _process(delta: float) -> void:
 	elif _vault >= 1.0:
 		rotation = 0.0
 	_show(frame)
+	_frame = frame
 	_sprite.scale *= _squash
 	_sprite.scale.x *= signf(_facing) * maxf(absf(_facing), 0.08)
 	_sprite.position = Vector2(_jolt * signf(_facing), -lift)
@@ -479,6 +481,34 @@ func _draw_shadow() -> void:
 		seen = 1.0 - _ko_out
 	HeroView.contact_shadow(_ground_shadow, Vector2(_jolt * 0.5 + SHADOW_SHIFT, -1.0), SHADOW_WIDTH * (1.15 if bandit.strong else 1.0), k,
 			seen * HeroView.CAST_PLAY, HeroView.SHADOW_LONG)  # (round 24: its cast shadow is its shadow now)
+	_draw_soles(seen * (1.0 - clampf(_lift / 30.0, 0.0, 1.0)))
+
+
+## (blind rounds 28 and 29: "the bandit has no ground shadow or contact dust", "he feels pasted onto the path"; its one
+## contact lay under its middle at the broad shadow's share, not under the boot on the ground) each boot near the ground
+## its own contact, as his are (HeroView._draw_under: a soft occlusion and a flat hard-edged shape a little past the
+## sole each way), as dark as the boot is near the ground: the sheets' "soles" (tools/art/kie/raiders.py soles()).
+func _draw_soles(seen: float) -> void:
+	if seen <= 0.0 or not _d.has("soles") or _ko:
+		return
+	var t := _sprite.transform
+	for sole: Array in _d.soles[_frame]:
+		var a := t * Vector2(sole[0], sole[2])
+		var b := t * Vector2(sole[1], sole[2])
+		var h := -maxf(a.y, b.y)  # units its lowest point is over the ground line
+		var k := 1.0 - smoothstep(0.0, HeroView.SOLE_FADE, h)
+		if k <= 0.0:
+			continue
+		var at := Vector2((a.x + b.x) * 0.5, -1.5)
+		var half := absf(b.x - a.x) * 0.5 + 3.0
+		_ground_shadow.draw_set_transform(at, 0.0, Vector2(1.0, 0.26))
+		var r := half * 1.9 * (1.0 + 0.4 * (1.0 - k))
+		_ground_shadow.draw_texture_rect(HeroView._blob(), Rect2(-r, -r, r * 2.0, r * 2.0), false, Color(HeroView.SHADOW, k * 0.45 * seen))
+		_ground_shadow.draw_set_transform(at, 0.0, Vector2(1.0, 0.2))
+		r = half * 1.3
+		_ground_shadow.draw_texture_rect(HeroView._disc(), Rect2(-r, -r, r * 2.0, r * 2.0), false,
+				Color(HeroView.CONTACT, k * k * HeroView.SOLE_DARK * seen))
+	_ground_shadow.draw_set_transform(Vector2.ZERO)
 
 
 ## Dazed stars on a ring above its hair: those behind it drawn under the sprite, the rest over it.
