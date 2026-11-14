@@ -94,6 +94,7 @@ const WEDGE_IN := 5.0  ## units a wall's shadow starts inside its cell (its rock
 const STEP_SHADE := Vector2(38.0, 11.0)  ## the pool of shade at the far foot of a stone one cell high
 const WEDGE := Rect2(0, 0, 128, 128)  ## flat_shade(): a wall's shadow on the painted ground,
 const POOL := Rect2(128, 0, 128, 128)  ## ... and a floating ledge's
+const LANE_SATURATION := 0.75  ## (the owner, 2026-11-14: "still too much saturation") lane2's colours this share of their own: the ground band as saturated as the ground before it
 const LANE_END := 6.0  ## units its end stands out past a cell's open side (lane.gdshader's end_out)
 const DIR := "res://assets/art/world/"
 
@@ -284,6 +285,7 @@ func build(lvl: Level, first_col: int, end_col: int) -> void:
 	painted.shader = LANE
 	painted.set_shader_parameter(&"end_w", T + LANE_END)
 	painted.set_shader_parameter(&"end_out", LANE_END)
+	painted.set_shader_parameter(&"saturation", LANE_SATURATION)
 	for layer: Node2D in [lane, back]:
 		layer.material = painted
 		layer.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED  # (an end's piece reads past the strip's ends)

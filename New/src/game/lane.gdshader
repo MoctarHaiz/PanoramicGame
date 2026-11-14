@@ -16,6 +16,9 @@ uniform float near_v = 0.7401;  // ... and its near edge (world.py lane() prints
 uniform float end_w = 38.0;  // units an end's piece is long,
 uniform float end_out = 6.0;  // ... of them outside the cell's open side
 uniform float bulge = 4.5;  // units the top's end stands out half way between its far and near edges
+// (the owner, 2026-11-14: "still too much saturation": lane2's painting is more saturated than the ground it replaced;
+// its colours drawn this far toward their grey, TerrainView.LANE_SATURATION)
+uniform float saturation = 1.0;
 uniform float line = 0.9;  // units: the ink line along an end
 
 varying float along;
@@ -28,6 +31,7 @@ void vertex() {
 
 void fragment() {
 	vec4 tex = texture(TEXTURE, UV);
+	tex.rgb = mix(vec3(dot(tex.rgb, vec3(0.3, 0.59, 0.11))), tex.rgb, saturation);
 	float x = along * end_w - end_out;  // units inside the cell's open side
 	float t = clamp((UV.y - far_v) / (near_v - far_v), 0.0, 1.0);  // 0 on its far edge, 1 on its near edge
 	float round_off = sqrt(max(1.0 - (2.0 * t - 1.0) * (2.0 * t - 1.0), 0.0));  // (1 half way, 0 at both edges)
