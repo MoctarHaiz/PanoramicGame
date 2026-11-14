@@ -44,8 +44,9 @@ REDONE = {15: "hit"}
 ## median 0.74; the other three sheets' runs are within 5 % of their stance)
 HEAD_FIT = {"a_bandit_run": 0.69}
 ## drawings of a sheet drawn this many times the sheet's scale (the caped brute's four jump drawings came out about
-## 0.83 of his stance and run, matched by the face: he shrank as he leapt)
-FRAME_FIT = {"a_bandit_strong": {17: 1.18, 18: 1.18, 19: 1.18, 20: 1.18}}
+## 0.83 of his stance and run, matched by the face: he shrank as he leapt; at 1.18 his face matched and his body
+## stood bigger than his stance: 1.12, between them)
+FRAME_FIT = {"a_bandit_strong": {17: 1.12, 18: 1.12, 19: 1.12, 20: 1.12}}
 HEAD_TALL = 0.36  ## its head, of its figure's height (fit_head)
 PINCH_OUT = 1.7  ## the warp reaches this many times the head's ellipse out
 FOOT = 34  # px over a cell's bottom edge where a drawing's pivot (the ground under it) is put
