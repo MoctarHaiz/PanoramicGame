@@ -55,6 +55,8 @@ PLAIN_ROWS = 545  # px of the plain kept under its horizon (SavannaView: the res
 PLAIN_JOIN = 600  # px of each end its join may wander in (a drawn bush or rock is one end's or the other's, whole)
 PLAIN_BREAK = (23, (20.0, 58.0), 0.46, 118)  # (seed, px a cloud shadow is across (down, along), the share of the shafts they take, the first row they may: under the far band)
 PLAIN_INK = ((0.13, 0.17, 0.25), 0.75)  # the plain's ink line: this deep blue-green and no darker, by this much (the fighters' line alone is black)
+PLAIN_POOLS = (41, (60.0, 190.0), 0.45, 0.9, (0.14, 0.24, 0.3))  # (seed, px a stretch of shade is across (down, along), the share of the lilac lights it takes, px it leans along for each px down, the shade's own green)
+PLAIN_TUFTS = (7, (7.0, 30.0), 0.45, -1.6)  # the breaks that cut a lilac band into tufts: (seed, px a break is across (down, along), their share of a band, their lean)
 RIVER_ROWS = 760  # px of the river kept under its far waterline
 RIVER_JOIN = 640
 FRONT_CELL = (440, 390)  # px: SavannaView.FRONT_PROP at 1.7 px a unit (dark shapes passing fast: no finer)
@@ -213,6 +215,24 @@ def plain() -> None:
     cut *= np.clip((np.arange(out.shape[0], dtype=np.float32)[:, None] - PLAIN_BREAK[3]) / 16.0, 0.0, 1.0)
     cut = (cut * lit)[..., None]
     out[..., :3] = rgb * (1 - cut) + near * cut
+    # (blind round 24, of the fight and the throw: "evenly spaced wavy lilac bands, like contour lines or a ploughed
+    # field"; round 23's: "near-parallel, evenly spaced wavy horizontal ridge lines": the lilac lights are tufts of lit
+    # grass lying in a few pools: over broad leaning stretches of the shade (PLAIN_POOLS), and in short breaks along
+    # each band left (PLAIN_TUFTS), a lit crest is the shade's own green. A lilac light is bluer than the grass, no
+    # redder than green (the rocks are), a value over it. (The crests of those stretches in the shade's lit green, a
+    # tone over it, tried first: its blind reviewer "could not find any concrete difference")
+    rgb = out[..., :3]
+    lum = rgb @ np.array([0.3, 0.59, 0.11], dtype=np.float32)
+    lilac = (np.clip((rgb[..., 2] - rgb[..., 1] - 0.065) / 0.04, 0.0, 1.0) * np.clip((0.06 - np.abs(rgb[..., 0] - rgb[..., 1])) / 0.03, 0.0, 1.0)
+             * np.clip((lum - 0.235) / 0.03, 0.0, 1.0))
+    def stretches(seed, across, share, lean) -> np.ndarray:
+        field = ndi.gaussian_filter(np.random.default_rng(seed).random(out.shape[:2]).astype(np.float32), across, mode=("nearest", "wrap"))
+        for y in range(field.shape[0]):
+            field[y] = np.roll(field[y], round(y * lean))
+        return field > np.quantile(field, 1.0 - share)
+    cut = ndi.gaussian_filter((stretches(*PLAIN_POOLS[:4]) | stretches(*PLAIN_TUFTS)).astype(np.float32), 1.1, mode=("nearest", "wrap"))
+    cut = (cut * lilac)[..., None]
+    out[..., :3] = rgb * (1 - cut) + np.array(PLAIN_POOLS[4], dtype=np.float32) * np.clip(lum[..., None] / 0.31, 0.8, 1.1) * cut
     # (the same check: the bandit against the fence, the rocks and the smoke "at the same value": the plain's line is a
     # deep blue-green, not the fighters' black: PLAIN_INK)
     dark = np.clip((0.24 - out[..., :3] @ np.array([0.3, 0.59, 0.11])) / 0.16, 0.0, 1.0)[..., None] * PLAIN_INK[1]

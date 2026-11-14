@@ -3,12 +3,13 @@ extends Control
 ## The game's heads-up display, inside the safe area, over a soft shade along the top that sets it apart from the
 ## vine. Inked, as the menu and the panels (the user, 2026-11-13: "the A, inked gold, but with the RED play in the C,
 ## bold action", then for the panels "C", no box, ink brush; and: "from now, choose the best option"): flat shapes in a
-## thick ink line with a hard ink drop under them, no plate behind them, nothing glossy (it was navy glass pills in a
-## gold rim with glossy hearts: the last of the older kit, beside a flat red PLAY). One family:
+## thick ink line with a hard ink drop under them, nothing glossy (it was navy glass pills in a gold rim with glossy
+## hearts: the last of the older kit, beside a flat red PLAY). One family, each piece on the same dark leaning base in
+## a thin line (the lives and the counter on the pause button's quiet plate: _plate_under):
 ## - lives on the left: three flat red hearts, a darker band across their foot (a cel shade), a white tick of light;
 ##   a lost one flashes, cracks in two and its halves fall, leaving its place a dark heart in a thin gold line; the
 ##   last one beats when it is all that is left;
-## - the way home in the middle: a leaning bar (the red plates' lean), dark in an ink line and a thin cream one,
+## - the way home in the middle: a leaning bar (the red plates' lean), dark in an ink line and a thin gold one,
 ##   filling with flat gold as the level scrolls (a lit gold start ahead of his face from the first step: UI r23,
 ##   near 0 % an empty bar "read as broken"), Panoramic's face in a flat gold ring riding its tip, a cream house past
 ##   its end;
@@ -27,6 +28,7 @@ const HEART := 40.0
 const INK := Color("140607")  ## the kit's ink: every outline (SlantStyle.ink)
 const DARK := Color("1c1310")  ## an empty place: the bar not yet run, a lost heart (the quiet plate's face)
 const DROP := Vector2(1.5, 3.0)  ## the hard ink drop under every piece
+const PLATE_PAD := 9.0  ## the plate under the lives and the counter reaches this far past them, left and right
 
 var world: World
 var _hearts: Array[Control] = []
@@ -89,6 +91,11 @@ func setup(w: World) -> void:
 		_hearts.append(h)
 	_lives_box = hearts
 	_lives_box.name = "HudLives"
+	_plate_under(_lives_box)
+	var lead := Control.new()  # the lives' plate reaches past them: its end stays inside the row's margin (the row's separation is the rest)
+	lead.custom_minimum_size = Vector2(maxf(_plate_reach() - 12.0, 0.0), 0)
+	lead.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(lead)
 	row.add_child(_lives_box)
 
 	var middle := CenterContainer.new()
@@ -102,6 +109,7 @@ func setup(w: World) -> void:
 	_count_box = _counter()
 	_count_box.name = "HudCount"
 	_count_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_plate_under(_count_box)
 	row.add_child(_count_box)
 	var gap := Control.new()  # the counter never crowds the pause button
 	gap.custom_minimum_size = Vector2(14, 0)
@@ -115,6 +123,26 @@ func setup(w: World) -> void:
 	_fx.scale = Vector2.ONE * 0.5
 	add_child(_fx)
 	refresh()
+
+
+## The quiet plate under `box` (Ui.plate_style: the pause button's, as tall), drawn by the box itself under what it
+## holds: dark, leaning, a thin gold line. Blind round 24, of the HUD: "five unrelated pieces ... with no common
+## base", in the fight "printed straight onto busy pale pink rock": the lives and the counter stand on the plate the
+## pause button is, beside the bar's dark rail: four leaning dark pieces in a thin line. (A stroke of the panels'
+## brushed ink under them, tried first, won the check of the HUD alone, 6.3 to 7.6 in the fight, but lost the whole
+## frame under the vine: "murky smudges on a dark canopy that add visual noise", "The ragged plates on the left and
+## right are not echoed by the way-home bar".)
+func _plate_under(box: Control) -> void:
+	var plate := Ui.plate_style(false, ROW_HEIGHT)
+	var reach := _plate_reach()
+	box.draw.connect(func() -> void:
+		box.draw_style_box(plate, Rect2(-reach, (box.size.y - ROW_HEIGHT) * 0.5, box.size.x + reach * 2.0, ROW_HEIGHT)))
+
+
+## How far a plate reaches past what it holds, left and right (units): its pad, and half its lean (what it holds in
+## the middle of its leaning face).
+func _plate_reach() -> float:
+	return PLATE_PAD + ROW_HEIGHT * Ui.plate_style(false, ROW_HEIGHT).slant * 0.5
 
 
 ## The Red Bob counter: the Red Bob, then the count in leaning cream numbers, inked, with a hard ink drop (no plate).
@@ -285,7 +313,7 @@ func blocks(pos: Vector2) -> bool:
 	return _pause.global_hit_rect().has_point(pos)
 
 
-## The way home: a leaning bar (the red plates' lean), dark in an ink line and a thin cream one on a hard ink drop
+## The way home: a leaning bar (the red plates' lean), dark in an ink line and a thin gold one on a hard ink drop
 ## (_Rail, drawn once), a flat gold fill with one cel step along its foot, Panoramic's face in a flat gold ring
 ## riding just behind its tip, and a cream house past its end. The fill always leads his face by a lit stretch (UI
 ## r23, the judges of j19: near 0 % "an empty dark groove with the portrait at its start reads as broken"): the run
@@ -372,8 +400,9 @@ class _Track extends Control:
 
 
 
-## The way home's bar, still (the _Track's, behind its fill): a hard ink drop, an ink line, a thin cream line, the
-## dark not yet run. Drawn once.
+## The way home's bar, still (the _Track's, behind its fill): a hard ink drop, an ink line, a thin line of the plates'
+## gold (it was cream: by the check of the plates, "a thick white outline, so it does not match the thin gold-framed
+## plates"), the dark not yet run. Drawn once.
 class _Rail extends Control:
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -381,7 +410,7 @@ class _Rail extends Control:
 	func _draw() -> void:
 		var r := _Track.bar(size.y)
 		var end := r.end.x - _Track.BAR * _Track.SLANT
-		for layer: Array in [[5.0, Hud.INK, Hud.DROP], [5.0, Hud.INK, Vector2.ZERO], [2.0, Color(Ui.BONE, 0.95), Vector2.ZERO],
+		for layer: Array in [[5.0, Hud.INK, Hud.DROP], [5.0, Hud.INK, Vector2.ZERO], [2.0, Ui.plate_style().line, Vector2.ZERO],
 				[0.0, Hud.DARK, Vector2.ZERO]]:
 			var pts := _Track.piece(r, r.position.x, end, layer[0])
 			for i in pts.size():

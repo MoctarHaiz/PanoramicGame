@@ -220,8 +220,6 @@ func _capture(device: String, shot: String) -> void:
 			# bandit charging him along the ground, the ring half way to it: thrower, ring and target on one line; it
 			# was a jumper in its leap over the ring)
 			var target := _bandit_ahead(game.world, 520.0)
-			target.jumper = false
-			target.dodges = 0
 			await _wait(0.12)
 			game.view._bandits[target.id]._spot = 0.0  # (its "!" is for the moment it wakes: long past, for one this near)
 			game.world.throw()
@@ -352,6 +350,8 @@ func _bandit_ahead(w: World, ahead: float) -> World.Bandit:
 	b.gone = false
 	b.active = true
 	b.health = World.BANDIT_HEALTH
+	b.jumper = false  # (the level's last one leaps a ring: the still of the blow was him alone, a heart down)
+	b.dodges = 0
 	b.x = w.scroll + w.x + ahead
 	b.y = w.ground_y + 10.0
 	b.prev_x = b.x

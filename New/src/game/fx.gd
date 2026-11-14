@@ -440,6 +440,9 @@ static func knock_out(parent: Node, at: Vector2, feet: Vector2) -> void:
 ## and turned along `along` (a blow to the left is mirrored, not turned over: its dust stays under it): a quarter of
 ## a second.
 ## `radius`: the size of the blow (effects units: the burst reaches about twice as far past the contact).
+## (A ring's blow lies under the ring, WorldView._blows. Its nose led 1.3 of its radius past the contact, clear of the
+## ring's far rim, lost the blind check to the burst over the ring, 6.4 against 7.6: "a thin amber crescent and a
+## cream streak partly behind it. The contact reads as a swipe": led as every blow.)
 static func hit_spark(parent: Node, at: Vector2, along: Vector2, radius: float) -> void:
 	var node := Node2D.new()
 	node.position = at
@@ -572,7 +575,7 @@ static func _flier_gone(ball: Node) -> void:
 
 
 ## "×N" for a streak of Red Bobs, popping at the pickup (effects units) beside him: big, rising
-## and fading in half a second, white, then yellow, orange and red as the streak grows.
+## and gone in half a second, white, then yellow, orange and red as the streak grows.
 static func streak_pop(parent: Node, at: Vector2, n: int) -> void:
 	if is_instance_valid(_streak_badge):  # the new count takes the place of the last
 		_streak_badge.queue_free()
@@ -603,7 +606,9 @@ static func streak_pop(parent: Node, at: Vector2, n: int) -> void:
 	t.tween_property(node, "rotation", 0.0, 0.2)
 	t.tween_property(node, "position:y", node.position.y - 80.0, 0.5).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	t.tween_property(node, "scale", Vector2.ONE * grow, 0.15).set_delay(0.1)
-	t.tween_property(node, "modulate:a", 0.0, 0.2).set_delay(0.3)
+	# (it faded out over a fifth of a second: half see-through over the plain in any still of that time, as the tall
+	# grass blind round 23 called "half-transparent ghosts": it leaves as it came, solid, closing to nothing)
+	t.tween_property(node, "scale", Vector2.ZERO, 0.1).set_delay(0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 	t.chain().tween_callback(node.queue_free)
 
 

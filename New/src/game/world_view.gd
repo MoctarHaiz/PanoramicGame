@@ -57,6 +57,7 @@ var _struck := -1  # the id of the ring that just struck a bandit (_ring_contact
 var _hero: HeroView
 ## Effects layer: the Fx kit is sized for a 1280-tall design, so it draws at half scale here.
 var fx: Node2D
+var _blows: Node2D  # the bursts of the rings' blows (the effects' units), under the rings
 var _dust_clock := 0.0
 var _banks: Array = []  # [material, column, row] of each bank standing in a pool, until the ground is built (_dry_banks)
 var _ground_task := -1  # round 10: the worker thread working out the ground's data (-1: none)
@@ -99,6 +100,12 @@ func setup(w: World) -> void:
 	add_child(_actors)
 	_hero = HeroView.new()
 	_actors.add_child(_hero)
+	# a ring's blow, over him and the bandits and under the rings, which are added after it (blind round 24: "a flat
+	# banana-shaped orange crescent hides the ring and the point of contact": the chakram lies on its burst)
+	_blows = Node2D.new()
+	_blows.name = &"Blows"
+	_blows.scale = Vector2.ONE * 0.5
+	_actors.add_child(_blows)
 	w.landed.connect(_hero.landed)
 	w.jumped.connect(_hero.jumped)
 	w.thrown.connect(func(_r: World.Ring) -> void: _hero.threw())
@@ -463,18 +470,18 @@ func _on_hurt(b: World.Bandit, _lives: int) -> void:
 
 
 func _on_bandit_hit(b: World.Bandit, knocked_out: bool) -> void:
+	var at := _ring_contact(b)
 	var v: BanditView = _bandits.get(b.id)
 	if v:
-		v.hit(knocked_out)
+		v.hit(knocked_out, at - Vector2(0.0, RingView.LIFT))
 	if knocked_out:
 		_hero.cheer()
-	var at := _ring_contact(b)
 	_ring_back(at)
 	var struck := _fx(at - Vector2(0.0, RingView.LIFT))  # (where the ring is drawn: over its lane)
 	if knocked_out:
-		Fx.knock_out(fx, struck, _fx(Vector2(b.x - world.scroll, b.y + World.BANDIT_SIZE.y / 2 + GameArt.FEET_SINK)))
+		Fx.knock_out(_blows, struck, _fx(Vector2(b.x - world.scroll, b.y + World.BANDIT_SIZE.y / 2 + GameArt.FEET_SINK)))
 	else:
-		Fx.ring_hit(fx, struck)
+		Fx.ring_hit(_blows, struck)
 
 
 ## The chakram comes back (RingView.rebound): the ring that just struck a bandit at `at` flies back to his hand; a

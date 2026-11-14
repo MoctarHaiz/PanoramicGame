@@ -21,6 +21,8 @@ extends Node2D
 const DIR := "res://assets/art/bandit/"
 const FLASH_TIME := Fx.FLASH_TIME  ## New (audio): the shared impact's white, 2 frames, then the reaction shows
 const KO_HOLD := 0.08  ## seconds frozen on the blow, in its recoil
+const BLOW_TIME := 0.3  ## seconds the blow's light stays on it (the burst's time: Fx.IMPACT_TIMES)
+const BLOW_RADIUS := 90.0  ## units from where the ring struck its light reaches at its fullest
 const KO_FLIGHT := 0.5  ## seconds thrown back through the air
 const KO_BACK := 150.0  ## units it is thrown back, the way the ring flew
 const KO_UP := 92.0  ## units its arc rises: over the heads of those behind it
@@ -130,6 +132,7 @@ var _run := 0.0  # position in the run cycle (frames)
 var _stride := 1.0  # how fast the cycle plays against its sheet's pace (RUN_SLOWEST)
 var _breath := 0.0
 var _flash := 0.0
+var _blow := 0.0  # the blow's light on it, 1 to 0 (bandit.gdshader's blow)
 var _jolt := 0.0  # units pushed back by the last ring, springing to 0
 var _squash := Vector2.ONE
 var _stars := 0.0  # 0..1: dazed stars showing
@@ -297,9 +300,12 @@ func struck() -> void:
 	_spot = 0.0
 
 
-## A ring hit it (knocked_out: the second one).
-func hit(knocked_out: bool) -> void:
+## A ring hit it (knocked_out: the second one) at `at` (the actors' units: where the blow's light is on it).
+func hit(knocked_out: bool, at: Vector2) -> void:
 	_flash = 1.0
+	_blow = 1.0
+	var struck := (at - position) / _scale
+	_material.set_shader_parameter(&"blow_at", Vector3(struck.x * signf(_sprite.scale.x), struck.y, BLOW_RADIUS / _scale))
 	_spot = 0.0  # (one sign at a time: no "!" over a blow)
 	_jolt = 9.0
 	_squash = Vector2(1.18, 0.86)
@@ -334,6 +340,7 @@ func _process(delta: float) -> void:
 	var dt := 0.0 if _last_time < 0.0 else clampf(now - _last_time, 0.0, 0.1)
 	_last_time = now
 	_flash = maxf(_flash - delta / FLASH_TIME, 0.0)  # real time: 2 frames, even inside a hit-stop
+	_blow = maxf(_blow - dt / BLOW_TIME, 0.0)
 	_jolt = lerpf(_jolt, 0.0, 1.0 - exp(-dt * 16.0))
 	_squash = _squash.lerp(Vector2.ONE, 1.0 - exp(-dt * 13.0))
 	_stars = move_toward(_stars, 1.0 if bandit.hurt else 0.0, dt * 4.0)
@@ -410,6 +417,7 @@ func _process(delta: float) -> void:
 	_sprite.position = Vector2(_jolt * signf(_facing), -lift)
 	_sprite.rotation = rock + _lean * signf(_facing)
 	_material.set_shader_parameter(&"amount", _flash * 0.85)
+	_material.set_shader_parameter(&"blow", _blow)
 	queue_redraw()
 	_front.queue_redraw()
 	_ground_shadow.queue_redraw()
@@ -547,6 +555,9 @@ func _disappear(delta: float) -> void:
 	_flash = maxf(_flash - delta / FLASH_TIME, 0.0)
 	# white for most of the freeze (the blow's flash), then its own colours
 	_material.set_shader_parameter(&"amount", 0.9 if _ko_time < KO_HOLD * 0.7 else _flash * 0.85)
+	if _ko_time > KO_HOLD:
+		_blow = maxf(_blow - delta / BLOW_TIME, 0.0)
+	_material.set_shader_parameter(&"blow", _blow)
 	var side := signf(_facing)
 	if _ko_time < KO_HOLD:
 		_sprite.scale = Vector2(_scale * 1.14 * side, _scale * 0.88)

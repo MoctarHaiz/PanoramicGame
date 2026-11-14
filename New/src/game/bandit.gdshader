@@ -12,8 +12,13 @@ uniform float vanish : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 region = vec4(0.0, 0.0, 1.0, 1.0);
 uniform float aspect = 1.0;  // the frame's width over its height
 uniform float seed = 0.0;  // each bandit's own ripples
+uniform float blow = 0.0;  // the blow's light on it, 1 to 0 (BanditView: for the burst's time)
+uniform vec3 blow_at = vec3(0.0, 0.0, 100.0);  // where the ring struck it and how far the blow's light reaches (its picture's px)
 #include "res://src/game/character.gdshaderinc"
 const float GLAZE_END = 0.6;  // the glaze covers him by then (banditMort6)
+// the blow's light on it: its colours a step up, a little warmer (its ink stays ink). (The check of a hotter one,
+// 1.75, 1.42, 1.02: "a flat yellow-orange wash that looks like a colour tint, not a lit surface")
+const vec3 BLOW_LIGHT = vec3(1.55, 1.4, 1.18);
 const float TWIRL_FROM = 0.55;  // the twirl starts (banditMort7)
 // (round 20, the judges: "the bandits out-design him: as tall and flashier") their hues kept (the user's design), their
 // loudest colours (the teal hair, the gold) quietened past BanditView's grade, and the form's shade a little deeper
@@ -124,6 +129,14 @@ void fragment() {
 		vec2 d = -normalize(light_dir) * TEXTURE_PIXEL_SIZE * form_px * 0.8;
 		float away = 1.0 - 0.5 * (texture(TEXTURE, UV + d * 0.5).a + texture(TEXTURE, UV + d).a);
 		c.rgb = mix(char_form(c.rgb, local_pos, away, FORM, char_cloth(drawn)) * AIR, haze.rgb, haze_amount * (1.0 - acc));
+		// (blind round 24, of the blow: "throws no light on either body") the blow's light on it, for the burst's time:
+		// what of it is near where the ring struck is in the burst's warm light, one flat step up, its edge a hard cut
+		// that closes on the contact as it dies (never a fade; a band of light along its whole near edge read as a second
+		// outline). On the bandit only: nothing is added to Panoramic's light (the user's rule)
+		if (blow > 0.0) {
+			float far_b = length(local_pos - blow_at.xy) / blow_at.z + (noise(local_pos * 0.09 + seed) - 0.5) * 0.16;
+			c.rgb = mix(c.rgb, min(c.rgb * BLOW_LIGHT, vec3(1.0)), 1.0 - clamp((far_b - blow) / max(fwidth(far_b), 0.0001) + 0.5, 0.0, 1.0));
+		}
 		// (round 23) the silhouette's ink, as Panoramic's: its own edge
 		if (sil_in_px > 0.0) {
 			vec2 sp = TEXTURE_PIXEL_SIZE * sil_in_px;
