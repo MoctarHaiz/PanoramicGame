@@ -112,13 +112,17 @@ for c in range(W):
 # measured from the bot's run with every other bandit gone; the arc is that jump's from the middle of the window. Leaping
 # it, he takes the arc and leaves it standing; ringing it, he takes its drop (World.drop_of). Not over the first bandit
 # (the one the lesson rings), and no bob beside another route's.
+# (round 14) Its top a row lower than a pool's arc: the camera pushes in on a fight, and there row 10 lay under the HUD's
+# counter (the blind judge: "the top two gems sit just under the ×4 badge and look out of reach and part of the UI");
+# row 11 is still his at the top of the leap (his middle rises to 9.5).
 TAKE_OFF = 10.7
+FIGHT_ARC = [14, 12, 11, 11, 12, 14]
 first = min(c for c in range(W) if 96 <= at(c, 17) <= 98)
 for c in range(W):
     if at(c, 17) not in (96, 97) or c == first:
         continue
     p0 = int(c - TAKE_OFF + 0.27 + 0.5)
-    own = [(p0 - 1 + k, r) for k, r in enumerate(ARC)]
+    own = [(p0 - 1 + k, r) for k, r in enumerate(FIGHT_ARC)]
     if any(at(cc, 18) in EMPTY or at(cc, 18) == WATER for cc, _ in own):
         continue
     for cc, r in own:
