@@ -285,17 +285,17 @@ func _camp_lit(i: int) -> void:
 	var at := _track.get_global_rect().position + _track.camp_point(i)
 	_glow_at(Rect2(at - Vector2(26, 30), Vector2(52, 52)), Color(1.0, 0.55, 0.15, 0.9), 2.4)
 	var pill := PanelContainer.new()
-	var plate := Ui.plate_style(false, 40.0)
+	var plate := Ui.plate_style(false, 56.0)  # (j9_7: "the CAMP FIRE! banner is tiny under the progress bar")
 	plate.drop = DROP
-	plate.content_margin_left = 20.0
-	plate.content_margin_right = 22.0
-	plate.content_margin_top = 4.0
-	plate.content_margin_bottom = 6.0
+	plate.content_margin_left = 28.0
+	plate.content_margin_right = 30.0
+	plate.content_margin_top = 5.0
+	plate.content_margin_bottom = 8.0
 	pill.add_theme_stylebox_override(&"panel", plate)
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var word := Ui.label(tr("CAMP"), 22, Ui.BONE, Ui.font_strong)
+	var word := Ui.label(tr("CAMP"), 34, Ui.BONE, Ui.font_strong)
 	word.add_theme_color_override(&"font_outline_color", INK)
-	word.add_theme_constant_override(&"outline_size", 6)
+	word.add_theme_constant_override(&"outline_size", 8)
 	pill.add_child(word)
 	add_child(pill)
 	pill.reset_size()
@@ -307,7 +307,7 @@ func _camp_lit(i: int) -> void:
 	var t := pill.create_tween()
 	t.tween_property(pill, "modulate:a", 1.0, 0.12)
 	t.parallel().tween_property(pill, "position:y", top, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.tween_interval(1.1)
+	t.tween_interval(1.5)
 	t.tween_property(pill, "modulate:a", 0.0, 0.3)
 	t.tween_callback(pill.queue_free)
 

@@ -781,9 +781,11 @@ func _on_bob(col: int, row: int) -> void:
 	var at := bob.position + _level_root.position
 	bob_popped.emit(at)
 	var p := _fx(at)
-	Fx.glow(fx, p, Color(1, 0.55, 0.35, 0.75), 0.25, 1.1, 0.22)
-	Fx.ring(fx, p, 10.0, 40.0, 0.18, Color(1, 0.86, 0.6, 0.85), 5.0)  # (j9_3: a run of them "hides his pose": smaller, quicker)
-	Confetti.make(fx, p).sparkle(6, Fx.BOB_BITS, Vector2(120, 320), 0.7, Vector2(0.3, 0.5))
+	# (j9_3: a run of them "hides his pose"; j9_7: "pickup flashes sit right on the hero's torso ... collect gems with a
+	# fast fade-out") a light, quick flash: the Red Bob itself flies off ahead of him (Fx.bob_flight)
+	Fx.glow(fx, p, Color(1, 0.55, 0.35, 0.45), 0.25, 1.0, 0.16)
+	Fx.ring(fx, p, 8.0, 30.0, 0.14, Color(1, 0.86, 0.6, 0.6), 4.0)
+	Confetti.make(fx, p).sparkle(4, Fx.BOB_BITS, Vector2(120, 320), 0.7, Vector2(0.3, 0.5))
 	bob.queue_free()
 
 
