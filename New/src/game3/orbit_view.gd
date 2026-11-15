@@ -19,7 +19,7 @@ const BEASTS_TEX := preload("res://assets/art/world3/beasts.png")
 const SPIN_TEX := preload("res://assets/art/fx/ring_spin.png")
 const STONES_JSON := "res://assets/art/world3/stones.json"
 const BEASTS_JSON := "res://assets/art/world3/beasts.json"
-const BEAST_LONG := 150.0  ## units nose to tail
+const BEAST_LONG := 190.0  ## units nose to tail
 const CHAKRAM := 64.0  ## units across
 const BEAD_TONES: Array[Color] = [Color("ffd36b"), Color("fff4dc"), Color("3fd0c9"), Color("ff7a5c"), Color("ffd36b"),
 		Color("6c8cff")]
@@ -28,7 +28,10 @@ const THREAD_DARK := Color("6b3a10")
 const PREVIEW_GO := Color("ffe08a")
 const PREVIEW_SAME := Color("f4ecff")
 const PREVIEW_VOID := Color("ff4a4a")
-const LOOP_FILL := Color(1.0, 0.78, 0.36, 0.13)
+const LOOP_FILL := Color(1.0, 0.86, 0.5)
+const PICKUP := Color("4fe6dc")  ## the star-beads to gather: one colour, glowing (the judge: "loose beads look like decoration")
+const PEARL := Color("fff4dc")  ## the thread being laid
+const DANGER := Color("ff3b4a")
 const NIGHT_INK := Color("120a24")
 const LIGHT_BEADS := 12
 
@@ -44,6 +47,7 @@ var _beast_sprites: Array[Sprite2D] = []
 var _chakram := Sprite2D.new()
 var _front := Node2D.new()
 var _back := Node2D.new()
+var _warn := Node2D.new()  ## the star-eaters' red auras, over the stones, under the star-eaters
 var _loops: Array = []  # per woven loop: [its simple pieces (filled), its thread, the time it was woven]
 var _clock := 0.0
 var _preview := {}
@@ -75,6 +79,9 @@ func setup(w: OrbitWorld) -> void:
 		sp.position = s.at
 		add_child(sp)
 		_stone_sprites.append(sp)
+	_warn.draw.connect(_draw_warn)
+	_warn.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	add_child(_warn)
 	for b in w.beasts:
 		var sp := Sprite2D.new()
 		sp.texture = BEASTS_TEX
@@ -133,6 +140,7 @@ func update(delta: float) -> void:
 	if phase == &"play" and not w.in_air():
 		_preview = w.predict(w.ang)
 	_back.queue_redraw()
+	_warn.queue_redraw()
 	_front.queue_redraw()
 
 
@@ -169,15 +177,17 @@ func _draw_back() -> void:
 	# the woven loops (their fills, then the gold rings of the woven stones, then every bead: the beads batch)
 	for L: Array in _loops:
 		var age := _clock - float(L[2])
-		var flash := clampf(1.0 - age / 0.8, 0.0, 1.0)
+		var flash := clampf(1.0 - age / 0.5, 0.0, 1.0)
+		if flash <= 0.0:
+			continue  # (a lasting fill read as a grey veil over the sky: only the flash of its closing)
 		for p: PackedVector2Array in L[0]:
-			c.draw_colored_polygon(p, Color(LOOP_FILL, LOOP_FILL.a + 0.35 * flash))
+			c.draw_colored_polygon(p, Color(LOOP_FILL, 0.3 * flash * flash))
 	for s in w.stones:
 		if s.woven:
 			c.draw_arc(s.at, s.r + 15.0, 0.0, TAU, 72, Color(NIGHT_INK, 0.7), 11.0, true)
 			c.draw_arc(s.at, s.r + 15.0, 0.0, TAU, 72, Color(1.0, 0.82, 0.4, 0.9), 6.0, true)
 	for L: Array in _loops:
-		_draw_beads_along(c, L[1], 22.0, 7.2, 1.0, true)
+		_draw_beads_along(c, L[1], 26.0, 5.6, 0.55, true)
 	# the light left in each stone
 	for s in w.stones:
 		if s.woven:
@@ -191,6 +201,27 @@ func _draw_back() -> void:
 				BeadArt.shiny(c, p, 8.5, Color(1.0, 0.84, 0.42))
 			else:
 				BeadArt.bead(c, p, 8.5, Color(0.3, 0.26, 0.45))
+
+
+# --- the star-eaters' auras ------------------------------------------------------------------------------------------
+
+## Each live star-eater in a red glow, a ring of red beads turning round it, quicker and brighter when he is on its
+## stone (the judge: "a small dark-red smudge with no telegraph").
+func _draw_warn() -> void:
+	var w := world
+	for b in w.beasts:
+		if not b.alive:
+			continue
+		var at := w.beast_at(b)
+		var up := (at - w.stones[b.stone].at).normalized()
+		var body := at + up * 42.0
+		var near := not w.in_air() and w.stone == b.stone
+		var beat := 0.5 + 0.5 * sin(_clock * (9.0 if near else 4.0))
+		BeadArt.glow(_warn, body, 120.0 + 10.0 * beat, Color(DANGER, 0.45 + 0.25 * beat + (0.2 if near else 0.0)))
+		var n := 16
+		for k in n:
+			var a := TAU * k / n + _clock * (1.6 if near else 0.7)
+			BeadArt.bead(_warn, body + Vector2.from_angle(a) * (84.0 + 6.0 * beat), 7.0, Color(DANGER, 0.55 + 0.45 * beat))
 
 
 # --- over the stones -------------------------------------------------------------------------------------------------
@@ -219,8 +250,8 @@ func _draw_front() -> void:
 			continue
 		var p := w.beads[k]
 		var tw := 1.0 + 0.12 * sin(_clock * 3.0 + k * 1.7)
-		var tone := BEAD_TONES[k % BEAD_TONES.size()]
-		BeadArt.shiny(c, p, 12.5 * tw, tone, 0.9)
+		BeadArt.glow(c, p, 40.0 * tw, Color(PICKUP, 0.5))
+		BeadArt.shiny(c, p, 14.0 * tw, PICKUP, 0.95)
 	# the ancestors
 	for k in w.ancestors.size():
 		_draw_ancestor(c, w.ancestors[k], w.ancestor_awake[k] != 0, _clock - float(_woke_at.get(k, _clock)))
@@ -230,10 +261,8 @@ func _draw_front() -> void:
 		var pts: PackedVector2Array = _preview.points
 		var n := pts.size()
 		for i in range(1, n):
-			if i % 2 == 1:
-				continue
 			var k := float(i) / float(n)
-			BeadArt.bead(c, pts[i], 7.0 * (1.0 - 0.4 * k) + 2.5, Color(col, 0.95 * (1.0 - k * 0.55)))
+			BeadArt.bead(c, pts[i], 8.5 * (1.0 - 0.35 * k) + 2.5, Color(col, 1.0 - k * 0.45))
 		if _preview.end != &"void" and n > 0:
 			var end := pts[n - 1]
 			var pulse := 1.0 + 0.15 * sin(_clock * 10.0)
@@ -285,7 +314,7 @@ func _draw_beads_along(c: CanvasItem, path: PackedVector2Array, gap: float, r: f
 		var t := left
 		while t < seg:
 			var p := p0.lerp(p1, t / seg)
-			var tone := THREAD if count % 3 != 2 else (Color("3fd0c9") if woven else Color("fff4dc"))
+			var tone := (THREAD if count % 3 != 2 else Color("3fd0c9")) if woven else (PEARL if count % 3 != 2 else THREAD)
 			BeadArt.bead(c, p, r, Color(tone, a))
 			count += 1
 			t += gap

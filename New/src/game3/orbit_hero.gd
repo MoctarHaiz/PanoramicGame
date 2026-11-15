@@ -11,6 +11,7 @@ const HURT_TIME := 0.33
 const PUSH_TIME := 0.08
 const TURN_IN := 10.0  ## 1/s: how fast he turns in the air to the stone under him
 const SQUASH_IN := 12.0
+const SIZE := 1.3  ## drawn this much bigger than in worlds 1 and 2 (the blind judge: "lost against the galaxy")
 
 var world: OrbitWorld
 var _sprite := Sprite2D.new()
@@ -140,13 +141,12 @@ func _draw_frame(anim: StringName, index: int) -> void:
 	var frames := HeroView.frames(anim)
 	var f: Dictionary = frames[clampi(index, 0, frames.size() - 1)]
 	var region: Array = f.region
-	var origin := Vector2(float(f.origin[0]), float(f.origin[1]))
-	var anchor_px := origin - Vector2(float(region[0]), float(region[1]))
+	var anchor_px := Vector2(float(f.origin[0]), float(f.origin[1]))  # (his feet, in the frame's own pixels)
 	_sprite.texture = HeroView._pages[int(f.page)]
 	_sprite.region_rect = Rect2(float(region[0]), float(region[1]), float(region[2]), float(region[3]))
 	_sprite.offset = -anchor_px
 	_sprite.flip_h = false
-	scale = Vector2(_units * _face, _units) * _squash
+	scale = Vector2(_units * _face, _units) * _squash * SIZE
 	var size := _sprite.texture.get_size()
 	_material.set_shader_parameter(&"region", Vector4(float(region[0]) / size.x, float(region[1]) / size.y,
 			float(region[2]) / size.x, float(region[3]) / size.y))

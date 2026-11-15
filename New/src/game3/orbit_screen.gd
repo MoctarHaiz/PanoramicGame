@@ -10,10 +10,11 @@ extends Screen
 
 const SKY := preload("res://assets/art/world3/sky.png")
 const SKY_DRIFT := 0.05  ## the sky moves this share of the camera's moves
-const CAM_ZOOM := Vector2(0.42, 0.78)  ## the camera's zoom at its widest and its closest (1: 640 units tall)
-const CAM_MARGIN := 210.0  ## units kept round what it frames
+const CAM_ZOOM := Vector2(0.55, 1.0)  ## the camera's zoom at its widest and its closest (1: 640 units tall)
+const CAM_MARGIN := 120.0  ## units kept round what it frames
 const CAM_EASE := 3.2  ## 1/s
 const ZOOM_EASE := 2.0
+const KEEP_IN := 0.62  ## his body stays within this share of the way from the frame's middle to its edges
 const END_WIN := 2.4  ## seconds of his cheer on the Sun Gate before the chart
 const END_LOSE := 1.6
 const TWINKLES := 70
@@ -152,7 +153,7 @@ func _place_camera(delta: float) -> void:
 		box = box.expand(feet + w.vel * 0.35)
 	else:
 		var s := w.stones[w.stone]
-		box = box.expand(s.at - Vector2.ONE * (s.r + 150.0)).expand(s.at + Vector2.ONE * (s.r + 150.0))
+		box = box.expand(s.at - Vector2.ONE * (s.r + 90.0)).expand(s.at + Vector2.ONE * (s.r + 90.0))
 		var p := view._preview
 		if not p.is_empty() and p.end == &"stone":
 			var t := w.stones[int(p.stone)]
@@ -170,17 +171,24 @@ func _place_camera(delta: float) -> void:
 		want_zoom = CAM_ZOOM.y
 		box = Rect2(feet - Vector2(0, 60), Vector2.ZERO)
 	var want := box.get_center()
+	if phase == &"ready":
+		want.y += 100.0  # the home stone over the start card's words
 	if not _cam_placed:
 		_cam = want
 		_zoom = want_zoom
 		_cam_placed = true
 	_cam = _cam.lerp(want, 1.0 - exp(-delta * CAM_EASE))
 	_zoom = lerpf(_zoom, want_zoom, 1.0 - exp(-delta * ZOOM_EASE))
+	# he never leaves the frame: his feet kept KEEP_IN of the way from the middle to each edge (his body over them)
+	var half := v / (2.0 * _zoom * v.y / 640.0)
+	var body := feet + w.up * 60.0
+	_cam = _cam.clamp(body - half * KEEP_IN, body + half * KEEP_IN)
 	_shake = maxf(_shake - delta * 2.5, 0.0)
 	var k := _zoom * v.y / 640.0
 	var jolt := Vector2(sin(_clock * 53.0), cos(_clock * 47.0)) * 18.0 * _shake * _shake * Prefs.shake()
 	_stage.scale = Vector2(k, k)
 	_stage.position = v * 0.5 - _cam * k + jolt
+	hud.hero_y = (_stage.position.y + (feet.y + w.up.y * 60.0) * k) / v.y
 	_sky.position = -(v * 0.06) - Vector2(fposmod(_cam.x * SKY_DRIFT * k, v.x * 0.06), _cam.y * SKY_DRIFT * k * 0.3).clamp(Vector2.ZERO, v * 0.06)
 
 
@@ -308,7 +316,7 @@ func _make_start_card() -> Control:
 				[tr("W3_HINT_LEAP"), 30, Color("fff1d6")],
 				[tr("W3_HINT_WEAVE"), 30, Color("fff1d6")],
 				[tr("TAP_TO_START"), 38, Color("ffd36b")]]
-		var y := v.y * 0.6
+		var y := v.y * 0.66
 		# a soft dark pool under the words (they lie over the home stone and the sky)
 		card.draw_texture_rect_region(BeadArt.texture(), Rect2(Vector2(v.x * 0.5 - 560.0, y - 150.0), Vector2(1120.0, 400.0)),
 				Rect2(BeadArt.CELL, 0, BeadArt.CELL, BeadArt.CELL), Color(0.03, 0.02, 0.09, 0.5))

@@ -2,7 +2,7 @@ class_name OrbitBot
 extends RefCounted
 ## Plays world 3 (OrbitWorld) for the captures and the tests: it follows ROUTE, stone after stone, leaping when the
 ## path a leap would take ends on the next stone of it (as a player watching the gold path), and throws the chakram
-## when a star-eater is on its stone. Its route weaves all four constellations. `miss`: a share of the good windows
+## when a star-eater is on its stone (turning to face one coming up behind it). Its route weaves all four constellations. `miss`: a share of the good windows
 ## it lets go by (0: none), `late`: ticks it reacts late (a player's thumb), from its seed.
 
 ## home -> 1 -> 2 -> home (the first loop), 3 4 5 6 -> 3 (the second), on to 7, 8 9 10 -> 8 (the third), 10 11,
@@ -40,6 +40,9 @@ func act(w: OrbitWorld, _screen: Object = null) -> void:
 	for b in w.beasts:
 		if b.alive and b.stone == w.stone and not w.chakram_on:
 			var ahead := wrapf(b.ang - w.ang, -PI, PI) * w.dir
+			if ahead < 0.0 and -ahead * w.stones[w.stone].r < 300.0:
+				w.turn(Vector2.ZERO)  # one coming up behind him: turn to face it (a swipe its way)
+				ahead = -ahead
 			if ahead > 0.0 and ahead * w.stones[w.stone].r < 380.0:
 				w.throw()
 	if _wait > 0:

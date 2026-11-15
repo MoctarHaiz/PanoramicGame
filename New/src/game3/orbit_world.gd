@@ -57,6 +57,7 @@ const DYING_HOLD := 0.5  ## a dying stone fades in this share of HOLD
 const MERCY := 1.6  ## seconds he can't be hurt after a blow or coming back
 const HEAD := 70.0  ## units from his feet to his middle (what touches beads and beasts)
 const BEAD_REACH := 52.0
+const START_ANG := -PI / 2.0 + 0.62  ## where he stands at first: on the grass right of the hut (not on its roof)
 const BEAST_REACH := 46.0  ## units along the stone between his feet and a star-eater's
 const BEAST_W := 0.62  ## radians a second a star-eater crawls
 const POUNCE := 2.3  ## ... this much faster when he is ahead of it, near
@@ -204,7 +205,7 @@ func reset() -> void:
 	stones[start_stone].woven = true
 	stones[gate].woven = true
 	checkpoint = start_stone
-	_place_on(start_stone, -PI / 2.0)
+	_place_on(start_stone, START_ANG)
 	prev_feet = feet
 	prev_up = up
 	chain = [{stone = start_stone, path = PackedVector2Array()}]

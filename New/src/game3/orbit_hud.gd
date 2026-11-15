@@ -15,15 +15,18 @@ const INK := Color("120a24")
 const GOLD := Color("ffd36b")
 const CREAM := Color("fff1d6")
 const TOP := 18.0
+const PAUSE := 80.0
 
 var world: OrbitWorld
 var _score: Label
-var _pause: JuicyButton
+var _pause: StarButton
 var _shown_score := 0.0
 var _lost_at := [-10.0, -10.0, -10.0]
 var _clock := 0.0
 var _pops: Array = []  # [text, colour, size, born]
 var _chart_ancestors: PackedFloat32Array = []
+var hero_y := 0.5  ## where he is on the screen, a share of its height (the screen sets it): the moments keep off him
+var _pop_y := 0.3
 
 
 func setup(w: OrbitWorld) -> void:
@@ -37,11 +40,7 @@ func setup(w: OrbitWorld) -> void:
 	_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_score.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(_score)
-	_pause = Ui.plate_button("", Vector2(76, 64))
-	var sign := Ui.bold_icon("pause-fill", 38, CREAM, INK)
-	sign.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	sign.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_pause.add_child(sign)
+	_pause = StarButton.make("", "pause-fill", Vector2(PAUSE, PAUSE))
 	_pause.pressed.connect(pause_pressed.emit)
 	add_child(_pause)
 	var x0 := w.stones[w.start_stone].at.x
@@ -57,21 +56,15 @@ func setup(w: OrbitWorld) -> void:
 
 func _layout() -> void:
 	var safe := _safe_rect()
-	_pause.position = Vector2(safe.end.x - 76.0, safe.position.y + TOP)
+	_pause.position = Vector2(safe.end.x - PAUSE, safe.position.y + TOP - 6.0)
 	_score.size = Vector2(150, 60)
-	_score.position = Vector2(safe.end.x - 76.0 - 18.0 - 150.0 + 6.0, safe.position.y + TOP + 2.0)
+	_score.position = Vector2(safe.end.x - PAUSE - 22.0 - 150.0 + 18.0, safe.position.y + TOP + 2.0)
 
 
 func _safe_rect() -> Rect2:
 	var r := get_rect()
-	var safe := DisplayServer.get_display_safe_area()
-	var win := DisplayServer.window_get_size()
-	if win.x > 0 and safe.size.x > 0:
-		var k := r.size.x / float(win.x)
-		var left := float(safe.position.x) * k
-		var right := float(win.x - safe.end.x) * k
-		return Rect2(r.position.x + left + 16.0, r.position.y, r.size.x - left - right - 32.0, r.size.y)
-	return r.grow_individual(-16.0, 0.0, -16.0, 0.0)
+	var i := Device.insets()
+	return Rect2(r.position.x + i.x + 16.0, r.position.y + i.y, r.size.x - i.x - i.z - 32.0, r.size.y - i.y - i.w)
 
 
 func pause_hit(pos: Vector2) -> bool:
@@ -84,10 +77,10 @@ func _on_light_lost(_lights: int) -> void:
 
 
 func _on_wove(_loop: PackedVector2Array, n: int, gain: int, woke: Array) -> void:
-	pop(tr("WOVEN") + "!", GOLD, 64)
-	pop("×%d   +%d" % [n, gain], CREAM, 40)
+	pop(tr("WOVEN") + "!", GOLD, 58)
+	pop("×%d   +%d" % [n, gain], CREAM, 36)
 	if not woke.is_empty():
-		pop(tr("ANCESTOR_AWAKE"), Color("3fd0c9"), 44)
+		pop(tr("ANCESTOR_AWAKE"), Color("3fd0c9"), 38)
 
 
 func pop(text: String, colour: Color, size: int) -> void:
@@ -130,7 +123,7 @@ func _draw() -> void:
 			OrbitView._star(self, at, 22.0, 7.5, 4, Color(0.25, 0.2, 0.4), 0.0)
 	# the star chart
 	var x0 := safe.position.x + 230.0
-	var x1 := safe.end.x - 290.0
+	var x1 := safe.end.x - 300.0
 	if x1 - x0 > 160.0:
 		var cy := y
 		draw_line(Vector2(x0, cy), Vector2(x1, cy), INK, 11.0, true)
@@ -164,7 +157,9 @@ func _draw() -> void:
 		var p := disc + Vector2(-((mini(chain, 8) - 1) * 9.0) + k * 18.0, 56.0)
 		BeadArt.shiny(self, p, 8.0, GOLD if chain >= 3 else CREAM)
 	# the moments
-	var mid := Vector2(get_rect().size.x * 0.5, get_rect().size.y * 0.3)
+	if _pops.is_empty():
+		_pop_y = 0.7 if hero_y < 0.5 else 0.2
+	var mid := Vector2(get_rect().size.x * 0.5, get_rect().size.y * _pop_y)
 	var row := 0.0
 	for p: Array in _pops:
 		var age := _clock - float(p[3])
