@@ -32,6 +32,7 @@ const LOOP_FILL := Color(1.0, 0.86, 0.5)
 const PICKUP := Color("4fe6dc")  ## the star-beads to gather: one colour, glowing (the judge: "loose beads look like decoration")
 const PEARL := Color("fff4dc")  ## the thread being laid
 const DANGER := Color("ff3b4a")
+const VOID_SHOWN := 9  ## a leap into the void shows this many of its path's points
 const NIGHT_INK := Color("120a24")
 const LIGHT_BEADS := 12
 
@@ -260,7 +261,18 @@ func _draw_front() -> void:
 		var col: Color = PREVIEW_GO if _preview.end == &"stone" else (PREVIEW_SAME if _preview.end == &"same" else PREVIEW_VOID)
 		var pts: PackedVector2Array = _preview.points
 		var n := pts.size()
-		for i in range(1, n):
+		if _preview.end == &"void":
+			# into the night: a few red beads fading, a red X where they give out (not the whole lost flight)
+			var m := mini(n, VOID_SHOWN)
+			for i in range(1, m):
+				var k := float(i) / float(m)
+				BeadArt.bead(c, pts[i], 8.0 * (1.0 - 0.3 * k) + 2.0, Color(col, 1.0 - k * 0.6))
+			if m > 1:
+				var x := pts[m - 1]
+				for d: Vector2 in [Vector2(1, 1), Vector2(1, -1)]:
+					c.draw_line(x - d * 15.0, x + d * 15.0, Color(NIGHT_INK, 0.9), 13.0, true)
+					c.draw_line(x - d * 15.0, x + d * 15.0, col, 7.0, true)
+		for i in range(1, n if _preview.end != &"void" else 0):
 			var k := float(i) / float(n)
 			BeadArt.bead(c, pts[i], 8.5 * (1.0 - 0.35 * k) + 2.5, Color(col, 1.0 - k * 0.45))
 		if _preview.end == &"stone":

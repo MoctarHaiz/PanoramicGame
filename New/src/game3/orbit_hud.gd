@@ -16,6 +16,8 @@ const GOLD := Color("ffd36b")
 const CREAM := Color("fff1d6")
 const TOP := 18.0
 const PAUSE := 80.0
+const DANGER_TEXT := Color("ff6b6b")
+const DISC := 48.0  ## the score's disc
 
 var world: OrbitWorld
 var _score: Label
@@ -27,6 +29,11 @@ var _pops: Array = []  # [text, colour, size, born]
 var _chart_ancestors: PackedFloat32Array = []
 var hero_y := 0.5  ## where he is on the screen, a share of its height (the screen sets it): the moments keep off him
 var _pop_y := 0.3
+var _hit_at := -10.0
+var _track := StyleBoxFlat.new()
+var _wove_at := -10.0
+var _chip := 0  ## the streak's xN shown by the score
+var _chip_at := -10.0
 
 
 func setup(w: OrbitWorld) -> void:
@@ -34,7 +41,7 @@ func setup(w: OrbitWorld) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # (BeadArt's beads)
-	_score = Ui.label("0", 40, CREAM, Ui.font_slant)
+	_score = Ui.label("0", 46, CREAM, Ui.font_slant)
 	_score.add_theme_color_override(&"font_outline_color", INK)
 	_score.add_theme_constant_override(&"outline_size", 12)
 	_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -43,12 +50,18 @@ func setup(w: OrbitWorld) -> void:
 	_pause = StarButton.make("", "pause-fill", Vector2(PAUSE, PAUSE))
 	_pause.pressed.connect(pause_pressed.emit)
 	add_child(_pause)
+	_track.bg_color = Color(INK, 0.78)
+	_track.set_corner_radius_all(26)
+	_track.border_color = Color(0.42, 0.36, 0.7, 0.9)
+	_track.set_border_width_all(2)
 	var x0 := w.stones[w.start_stone].at.x
 	var x1 := w.stones[w.gate].at.x
 	for a in w.ancestors:
 		_chart_ancestors.append(clampf((a.x - x0) / (x1 - x0), 0.0, 1.0))
 	w.hurt.connect(_on_light_lost)
 	w.lost.connect(_on_light_lost)
+	w.hurt.connect(_on_bitten)
+	w.lost.connect(_on_fell)
 	w.wove.connect(_on_wove)
 	resized.connect(_layout)
 	_layout()
@@ -57,8 +70,8 @@ func setup(w: OrbitWorld) -> void:
 func _layout() -> void:
 	var safe := _safe_rect()
 	_pause.position = Vector2(safe.end.x - PAUSE, safe.position.y + TOP - 6.0)
-	_score.size = Vector2(150, 60)
-	_score.position = Vector2(safe.end.x - PAUSE - 22.0 - 150.0 + 18.0, safe.position.y + TOP + 2.0)
+	_score.size = Vector2(150, 64)
+	_score.position = Vector2(safe.end.x - PAUSE - 22.0 - 150.0 + 14.0, safe.position.y + TOP + 4.0)
 
 
 func _safe_rect() -> Rect2:
@@ -74,10 +87,26 @@ func pause_hit(pos: Vector2) -> bool:
 func _on_light_lost(_lights: int) -> void:
 	var k := clampi(world.lights, 0, 2)
 	_lost_at[k] = _clock
+	_hit_at = _clock
 
 
-func _on_wove(_loop: PackedVector2Array, n: int, gain: int, woke: Array) -> void:
-	pop("%s!  ×%d  +%d" % [tr("WOVEN"), n, gain], GOLD, 52)
+func _on_bitten(lights: int) -> void:
+	if lights > 0:
+		pop(tr("W3_BITTEN"), DANGER_TEXT, 34)
+
+
+func _on_fell(lights: int) -> void:
+	if lights > 0:
+		pop(tr("W3_FELL"), DANGER_TEXT, 34)
+
+
+func _on_wove(_loop: PackedVector2Array, _n: int, gain: int, woke: Array) -> void:
+	_wove_at = _clock
+	# one line, the streak's multiplier in it (the same x N as the chip by the score)
+	if world.streak >= 2:
+		pop("%s!  x%d  +%d" % [tr("WOVEN"), world.streak, gain], GOLD, 52)
+	else:
+		pop("%s!  +%d" % [tr("WOVEN"), gain], GOLD, 52)
 	if not woke.is_empty():
 		pop(tr("ANCESTOR_AWAKE"), Color("3fd0c9"), 34)
 
@@ -122,9 +151,10 @@ func _draw() -> void:
 			OrbitView._star(self, at, 22.0, 7.5, 4, Color(0.25, 0.2, 0.4), 0.0)
 	# the star chart
 	var x0 := safe.position.x + 230.0
-	var x1 := safe.end.x - 300.0
+	var x1 := safe.end.x - 350.0
 	if x1 - x0 > 160.0:
 		var cy := y
+		draw_style_box(_track, Rect2(x0 - 34.0, cy - 26.0, x1 - x0 + 70.0, 52.0))
 		draw_line(Vector2(x0, cy), Vector2(x1, cy), INK, 11.0, true)
 		var dots := int((x1 - x0) / 18.0)
 		var got := world.progress()
@@ -147,14 +177,33 @@ func _draw() -> void:
 		BeadArt.shiny(self, me, 12.0, CREAM)
 	# the score's disc and the thread's beads
 	var disc := _score.position + _score.size * 0.5
-	BeadArt.dot(self, disc, 40.0, Color(INK, 0.85))
-	for k in 24:
-		var a := TAU * k / 24.0 + _clock * 0.2
-		BeadArt.bead(self, disc + Vector2.from_angle(a) * 40.0, 4.8, _bead_tone(k))
+	BeadArt.dot(self, disc, DISC, Color(INK, 0.9))
+	for k in 28:
+		var a := TAU * k / 28.0 + _clock * 0.2
+		BeadArt.bead(self, disc + Vector2.from_angle(a) * DISC, 5.2, _bead_tone(k))
 	var chain := world.chain.size()
 	for k in mini(chain, 8):
-		var p := disc + Vector2(-((mini(chain, 8) - 1) * 9.0) + k * 18.0, 56.0)
+		var p := disc + Vector2(-((mini(chain, 8) - 1) * 9.0) + k * 18.0, DISC + 18.0)
 		BeadArt.shiny(self, p, 8.0, GOLD if chain >= 3 else CREAM)
+	# the streak: xN in amber beside the disc, what the next loop pays while loops come in a row; while a loop's
+	# popup is up it says what that loop paid (the popup's own xN), then pops up to the next
+	var chip := world.streak + 1 if world.streak >= 1 else 0
+	if _clock - _wove_at < 1.2:
+		chip = world.streak
+	if chip != _chip:
+		_chip = chip
+		_chip_at = _clock
+	if _chip >= 2:
+		var f2: Font = Ui.font_slant
+		var t := "x%d" % _chip
+		var fs := int(36.0 * (1.0 + 0.5 * exp(-(_clock - _chip_at) * 7.0)))
+		var at := disc + Vector2(-DISC - 12.0 - f2.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, 13.0 + (fs - 36) * 0.35)
+		draw_string_outline(f2, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 10, INK)
+		draw_string(f2, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("ffb347"))
+	# a star lost: the screen's edges pulse red
+	var hit := clampf(1.0 - (_clock - _hit_at) / 0.6, 0.0, 1.0)
+	if hit > 0.0:
+		_edges(Color(Color("ff2a3a"), 0.55 * hit), 140.0)
 	# the moments
 	if _pops.is_empty():
 		_pop_y = 0.7 if hero_y < 0.5 else 0.2
@@ -171,6 +220,17 @@ func _draw() -> void:
 		draw_string_outline(f, at, str(p[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, size, 14, Color(INK, a))
 		draw_string(f, at, str(p[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(p[1], a))
 		row += float(p[2]) * 1.1
+
+
+## A red frame fading inward `deep` px from the screen's edges.
+func _edges(col: Color, deep: float) -> void:
+	var r := get_rect()
+	var o := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	var i := [o[0] + Vector2(deep, deep), o[1] + Vector2(-deep, deep), o[2] - Vector2(deep, deep), o[3] + Vector2(deep, -deep)]
+	var clear := Color(col, 0.0)
+	for k in 4:
+		var n := (k + 1) % 4
+		draw_polygon(PackedVector2Array([o[k], o[n], i[n], i[k]]), PackedColorArray([col, col, clear, clear]))
 
 
 static func _bead_tone(k: int) -> Color:

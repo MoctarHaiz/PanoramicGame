@@ -104,6 +104,8 @@ func _draw() -> void:
 	_text(f, str(int(round(_shown))), 50, disc + Vector2(0, 18), CREAM)
 	var line := "%d / %d %s     %d %s" % [world.beads_got, world.beads.size(), TranslationServer.translate("W3_BEADS"),
 			world.knocked, TranslationServer.translate("W3_BANISHED")]
+	if world.best_streak >= 2:
+		line += "     " + TranslationServer.translate("W3_BEST_STREAK").format([world.best_streak])
 	_text(Ui.font_strong, line, 26, disc + Vector2(0, 98), Color(CREAM, 0.85))
 	# how near he came: the way to the Sun Gate (a lost night), or the ancestors left asleep
 	if _clock > 0.4 + STAR_STEP * 3.0:

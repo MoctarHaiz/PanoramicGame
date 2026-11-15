@@ -313,9 +313,21 @@ func _make_start_card() -> Control:
 	go.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	go.idle(0.05)
 	card.add_child(go)
+	# a hand showing the swipe: up from his feet, again and again
+	var hand := Ui.bold_icon("hand-pointing-fill", 78, Color("fff1d6"), OrbitHud.INK)
+	hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(hand)
 	var clock := [0.0]
 	card.draw.connect(func() -> void:
 		var v := card.get_rect().size
+		var swipe := fmod(clock[0], 1.3) / 1.3
+		var at := view.hero.get_global_transform_with_canvas().origin
+		var lift := smoothstep(0.15, 0.7, swipe)
+		hand.position = at + Vector2(118.0, 30.0 - 170.0 * lift)  # beside him, never over his face
+		hand.modulate.a = smoothstep(0.0, 0.12, swipe) * (1.0 - smoothstep(0.75, 0.95, swipe))
+		if lift > 0.05 and lift < 0.99:
+			var tip := hand.position + Vector2(hand.size.x * 0.42, 6.0)
+			card.draw_line(tip, tip + Vector2(0, 150.0 * lift), Color(1.0, 0.9, 0.6, 0.35 * hand.modulate.a), 10.0, true)
 		var f: Font = Ui.font_slant
 		var lines := [[tr("WORLD_STARS").to_upper(), 66, Color("ffd36b")],
 				[tr("W3_HINT_LEAP"), 30, Color("fff1d6")],

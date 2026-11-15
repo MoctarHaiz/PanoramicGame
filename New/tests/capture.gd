@@ -452,6 +452,7 @@ func _capture_stars(shot: String) -> void:
 			await _wait(0.3)
 		"fight":
 			await _wait_for(func() -> bool: return w.chakram_on and w.chakram_stone >= 0 and w.chakram_turned > 0.6 \
+					and w.stone == w.chakram_stone \
 					and w.beasts.any(func(b: OrbitWorld.Beast) -> bool: return b.alive and b.stone == w.chakram_stone), 90.0)
 		"pause":
 			await _wait(4.0)

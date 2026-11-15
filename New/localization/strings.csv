@@ -99,3 +99,6 @@ W3_WAY,{0}% of the way to the Sun Gate,{0} % du chemin vers la Porte du Soleil
 W3_WAY_BEST,{0}% of the way to the Sun Gate (best {1}%),{0} % du chemin vers la Porte du Soleil (record {1} %)
 W3_ASLEEP_1,1 ancestor still asleep: weave a loop round it,1 ancêtre dort encore : tisse une boucle autour
 W3_ASLEEP_N,{0} ancestors still asleep: weave loops round them,{0} ancêtres dorment encore : tisse des boucles autour
+W3_BITTEN,A star-eater bit you: a star lost,Un mangeur d’étoiles t’a mordu : une étoile perdue
+W3_FELL,Lost in the night: a star lost,Perdu dans la nuit : une étoile perdue
+W3_BEST_STREAK,best streak x{0},meilleure série x{0}

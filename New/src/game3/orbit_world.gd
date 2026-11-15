@@ -128,6 +128,8 @@ var lights := LIGHTS
 var mercy := 0.0
 var time := 0.0
 var score := 0
+var streak := 0  ## loops woven in a row without a star lost: each loop's pay is multiplied by it
+var best_streak := 0
 var beads_got := 0
 var knocked := 0
 var max_x := 0.0
@@ -406,6 +408,9 @@ func _weave(loop: PackedVector2Array, ids: Array[int]) -> void:
 		stones[i].light = 1.0
 		stones[i].dark = 0.0
 	checkpoint = ids.back() if stone < 0 else stone
+	streak += 1
+	best_streak = maxi(best_streak, streak)
+	gain *= streak
 	score += gain
 	woven.append(loop)
 	wove.emit(loop, ids.size(), gain, woke)
@@ -413,6 +418,7 @@ func _weave(loop: PackedVector2Array, ids: Array[int]) -> void:
 
 func _lose() -> void:
 	lights -= 1
+	streak = 0
 	lost.emit(lights)
 	if lights <= 0:
 		state = State.DEAD
@@ -464,6 +470,7 @@ func _touch_beasts() -> void:
 
 func _hurt() -> void:
 	lights -= 1
+	streak = 0
 	mercy = MERCY
 	hurt.emit(lights)
 	if lights <= 0:
