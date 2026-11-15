@@ -2251,9 +2251,9 @@ const BOBS_REACHABLE := 224
 ## World 2's (the Moon Kingdom, tools/level2.py): 395 of its 411 (round 24 widened the islet after the first spring: 5
 ## more, all taken alive, tests/probes.gd --probe=bobs --from=222 --to=245), what one run can take: at each of the two bridges with a
 ## dive line under them (cols 163-177, 692-706) he takes the line along the bridge or, the rune left unlit, the 8 under
-## it, not both (2026-11-15, tests/probes.gd --probe=bobs --world=2: 395 taken, the 14 left are those under the bridges,
+## it, not both (2026-11-15, tests/probes.gd --probe=bobs --world=2: 402 taken, the 14 left are those under the bridges,
 ## as its bot lights each rune).
-const BOBS_REACHABLE_MOON := 395
+const BOBS_REACHABLE_MOON := 402
 
 
 ## (round 11, the blind judge of round 10: "have the enemy drop a burst of coins when hit") a bandit knocked out gives

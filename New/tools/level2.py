@@ -164,10 +164,14 @@ shoal(124, 13, 3)
 
 # --- 133-160 the Rune Isle -------------------------------------------------------------------------------------------
 isle(133, 160)
-bobs(135, 142, 10)
+# His ring's line kept clear to the wisp (j9_10: "the chakram, the gems and the wisp overlap on one line, you can't read
+# what is being hit"): the line he runs through at his shins, under it (an A/B judge found the isle bare with only 3:
+# "a single safe coin arc over flat, even ground"), and an arc over where the wisp meets him, the reward for jumping it.
+bobs(139, 146, 11)  # (up to his take-off at 147 for the arc)
 rune(152)
 wisp(158, 9)
-deco(146, TREE2)
+deco(136, TREE2)
+curve([(148, 7), (151, 4), (154, 7)])  # (a jump from 147: none on his chest's line, where the ring flies)
 
 # --- 161-200 the Bridge Water ----------------------------------------------------------------------------------------
 lake(161, 200)

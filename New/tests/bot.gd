@@ -12,6 +12,7 @@ const REPLAN := 5  ## ticks played between two plans
 const PLANS := 18
 const THROW_EVERY := 6
 const ACTIONS: Array[StringName] = [&"jump", &"down", &"right"]
+const PINNED := 60  ## (world 2) ticks swum in one place before it lets him float up
 
 var rng := RandomNumberGenerator.new()
 ## A Red Bob the bot goes for above all (probes: can it be taken and survived?); (-1, -1): none.
@@ -21,6 +22,8 @@ var plans := PLANS
 var steps := true
 var _plan: Array = []  # [[tick offset, action], ...] of the plan being played
 var _plan_tick := 0
+var _pinned := 0  # (world 2) ticks he has swum without moving on (against an island's underwater wall)
+var _last_x := 0.0
 
 
 func _init(seed_value := 1) -> void:
@@ -40,6 +43,17 @@ func play(w: World, max_ticks := 9000) -> Dictionary:
 func act(w: World) -> void:
 	if w.at_end and w.on_ground and not w.hanging:
 		if w.ticks % THROW_EVERY == 0 and _bandit_ahead(w):
+			w.throw()
+		return
+	# Pinned under an island, a second without moving on: no stroke down, he floats up and climbs out (a 3-second plan
+	# from the lake bed that goes on meets the next fish and loses a life in its last ticks, so the plans held him down
+	# there, out of the Great Ghost's reach, to the end of the run: 2026-11-15, Bot(1) at column 227 for 7800 ticks).
+	_pinned = _pinned + 1 if w.swimming and absf(w.scroll + w.x - _last_x) < 0.5 else 0
+	_last_x = w.scroll + w.x
+	if _pinned >= PINNED:
+		_plan = []
+		_plan_tick = 1
+		if w.ticks % THROW_EVERY == 0 and (_bandit_ahead(w) or _rune_ahead(w) or _spirit_ahead(w)):
 			w.throw()
 		return
 	if _plan_tick % REPLAN == 0 or _plan.is_empty():

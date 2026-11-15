@@ -57,12 +57,17 @@ const MOMENTS := {
 ## "hang" the Great Ghost close behind him (staged at the leap's moment), "swim" a shoal or a pike in sight of him under the
 ## water.
 const MOMENTS_MOON := {
-	"game": "ticks >= 250 and on_ground and wisp and near > 0.2",
+	"game": "ticks >= 250 and on_ground and wisp",  # (the Great Ghost staged behind him: GAME_GHOST_GAP)
 	"climb": "scroll > 3000 and leaping and (wisp or fish)",
 	"swim": "swimming and flaring",
 	"home": "at_end and x > 330",
 	"camp": "scroll + x > 6560",  # (the first camp fire, column 210)
 }
+
+## (world 2) The Great Ghost's reach behind him in the "game" shot, its hand in the frame's left side: the moment
+## waited for it to come that close (ghost_near() > 0.2), which only some runs of the bot let it (each Red Bob drives
+## it back), and a change to the level or the bot moved the shot (2026-11-15).
+const GAME_GHOST_GAP := 245.0
 
 var _out := ""
 var _ads := false  # (--ads=on: the test banner's box, to check the layouts round it)
@@ -194,7 +199,14 @@ func _capture(device: String, shot: String) -> void:
 
 	match shot:
 		"game", "climb", "hang", "swim" when Worlds.is_moon():  # (world 2: its moments as they come, the bot playing on)
+			if shot == "game" and _moments.has("game"):
+				var m: World = _moments["game"]
+				m.ghost_gap = minf(m.ghost_gap, GAME_GHOST_GAP)
 			await _start_game(shot if shot != "hang" else "climb")
+			if shot == "game":  # (staged) his ring on its way along his chest's line to the wisp, he runs on unpiloted: the
+				await get_tree().process_frame  # bot played on from the moment and in some runs jumped at nothing (2026-11-15)
+				Nav.current.autopilot = null  # (after the frame where the autopilot starts the run)
+				Nav.current.world.throw()
 			if shot == "hang":  # the Great Ghost upon him (the bot never lets it come this close)
 				var w: World = Nav.current.world
 				w.ghost_awake = true
