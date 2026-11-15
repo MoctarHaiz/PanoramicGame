@@ -238,6 +238,12 @@ func _draw() -> void:
 	var hit := clampf(1.0 - (_clock - _hit_at) / 0.6, 0.0, 1.0)
 	if hit > 0.0:
 		_edges(Color(Color("ff2a3a"), 0.55 * hit), 140.0)
+	# a star-eater about to pounce on his stone: the edges throb hot orange, a beat before it strikes
+	elif world.state == OrbitWorld.State.RUNNING and not world.in_air():
+		for b in world.beasts:
+			if b.alive and b.pounce and b.stone == world.stone:
+				_edges(Color(OrbitView.HEAT, 0.3 + 0.2 * sin(_clock * 16.0)), 110.0)
+				break
 	_draw_beasts_away(safe)
 	# a goal met: its own banner sliding up at the bottom, one at a time (not a third line of the moments, clear of them)
 	if not _banners.is_empty():

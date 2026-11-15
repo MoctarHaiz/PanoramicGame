@@ -51,6 +51,7 @@ func enter(data: Dictionary) -> void:
 	_sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_sky.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sky.modulate = Color(0.8, 0.8, 0.86)  # (a step darker: the threads, stones and star-eaters read over it)
 	add_child(_sky)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77

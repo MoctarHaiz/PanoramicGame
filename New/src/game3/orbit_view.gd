@@ -21,7 +21,7 @@ const BEASTS_TEX := preload("res://assets/art/world3/beasts.png")
 const SPIN_TEX := preload("res://assets/art/fx/ring_spin.png")
 const STONES_JSON := "res://assets/art/world3/stones.json"
 const BEASTS_JSON := "res://assets/art/world3/beasts.json"
-const BEAST_LONG := 235.0  ## units nose to tail (the judges: "the threats are tiny")
+const BEAST_LONG := 280.0  ## units nose to tail (the judges: "the threats are tiny", "make them bigger")
 const CHAKRAM := 64.0  ## units across
 const BEAD_TONES: Array[Color] = [Color("ffd36b"), Color("fff4dc"), Color("3fd0c9"), Color("ff7a5c"), Color("ffd36b"),
 		Color("6c8cff")]
@@ -36,6 +36,7 @@ const PEARL := Color("fff4dc")  ## the thread being laid
 const DANGER := Color("ff3b4a")
 const HEAT := Color("ff7a2a")  ## a star-eater's glow: hot, not the beads' red
 const MOON := Color(0.86, 0.92, 1.0)  ## a stone's light (gold is the path's and the thread's)
+const BRONZE := Color("d9893f")  ## between a woven loop's gold beads (not turquoise: the star-beads' own colour)
 const NET_TIME := 0.55  ## seconds a loop's netted star-beads take to be drawn in to its middle
 const VOID_SHOWN := 9  ## a leap into the void shows this many of its path's points
 const NIGHT_INK := Color("120a24")
@@ -234,6 +235,19 @@ func _draw_back() -> void:
 			c.draw_arc(s.at, s.r + 15.0, 0.0, TAU, 72, Color(1.0, 0.82, 0.4, 0.9), 6.0, true)
 	for L: Array in _loops:
 		_draw_beads_along(c, L[1], 26.0, 5.6, 0.55, true)
+	# the stones a landing would close a loop on: a gold dashed ring turning round each (the judges: "which planet is
+	# a valid loop target?"; the aimed one has the preview's bold ring besides)
+	if phase == &"play":
+		var beat := 0.5 + 0.5 * sin(_clock * 5.0)
+		for i in w.stones.size():
+			if i == w.stone or w.loop_from(i) < 0:
+				continue
+			var s := w.stones[i]
+			var rr := s.r + 34.0
+			for k in 14:
+				var a0 := TAU * k / 14.0 + _clock * 0.5
+				c.draw_arc(s.at, rr, a0, a0 + TAU / 14.0 * 0.55, 8, Color(NIGHT_INK, 0.75), 15.0, true)
+				c.draw_arc(s.at, rr, a0, a0 + TAU / 14.0 * 0.55, 8, Color(PREVIEW_GO, 0.6 + 0.4 * beat), 8.0, true)
 	# the light left in each stone
 	for s in w.stones:
 		if s.woven:
@@ -253,6 +267,34 @@ func _draw_back() -> void:
 ## filled: any lasting fill, even as light, read as a flat veil over the sky).
 func _draw_lit() -> void:
 	var c := _lit
+	# his thread as a rope of light under its beads, light flowing along it to him (the judges: "the thread is a thin
+	# dotted line that vanishes into the background dots", "one thick, glowing, animated rope")
+	var tone: Color = _thread[2]
+	var ropes: Array = []
+	for k in range(1, world.chain.size()):
+		ropes.append(world.chain[k].path)
+	if world.in_air() and world.flight.size() > 1:
+		var live := world.flight.duplicate()
+		live.append(world.feet)
+		ropes.append(live)
+	var run := 0.0
+	for path: PackedVector2Array in ropes:
+		if path.size() < 2:
+			continue
+		c.draw_polyline(path, tone * 0.16, 46.0, true)
+		c.draw_polyline(path, tone * 0.26, 18.0, true)
+		# the flow: soft lights every 150 units, moving along it
+		var d := fposmod(_clock * 220.0 - run, 150.0)
+		var along := 0.0
+		for i in range(1, path.size()):
+			var seg := path[i - 1].distance_to(path[i])
+			while d < along + seg:
+				var q := path[i - 1].lerp(path[i], (d - along) / maxf(seg, 0.001))
+				c.draw_circle(q, 22.0, tone * 0.22)
+				c.draw_circle(q, 11.0, tone * 0.3)
+				d += 150.0
+			along += seg
+		run += along
 	for L: Array in _loops:
 		var age := _clock - float(L[2])
 		var flash := clampf(1.0 - age / 0.5, 0.0, 1.0)
@@ -505,7 +547,7 @@ static func _star(c: CanvasItem, at: Vector2, outer: float, inner: float, points
 
 
 ## Beads strung along a path, every `gap` units, `r` their outer radius: beadwork's colours in turn (a woven
-## loop's with turquoise between the gold).
+## loop's with bronze between the gold).
 func _draw_beads_along(c: CanvasItem, path: PackedVector2Array, gap: float, r: float, a: float, woven: bool) -> void:
 	if path.size() < 2:
 		return
@@ -518,7 +560,7 @@ func _draw_beads_along(c: CanvasItem, path: PackedVector2Array, gap: float, r: f
 		var t := left
 		while t < seg:
 			var p := p0.lerp(p1, t / seg)
-			var tone: Color = (THREAD if count % 3 != 2 else Color("3fd0c9")) if woven else _thread[count % 3]
+			var tone: Color = (THREAD if count % 3 != 2 else BRONZE) if woven else _thread[count % 3]
 			var clear := _clearing(p)
 			if clear > 0.02:
 				BeadArt.bead(c, p, r, Color(tone, a * clear))
