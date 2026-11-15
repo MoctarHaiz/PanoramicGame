@@ -173,6 +173,22 @@ const ARC_LEAN := 0.011  ## radians its body leans per unit a tick of a leap's v
 const ARC_LEAN_MAX := 0.24
 const TURN_TIME := 0.14  ## seconds a guard takes to turn round
 const TURN_PAST := 26.0  ## units he is past its middle before it turns to watch him
+## (blind round j9_7, again: "no enemy HP bar", "the hit lacks weight") its health over its head from its first blow,
+## one slanted pip a blow it can still take, in the "!"'s inks (dark ink, a cream line, the kit's red); the one a blow
+## takes flashes white and swells away, and as it is knocked out the last one bursts.
+const PIP_RISE := 47.0  ## units over the middle of its hair (just over the dazed stars' ring)
+const PIP_W := 17.0
+const PIP_H := 8.0
+const PIP_GAP := 3.0
+const PIP_SLANT := 3.5  ## units its top leans forward
+const PIP_IN := 0.1  ## seconds they pop in
+const PIP_POP := 0.32  ## seconds the pip a blow takes swells away
+const PIP_OUT := 0.08  ## seconds the bar takes to go once it is knocked out
+var _pip_max := 2
+var _pips := 0.0  # 0..1: showing
+var _pip_pop := 0.0  # 1 to 0: the pip(s) just lost swelling away
+var _pip_old := 2  # its health before the last blow
+var _pip_at := Vector2.ZERO  # where they are drawn (held as it is thrown)
 var _spot := 0.0  # seconds left of the "!"
 var _was_active := false
 var _lean := 0.0  # radians it leans along a leap
@@ -213,6 +229,8 @@ static func drop_other_world(moon: bool) -> void:
 func _init(w: World, b: World.Bandit) -> void:
 	world = w
 	bandit = b
+	_pip_max = World.STRONG_HEALTH if b.strong else World.BANDIT_HEALTH
+	_pip_old = _pip_max
 	var looks: Array = (LOOKS_MOON if w.level.moon else LOOKS)[b.strong]  # (World.is_strong)
 	kind = looks[look_of(w, b) % looks.size()]
 	if not load_kind(kind):
@@ -333,6 +351,9 @@ func struck() -> void:
 ## A ring hit it (knocked_out: the second one) at `at` (the actors' units: where the blow's light is on it).
 func hit(knocked_out: bool, at: Vector2) -> void:
 	_flash = 1.0
+	_pip_pop = 1.0
+	if not knocked_out:
+		_pips = maxf(_pips, 0.6)
 	_blow = 1.0
 	var struck := (at - position) / _scale
 	_material.set_shader_parameter(&"blow_at", Vector3(struck.x * signf(_sprite.scale.x), struck.y, BLOW_RADIUS / _scale))
@@ -374,6 +395,10 @@ func _process(delta: float) -> void:
 	_jolt = lerpf(_jolt, 0.0, 1.0 - exp(-dt * 16.0))
 	_squash = _squash.lerp(Vector2.ONE, 1.0 - exp(-dt * 13.0))
 	_stars = move_toward(_stars, 1.0 if bandit.hurt else 0.0, dt * 4.0)
+	_pips = move_toward(_pips, 1.0 if bandit.health < _pip_max else 0.0, delta / PIP_IN)
+	_pip_pop = maxf(_pip_pop - delta / PIP_POP, 0.0)
+	if _pip_pop <= 0.0:
+		_pip_old = bandit.health
 	_star_turn += dt * TAU * 1.4
 	_hit_left = maxf(_hit_left - dt, 0.0)
 	var frame: int
@@ -652,6 +677,8 @@ func _draw_soles(seen: float) -> void:
 
 ## Dazed stars on a ring above its hair: those behind it drawn under the sprite, the rest over it.
 func _draw_stars(front: bool) -> void:
+	if front:
+		_draw_pips()
 	if front and _spot > 0.0 and not _ko:
 		_draw_spot()
 	if _stars <= 0.01 or _ko:
@@ -685,6 +712,46 @@ func _draw_spot() -> void:
 				at + Vector2(w * 0.45, grow * 0.5), at + Vector2(-w * 0.45, grow * 0.5)])
 		_front.draw_colored_polygon(bar, c)
 		_front.draw_circle(at + Vector2(0.0, 7.0 * pop), (3.4 + grow) * pop, c)
+
+
+## Its health: a pip a blow it can still take, over its head (PIP_RISE), from its first blow.
+func _draw_pips() -> void:
+	if _pips <= 0.01:
+		return
+	if not _ko:
+		_pip_at = _head + Vector2(_jolt * 0.4, -PIP_RISE)
+	var left := clampi(bandit.health, 0, _pip_max)
+	var a := _pips
+	var span := _pip_max * PIP_W + (_pip_max - 1) * PIP_GAP
+	var grow_in := 1.0 + 0.4 * (1.0 - _pips)  # popping in, big to its size
+	var ink := Color(0.08, 0.024, 0.027, a)
+	var cream := Color(1.0, 0.94, 0.78, a)
+	var red := Color(0.91, 0.15, 0.16, a)
+	var empty := Color(0.24, 0.1, 0.08, a)
+	var centres: Array[Vector2] = []
+	for k in _pip_max:
+		centres.append(_pip_at + Vector2((-span * 0.5 + PIP_W * 0.5 + k * (PIP_W + PIP_GAP)) * grow_in, 0.0))
+	for k in _pip_max:  # the pip a blow took: a red halo swelling away behind the bar
+		if k >= left and k < _pip_old and _pip_pop > 0.0:
+			var g := 1.0 + 1.1 * (1.0 - _pip_pop)
+			_front.draw_colored_polygon(_pip(centres[k], 3.0, g), Color(1.0, 0.36, 0.22, a * _pip_pop * 0.7))
+	for k in _pip_max:
+		var c := centres[k]
+		_front.draw_colored_polygon(_pip(c, 3.2, grow_in), ink)
+		_front.draw_colored_polygon(_pip(c, 1.4, grow_in), cream)
+		var fill := red if k < left else empty
+		if k >= left and k < _pip_old:  # the blow's white, for an instant, then empty
+			fill = empty.lerp(Color(1, 1, 1, a), clampf((_pip_pop - 0.75) / 0.25, 0.0, 1.0))
+		_front.draw_colored_polygon(_pip(c, 0.0, grow_in), fill)
+
+
+## One pip: a parallelogram leaning forward, `grow` units out from its fill, `size` times its size.
+static func _pip(c: Vector2, grow: float, size: float) -> PackedVector2Array:
+	var hw := PIP_W * 0.5 * size + grow
+	var hh := PIP_H * 0.5 * size + grow
+	var lean := PIP_SLANT * size * 0.5
+	return PackedVector2Array([c + Vector2(-hw + lean, -hh), c + Vector2(hw + lean, -hh),
+			c + Vector2(hw - lean, hh), c + Vector2(-hw - lean, hh)])
 
 
 static func _star(target: CanvasItem, at: Vector2, r: float, turn: float, colour: Color) -> void:
@@ -721,6 +788,11 @@ func _show(index: int) -> void:
 ## and a few sparks in the chakram's colours (it is in the level by then: WorldView).
 func _disappear(delta: float) -> void:
 	_ko_time += delta
+	if _pips > 0.0:  # the bar swells away at once (its job is done: the knock-out says the rest, and a still of it
+		# showed a white pip over the blow)
+		_pip_pop = maxf(_pip_pop - delta / PIP_POP, 0.0)
+		_pips = maxf(_pips - delta / PIP_OUT, 0.0)
+		_front.queue_redraw()
 	_flash = maxf(_flash - delta / FLASH_TIME, 0.0)
 	# white for most of the freeze (the blow's flash), then its own colours
 	_material.set_shader_parameter(&"amount", 0.9 if _ko_time < KO_HOLD * 0.7 else _flash * 0.85)

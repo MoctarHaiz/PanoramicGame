@@ -40,7 +40,7 @@ const DEVICES := {
 const SHOTS := ["boot", "menu", "first_menu", "start", "lesson", "lesson_pause", "game", "throw", "hurt", "climb", "hang", "home", "pause", "resume",
 		"gameover", "fell", "win", "settings", "settings_end"]
 ## Shots that start from another one's moment.
-const MOMENT_OF := {"pause": "game", "controls": "game", "resume": "game", "throw": "game", "hurt": "game", "gameover": "climb",
+const MOMENT_OF := {"pause": "game", "controls": "game", "resume": "game", "throw": "game", "struck": "game", "hurt": "game", "gameover": "climb",
 		"fell": "climb", "win": "home", "continue": "camp"}
 ## Moments of the bot's run used by the level shots: name -> condition on the world.
 const MOMENTS := {
@@ -266,6 +266,9 @@ func _capture(device: String, shot: String) -> void:
 			# was a jumper in its leap over the ring; blind round 28, in three pairs: "the enemy sits at the far screen edge,
 			# partly cropped": it starts 440 units ahead, not 520, and is met whole inside the frame)
 			var target := _bandit_ahead(game.world, 440.0)
+			# (round 9) struck once already, back on its feet and charging: its health pips over its head, its stars
+			target.health -= 1
+			target.hurt = true
 			await _wait(0.12)
 			game.view._bandits[target.id]._spot = 0.0  # (its "!" is for the moment it wakes: long past, for one this near)
 			game.world.throw()
@@ -274,6 +277,17 @@ func _capture(device: String, shot: String) -> void:
 					return false
 				var ring_x: float = game.world.rings[0].x
 				return ring_x - game.world.x > 150.0 and target.x - game.world.scroll - ring_x < 175.0, 1.0)
+		"struck":  # (round 9, not in the default list) a ring's first blow on a bandit: its recoil, its health pips
+			await _start_game("game")
+			await _wait(0.3)
+			var game: Node = Nav.current
+			await _clear_stage(game)
+			var b := _bandit_ahead(game.world, 360.0)
+			await _wait(0.12)
+			game.view._bandits[b.id]._spot = 0.0
+			game.world.throw()
+			await _wait_for(func() -> bool: return b.health < World.BANDIT_HEALTH, 2.0)
+			await _wait(0.1)
 		"hurt":  # a bandit runs into him: the instant after the blow
 			await _start_game("game")
 			await _wait(0.3)
