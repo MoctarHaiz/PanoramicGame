@@ -33,6 +33,8 @@ var _goals: Array = []  ## the weaver's three goals (WeaverGoals), and which are
 var goal_mask := 0
 var _goal_check := 0.0
 var _dive_shown := 0.0
+var string_base := 0  ## the star-beads on his long thread before this run (Save.string_3)
+var _threads := 1  ## the long thread's patterns won so far (WeaverThreads)
 var _banners: Array = []  # goals met, waiting their turn: [text, the time it showed (-1 while waiting)]
 var _banner_box := StyleBoxFlat.new()
 const BANNER_TIME := 2.6
@@ -45,6 +47,7 @@ var _chip_at := -10.0
 
 
 func setup(w: OrbitWorld) -> void:
+	_threads = WeaverThreads.count(string_base)
 	world = w
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -146,6 +149,11 @@ func _process(delta: float) -> void:
 			if goal_mask & (1 << k) == 0 and not _goals[k][0] in WeaverGoals.AT_END and WeaverGoals.met(_goals[k], world):
 				goal_mask |= 1 << k
 				_banners.append([tr("W3_GOAL_DONE").format([WeaverGoals.text(_goals[k])]), -1.0])
+		# the long thread long enough for its next pattern: worn at once, and told
+		var won := WeaverThreads.count(string_base + world.beads_got)
+		if won > _threads:
+			_threads = won
+			_banners.append([tr("W3_NEW_THREAD").format([WeaverThreads.name(won - 1)]), -1.0])
 	# out of every stone's pull, falling into the night: the dive, his way back, said beside him
 	var drifting := world.in_air() and not world.diving and world.void_time > 0.2 and world.state == OrbitWorld.State.RUNNING
 	_dive_shown = move_toward(_dive_shown, 1.0 if drifting else 0.0, delta * (7.0 if drifting else 4.0))

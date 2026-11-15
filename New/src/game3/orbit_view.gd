@@ -61,6 +61,8 @@ var _preview := {}
 var _woke_at: Dictionary = {}  # ancestor -> clock when woken
 var _gate_rays := 0.0
 var _clear_at := Vector2(1e9, 1e9)  ## his middle (the threads keep clear of it)
+var string_base := 0  ## the star-beads on his long thread before this run: its pattern is the thread he lays
+var _thread: Array = WeaverThreads.tones(0)
 var _nets: Array = []  # per loop that netted star-beads: [their places, the loop's middle, the time]
 
 
@@ -253,7 +255,8 @@ func _draw_front() -> void:
 		var r0 := g.r + 30.0
 		var r1 := g.r + 90.0 + 18.0 * sin(_clock * 2.0 + k)
 		c.draw_line(g.at + Vector2.from_angle(a) * r0, g.at + Vector2.from_angle(a) * r1, Color(1.0, 0.8, 0.35, 0.55), 7.0, true)
-	# the thread being laid
+	# the thread being laid, in his long thread's pattern (a new one worn the moment it is won)
+	_thread = WeaverThreads.tones(WeaverThreads.worn(string_base + w.beads_got))
 	for k in range(1, w.chain.size()):
 		_draw_beads_along(c, w.chain[k].path, 20.0, 7.7, 1.0, false)
 	if w.in_air() and w.flight.size() > 1:
@@ -416,7 +419,7 @@ func _draw_beads_along(c: CanvasItem, path: PackedVector2Array, gap: float, r: f
 		var t := left
 		while t < seg:
 			var p := p0.lerp(p1, t / seg)
-			var tone := (THREAD if count % 3 != 2 else Color("3fd0c9")) if woven else (PEARL if count % 3 != 2 else THREAD)
+			var tone: Color = (THREAD if count % 3 != 2 else Color("3fd0c9")) if woven else _thread[count % 3]
 			var clear := _clearing(p)
 			if clear > 0.02:
 				BeadArt.bead(c, p, r, Color(tone, a * clear))

@@ -89,6 +89,16 @@ WORLD_STARS,Star Weave,Tissage d’étoiles
 W3_DEMO_LEAP,Swipe up: leap,Glisse en haut : saute
 W3_DEMO_THREAD,Your thread follows,Ton fil te suit
 W3_DEMO_LOOP,Land on it: a loop!,Retombe dessus : une boucle !
+W3_THREAD_0,Pearl and gold,Perle et or
+W3_THREAD_1,Moonlight,Clair de lune
+W3_THREAD_2,Violet dusk,Crépuscule violet
+W3_THREAD_3,Sunrise,Lever du soleil
+W3_THREAD_4,Rose quartz,Quartz rose
+W3_THREAD_5,Night sky,Ciel de nuit
+W3_NEXT_THREAD,Next thread: {0},Prochain fil : {0}
+W3_TO_GO,{0} star-beads to go,Encore {0} perles d’étoile
+W3_NEW_THREAD,New thread: {0}!,Nouveau fil : {0} !
+W3_ALL_THREADS,Every thread is yours,Tous les fils sont à toi
 WOVEN,Woven,Tissé
 ANCESTOR_AWAKE,An ancestor awakes!,Un ancêtre s’éveille !
 W3_GATE_REACHED,The Sun Gate!,La Porte du Soleil !

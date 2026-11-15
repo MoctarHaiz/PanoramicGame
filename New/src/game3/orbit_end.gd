@@ -4,8 +4,9 @@ extends Control
 ## (the Sun Gate reached, or the night took him); the three ancestors as three great stars, each lit in turn when it
 ## was woken (hollow when not), a burst and a note each; the score counting up in the beadwork disc, under it the
 ## beads gathered and the star-eaters banished; a NEW BEST bead-stamp; PLAY AGAIN and Home. On the right, the
-## WEAVER'S RANK: its three goals, each met this run ticked in turn, and RANK UP when all three are (a narrow screen:
-## the rank and its beads in the top corner).
+## WEAVER'S RANK: its three goals, each met this run ticked in turn, and RANK UP when all three are; under it the
+## LONG THREAD: the run's star-beads strung on it, filling, the next pattern to win and how many beads to go, or the
+## new pattern won (a narrow screen: the rank and its beads in the top corner, the beads to go under them).
 
 const INK := Color("120a24")
 const GOLD := Color("ffd36b")
@@ -14,6 +15,7 @@ const STAR_STEP := 0.35
 const GOALS_AT := 0.4 + STAR_STEP * 3.0 + 0.5  ## when the goals met this run start to tick
 const GOAL_STEP := 0.4
 const WIDE := 1150.0  ## a screen this wide (units) has the goals beside the result
+const FILL := 1.0  ## seconds the run's beads take to be strung on the long thread
 
 var world: OrbitWorld
 var news := {}
@@ -25,6 +27,8 @@ var _row: HBoxContainer
 var _panel := StyleBoxFlat.new()
 var _new_goals: Array[int] = []  ## the goals this run met, in order
 var _goal_sounds := 0
+var _thread_at := 0.0  ## when the long thread starts to fill
+var _thread_sound := false
 
 
 static func open(host: Control, w: OrbitWorld, found: Dictionary, home: Callable, again: Callable) -> OrbitEnd:
@@ -39,6 +43,7 @@ static func open(host: Control, w: OrbitWorld, found: Dictionary, home: Callable
 	e._panel.border_color = Color(0.5, 0.42, 0.85, 0.95)
 	e._panel.set_border_width_all(3)
 	e._won = w.state == OrbitWorld.State.WON
+	e._thread_at = GOALS_AT + GOAL_STEP * e._new_goals.size() + (0.55 if found.get("rank_up", false) else 0.15)
 	e.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	e.mouse_filter = Control.MOUSE_FILTER_STOP
 	e.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # (BeadArt's beads)
@@ -67,7 +72,8 @@ static func open(host: Control, w: OrbitWorld, found: Dictionary, home: Callable
 func _process(delta: float) -> void:
 	_clock += delta
 	_row.size = _row.get_combined_minimum_size()
-	_row.position = Vector2((size.x - _row.size.x) * 0.5, size.y - 36.0 - _row.size.y)
+	var mid := size.x * 0.33 if size.x >= WIDE else size.x * 0.5  # (under the result: the right is the goals')
+	_row.position = Vector2(mid - _row.size.x * 0.5, size.y - 36.0 - _row.size.y)
 	var target := float(world.score)
 	if _clock > 0.4 + STAR_STEP * 3.0:
 		_shown = move_toward(_shown, target, maxf(target / 0.8, 30.0) * delta)
@@ -79,6 +85,10 @@ func _process(delta: float) -> void:
 	if _goal_sounds < _new_goals.size() and _clock > GOALS_AT + GOAL_STEP * _goal_sounds:
 		Audio.play_tuned(&"star", 2 + _goal_sounds)
 		_goal_sounds += 1
+	if not _thread_sound and news.has("string_after") \
+			and WeaverThreads.count(_strung()) > WeaverThreads.count(int(news.string_before)):
+		_thread_sound = true
+		Audio.play_tuned(&"star", 6)
 	queue_redraw()
 
 
@@ -98,9 +108,14 @@ func _draw() -> void:
 	_text(f, title, 64, Vector2(cx, v.y * 0.13), GOLD if _won else CREAM)
 	if news.has("goals"):
 		if wide:
-			_draw_goals(Vector2(v.x * 0.775, v.y * 0.24), minf(520.0, v.x * 0.36))
+			var w := minf(520.0, v.x * 0.36)
+			var bottom := _draw_goals(Vector2(v.x * 0.775, v.y * 0.2), w)
+			if news.has("string_after"):
+				_draw_thread(Vector2(v.x * 0.775, bottom + 14.0), w)
 		else:
 			_draw_rank_chip(Vector2(v.x - 40.0, 58.0))
+			if news.has("string_after"):
+				_draw_thread_line(Vector2(v.x - 40.0, 96.0))
 	# the three ancestors
 	for k in 3:
 		var at := Vector2(cx + (k - 1) * 150.0, v.y * 0.28)
@@ -168,12 +183,12 @@ func _draw() -> void:
 
 
 ## The weaver's rank: a panel `w` wide, its top middle at `top`: the rank and its three beads, the three goals (each
-## met this run ticked in turn, popping), then RANK UP when all three are.
-func _draw_goals(top: Vector2, w: float) -> void:
+## met this run ticked in turn, popping), then RANK UP when all three are. Returns the panel's bottom.
+func _draw_goals(top: Vector2, w: float) -> float:
 	var goals: Array = news.goals
 	var before := int(news.goals_before)
 	var rank := int(news.rank)
-	var h := 330.0 if news.get("rank_up", false) else 270.0
+	var h := 280.0 if news.get("rank_up", false) else 222.0
 	draw_style_box(_panel, Rect2(top.x - w * 0.5, top.y, w, h))
 	var f: Font = Ui.font_slant
 	var head := TranslationServer.translate("W3_RANK").format([rank + 1]).to_upper()
@@ -199,7 +214,7 @@ func _draw_goals(top: Vector2, w: float) -> void:
 			BeadArt.shiny(self, bead, 11.0 * pop, WeaverGoals.MET)
 		else:
 			BeadArt.bead(self, bead, 11.0, Color(0.32, 0.28, 0.5))
-		var at := Vector2(top.x - w * 0.5 + 34.0, top.y + 112.0 + k * 50.0)
+		var at := Vector2(top.x - w * 0.5 + 34.0, top.y + 104.0 + k * 44.0)
 		if order >= 0 and shown & (1 << k):
 			# met this run: a bright band behind its line as it ticks
 			var glow := clampf(pop - 1.0, 0.0, 0.8) / 0.8
@@ -211,6 +226,79 @@ func _draw_goals(top: Vector2, w: float) -> void:
 			var k := clampf(since / 0.2, 0.0, 1.0)
 			var s := int(44.0 * (1.0 + 0.6 * exp(-since * 7.0)))
 			_text(f, TranslationServer.translate("W3_RANK_UP"), s, Vector2(top.x, top.y + h - 30.0), Color(Color("ffb347"), k))
+	return top.y + h
+
+
+## The beads on the long thread as shown now: this run's strung on, one by one, from `_thread_at`.
+func _strung() -> int:
+	var before := int(news.string_before)
+	var after := int(news.string_after)
+	var k := clampf((_clock - _thread_at) / FILL, 0.0, 1.0)
+	return before + int(round((after - before) * (1.0 - pow(1.0 - k, 2.0))))
+
+
+## The long thread: a panel `w` wide, its top middle at `top`: the next pattern to win (or the one just won, popping),
+## a strand of it, the string filling towards it with this run's beads, and the beads to go.
+func _draw_thread(top: Vector2, w: float) -> void:
+	var h := 172.0
+	var x0 := top.x - w * 0.5
+	draw_style_box(_panel, Rect2(x0, top.y, w, h))
+	var f: Font = Ui.font_slant
+	var now := _strung()
+	var won := WeaverThreads.count(now)
+	var fresh := won > WeaverThreads.count(int(news.string_before))  # a pattern won this run
+	var since := _clock - _thread_at - FILL * 0.5
+	var head := ""
+	var shown := won  # the pattern in the strand
+	if fresh:
+		shown = won - 1
+		head = TranslationServer.translate("W3_NEW_THREAD").format([WeaverThreads.name(shown)])
+	elif won < WeaverThreads.TONES.size():
+		head = TranslationServer.translate("W3_NEXT_THREAD").format([WeaverThreads.name(won)])
+	else:
+		shown = won - 1
+		head = TranslationServer.translate("W3_ALL_THREADS")
+	var hs := 26
+	while hs > 18 and f.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, hs).x > w - 50.0:
+		hs -= 1
+	var pop := 1.0 + (0.5 * exp(-maxf(since, 0.0) * 7.0) if fresh else 0.0)
+	_text(f, head, int(hs * pop), Vector2(top.x, top.y + 44.0), Color("ffb347") if fresh else GOLD)
+	# a strand of it: bright when won (a glow behind it as it is), dim while still to win
+	if fresh:
+		var glow := 0.22 + 0.35 * exp(-maxf(since, 0.0) * 3.0)
+		BeadArt.glow(self, Vector2(top.x, top.y + 80.0), w * 0.42, Color(WeaverThreads.tones(shown)[1], glow))
+	WeaverThreads.draw_strand(self, Vector2(x0 + 44.0, top.y + 80.0), Vector2(x0 + w - 44.0, top.y + 80.0), shown, 15,
+			9.0 * (1.0 + 0.3 * (pop - 1.0)), 7.0, 1.0 if fresh or won >= WeaverThreads.TONES.size() else 0.55)
+	# the string filling towards the next: beads strung so far in his pattern, the rest dim
+	if won < WeaverThreads.TONES.size():
+		var lo := WeaverThreads.at(won - 1)
+		var hi := WeaverThreads.at(won)
+		var part := clampf(float(now - lo) / float(hi - lo), 0.0, 1.0)
+		var n := 24
+		var tones := WeaverThreads.tones(won - 1)
+		for j in n:
+			var p := Vector2(x0 + 44.0 + (w - 88.0) * j / float(n - 1), top.y + 120.0)
+			if (j + 0.5) / n <= part:
+				BeadArt.shiny(self, p, 7.0, tones[j % 3], 0.7)
+			else:
+				BeadArt.bead(self, p, 6.5, Color(0.3, 0.26, 0.48))
+		var words := TranslationServer.translate("W3_TO_GO").format([hi - now])
+		_text(Ui.font_strong, words, 22, Vector2(top.x, top.y + 156.0), Color(CREAM, 0.9))
+
+
+## On a narrow screen: the beads still to go to the next pattern, right-aligned at `at` (its baseline's right end).
+func _draw_thread_line(at: Vector2) -> void:
+	var now := _strung()
+	var won := WeaverThreads.count(now)
+	var words := TranslationServer.translate("W3_ALL_THREADS")
+	if won < WeaverThreads.TONES.size():
+		words = TranslationServer.translate("W3_TO_GO").format([WeaverThreads.at(won) - now])
+	var f: Font = Ui.font_strong
+	var tw := f.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+	draw_string_outline(f, Vector2(at.x - tw, at.y), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 10, INK)
+	draw_string(f, Vector2(at.x - tw, at.y), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(CREAM, 0.9))
+	WeaverThreads.draw_strand(self, Vector2(at.x - tw - 150.0, at.y - 8.0), Vector2(at.x - tw - 18.0, at.y - 8.0),
+			mini(won, WeaverThreads.TONES.size() - 1), 7, 6.0, 4.0, 0.8)
 
 
 ## On a narrow screen: the rank and its three beads, right-aligned at `at` (its baseline's right end).

@@ -433,6 +433,8 @@ const STAR_SHOTS := ["start", "game", "leap", "weave", "fight", "pause", "home",
 func _capture_stars(shot: String) -> void:
 	Save.goals_rank_3 = 0  # (the weaver's first goals, none met: the same pictures on any machine)
 	Save.goals_mask_3 = 0
+	# the long thread: the win strings on its second pattern, the loss falls short of the third
+	Save.string_3 = {"home": 60, "gameover": 150}.get(shot, 0)
 	Nav.go(&"orbit", {})
 	await get_tree().process_frame
 	var g: Node = Nav.current
@@ -472,7 +474,7 @@ func _capture_stars(shot: String) -> void:
 			await _wait_for(func() -> bool: return w.state in [OrbitWorld.State.WON, OrbitWorld.State.DEAD], 60.0)
 			Engine.time_scale = 1.0
 			await _wait_for(func() -> bool: return g._results, 6.0)
-			await _wait(3.8)  # (the goals met tick in after the stars)
+			await _wait(5.2)  # (the goals met tick in after the stars, then the long thread fills)
 		"gameover":
 			await _wait_for(func() -> bool: return w.woven.size() >= 2 and not w.in_air(), 90.0)  # (lost midway, as a run is)
 			g.autopilot = null
@@ -485,7 +487,7 @@ func _capture_stars(shot: String) -> void:
 					break
 			w.leap()
 			await _wait_for(func() -> bool: return g._results, 8.0)
-			await _wait(3.8)
+			await _wait(5.2)
 
 
 func _start_game(moment: String) -> void:

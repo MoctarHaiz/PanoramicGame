@@ -1502,6 +1502,13 @@ func _gp_star_weave() -> void:
 	_check(first.all(func(g: Array) -> bool: return WeaverGoals.met(g, w)) and int(later[0][1]) > int(first[0][1])
 			and not WeaverGoals.text(first[0]).begins_with("W3_"),
 			"world 3: the bot's run meets the first goals (%s), a later round asks more (%s)" % [first, later[0]])
+	# the long thread: the first pattern from the start, the next won at its length, each costing more
+	var t1 := WeaverThreads.at(1)
+	var costs_more := WeaverThreads.at(2) - t1 > t1 and WeaverThreads.at(3) - WeaverThreads.at(2) > WeaverThreads.at(2) - t1
+	_check(WeaverThreads.count(0) == 1 and WeaverThreads.count(t1 - 1) == 1 and WeaverThreads.worn(t1) == 1
+			and WeaverThreads.count(1000000) == WeaverThreads.TONES.size() and costs_more
+			and not WeaverThreads.name(1).begins_with("W3_"),
+			"world 3: the long thread wins its patterns at growing lengths (%d, %d, %d)" % [t1, WeaverThreads.at(2), WeaverThreads.at(3)])
 	var g := OrbitWorld.load_level("res://assets/level/level3.json")
 	g.start()
 	g.lights = 1000000

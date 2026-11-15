@@ -68,9 +68,11 @@ func enter(data: Dictionary) -> void:
 	_clip.add_child(_stage)
 	view = OrbitView.new()
 	_stage.add_child(view)
+	view.string_base = Save.string_3
 	view.setup(world)
 	hud = OrbitHud.new()
 	add_child(hud)
+	hud.string_base = Save.string_3
 	hud.setup(world)
 	hud.pause_pressed.connect(pause_game)
 	world.leapt.connect(func() -> void:
