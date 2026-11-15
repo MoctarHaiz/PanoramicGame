@@ -2248,12 +2248,12 @@ func progress() -> float:
 ## added the arcs where he meets the bandits he can leap, 79 of 95 until round 10 added the arcs over the pools and
 ## the prizes behind the bandits, tools/level1_bobs.py; 84 of 104 until the level of 2026-11-13.)
 const BOBS_REACHABLE := 224
-## World 2's (the Moon Kingdom, tools/level2.py): 395 of its 411 (round 24 widened the islet after the first spring: 5
+## World 2's (the Moon Kingdom, tools/level2.py): 405 of its 421 (round 24 widened the islet after the first spring: 5
 ## more, all taken alive, tests/probes.gd --probe=bobs --from=222 --to=245), what one run can take: at each of the two bridges with a
 ## dive line under them (cols 163-177, 692-706) he takes the line along the bridge or, the rune left unlit, the 8 under
-## it, not both (2026-11-15, tests/probes.gd --probe=bobs --world=2: 402 taken, the 14 left are those under the bridges,
+## it, not both (2026-11-15, tests/probes.gd --probe=bobs --world=2: 405 taken, the 14 left are those under the bridges,
 ## as its bot lights each rune).
-const BOBS_REACHABLE_MOON := 402
+const BOBS_REACHABLE_MOON := 405
 
 
 ## (round 11, the blind judge of round 10: "have the enemy drop a burst of coins when hit") a bandit knocked out gives

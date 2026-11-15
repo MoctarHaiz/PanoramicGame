@@ -60,7 +60,9 @@ func update(scroll: float, delta: float) -> void:
 			if node and not node.has_meta(&"fading"):
 				_fade(node)
 			continue
-		if not sp.active or sp.x < view_from - 200.0 or sp.x > view_to + 200.0:
+		# (round 27) one not come in yet (the rules wake it at their 960-unit window's edge) waits at its place where a wide
+		# screen shows it: it had popped in two thirds across a phone's screen, and the camp fire's still showed no threat
+		if sp.x < view_from - 200.0 or sp.x > view_to + 200.0:
 			if node:
 				node.visible = false
 			continue
@@ -69,6 +71,8 @@ func update(scroll: float, delta: float) -> void:
 		node.visible = true
 		var x := lerpf(sp.prev_x, sp.x, a)
 		var y := lerpf(sp.prev_y, sp.y, a)
+		if not sp.active and sp.kind == Level.WISP:  # (where its wave starts from: no jump as it wakes)
+			y = sp.base_y + sin(World.WISP_FREQ + sp.phase) * World.WISP_WAVE
 		node.position = Vector2(x, y)
 		var t := _time + sp.phase
 		var body: Sprite2D = node.get_node(^"Body")
