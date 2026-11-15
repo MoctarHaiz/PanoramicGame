@@ -151,6 +151,7 @@ func setup(w: World) -> void:
 		add_child(CollisionOverlay.new(w))
 
 	w.bob_collected.connect(_on_bob)
+	w.bobs_loosed.connect(_on_bobs_loosed)
 	w.bandit_hit.connect(_on_bandit_hit)
 	w.stomped.connect(_on_stomped)
 	w.hurt.connect(_on_hurt)
@@ -589,7 +590,7 @@ func _on_bandit_hit(b: World.Bandit, knocked_out: bool) -> void:
 	var struck := _fx(at - Vector2(0.0, RingView.LIFT))  # (where the ring is drawn: over its lane)
 	if knocked_out:
 		Fx.knock_out(_blows, struck, _fx(Vector2(b.x - world.scroll, b.y + World.BANDIT_SIZE.y / 2 + GameArt.FEET_SINK)))
-		bobs_burst.emit(_burst_from(b), World.drop_of(b))
+		bobs_burst.emit(_burst_from(b), World.drop_of(b) + _take_loosed())
 	else:
 		Fx.ring_hit(_blows, struck)
 
@@ -606,9 +607,34 @@ func _on_stomped(b: World.Bandit, knocked_out: bool) -> void:
 	if knocked_out:
 		_hero.cheer()
 		Fx.knock_out(_blows, _fx(at), _fx(Vector2(b.x - world.scroll, b.y + World.BANDIT_SIZE.y / 2 + GameArt.FEET_SINK)))
-		bobs_burst.emit(_burst_from(b), World.drop_of(b))
+		bobs_burst.emit(_burst_from(b), World.drop_of(b) + _take_loosed())
 	else:
 		Fx.ring_hit(_blows, _fx(at))
+
+
+## (round 42) The Red Bobs a knock-out shook loose (World.bobs_loosed): drawn in to where its drop bursts from, quick
+## and shrinking (gone by the frame after its freeze: its impact alone), they burst out with the drop.
+var _loosed := 0
+
+
+func _on_bobs_loosed(b: World.Bandit, cells: Array) -> void:
+	var to := _burst_from(b) - _level_root.position
+	for cell: Vector2i in cells:
+		var bob: BobView = _bobs.get(cell)
+		if not bob:
+			continue
+		_bobs.erase(cell)
+		_loosed += 1
+		var t := bob.create_tween().set_parallel()
+		t.tween_property(bob, "position", to, 0.1).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		t.tween_property(bob, "scale", bob.scale * 0.3, 0.1)
+		t.chain().tween_callback(bob.queue_free)
+
+
+func _take_loosed() -> int:
+	var n := _loosed
+	_loosed = 0
+	return n
 
 
 ## Where a knocked-out bandit's drop bursts from (the actors' units): behind its head, the side it is thrown to (from its

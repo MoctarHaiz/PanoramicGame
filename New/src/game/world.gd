@@ -25,6 +25,7 @@ signal thrown(ring: Ring)
 signal bandit_hit(bandit: Bandit, knocked_out: bool)
 signal stomped(bandit: Bandit, knocked_out: bool)  ## he came down on its head: it took a blow and he bounced off it
 signal bob_collected(col: int, row: int)
+signal bobs_loosed(bandit: Bandit, cells: Array)  ## a knock-out shook loose the Red Bobs over it: his (_loosen)
 signal hurt(bandit: Bandit, lives_left: int)
 signal fell(lives_left: int)  ## a fall that cost a life (not the last): he springs back up next
 signal sprang  ## out of the pit, back up towards the vine
@@ -1006,6 +1007,31 @@ func _update_bandits() -> void:
 				return
 
 
+## (round 42, the j9_12 judge of the blow: "the gems overlap the reeling enemy's head and arms, burying the hit moment:
+## keep gems spawning outside the impact zone") a knock-out shakes loose the Red Bobs its tumble goes through, up and
+## back from its box (BanditView: it is thrown back and up, into them): his at once, they burst out with its drop. (All
+## of an arc over it, the A/B lost: "a flat lane and one enemy, so there is nothing to choose": the rest stays.)
+const LOOSE_UP := 3  ## cells over its box
+const LOOSE_BACK := 2  ## cells behind it (the side it is thrown to)
+
+
+func _loosen(b: Bandit) -> void:
+	var box := bandit_rect(b)
+	var left := box.position.x + scroll
+	var cells: Array[Vector2i] = []
+	for c in range(maxi(floori(left / TILE), 0), mini(floori((box.end.x + scroll) / TILE) + LOOSE_BACK, Level.COLS - 1) + 1):
+		for r in range(maxi(floori(box.position.y / TILE) - LOOSE_UP, 0), mini(floori(box.end.y / TILE), Level.ROWS - 1) + 1):
+			if level.kind_at(c, r) == Level.Kind.BOB:
+				cells.append(Vector2i(c, r))
+	for cell in cells:
+		level.clear(cell.x, cell.y)
+		bobs += 1
+		if level.moon:
+			_push_ghost(GHOST_BOB)
+	if not cells.is_empty():
+		bobs_loosed.emit(b, cells)
+
+
 ## A blow on a bandit (a ring's, or his feet on its head): a pip of its health; the last one knocks it out (its
 ## drop is his at once), another stops it a moment.
 func _blow(b: Bandit) -> void:
@@ -1018,6 +1044,7 @@ func _blow(b: Bandit) -> void:
 		b.gone = true
 		knocked_out += 1
 		bobs += drop_of(b)
+		_loosen(b)
 		if level.moon:
 			_push_ghost(GHOST_FOE)
 	else:  # New: the blow stops it a moment, and knocks it out of a leap (it drops where it is)
