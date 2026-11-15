@@ -318,6 +318,9 @@ func _make_start_card() -> Control:
 	var hand := Ui.bold_icon("hand-pointing-fill", 78, Color("fff1d6"), OrbitHud.INK)
 	hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(hand)
+	# how to play: three little pictures played in turn (not two lines of words)
+	var demo := WeaveDemo.new()
+	card.add_child(demo)
 	var clock := [0.0]
 	var goals := WeaverGoals.set_for(Save.goals_rank_3)
 	var mask := Save.goals_mask_3
@@ -332,25 +335,25 @@ func _make_start_card() -> Control:
 			var tip := hand.position + Vector2(hand.size.x * 0.42, 6.0)
 			card.draw_line(tip, tip + Vector2(0, 150.0 * lift), Color(1.0, 0.9, 0.6, 0.35 * hand.modulate.a), 10.0, true)
 		var f: Font = Ui.font_slant
-		var lines := [[tr("WORLD_STARS").to_upper(), 66, Color("ffd36b")],
-				[tr("W3_HINT_LEAP"), 30, Color("fff1d6")],
-				[tr("W3_HINT_WEAVE"), 30, Color("fff1d6")]]
-		var y := v.y * 0.27
-		var cx := v.x * 0.64
+		var y := v.y * 0.205
+		var cx := v.x * 0.665
 		# a soft dark pool under the words (they lie over the home stone and the sky)
-		card.draw_texture_rect_region(BeadArt.texture(), Rect2(Vector2(cx - 520.0, y - 150.0), Vector2(1040.0, 640.0)),
+		card.draw_texture_rect_region(BeadArt.texture(), Rect2(Vector2(cx - 560.0, y - 150.0), Vector2(1120.0, 720.0)),
 				Rect2(BeadArt.CELL, 0, BeadArt.CELL, BeadArt.CELL), Color(0.03, 0.02, 0.09, 0.55))
-		for l: Array in lines:
-			var size: int = l[1]
-			var text: String = l[0]
-			var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-			var a := 1.0
-			card.draw_string_outline(f, Vector2(cx - w * 0.5, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 14, Color(OrbitHud.INK, a))
-			card.draw_string(f, Vector2(cx - w * 0.5, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(l[2], a))
-			y += size * 1.35
-		go.position = Vector2(cx - go.size.x * 0.5, y - 6.0)
+		var title := tr("WORLD_STARS").to_upper()
+		var tw := f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 54).x
+		card.draw_string_outline(f, Vector2(cx - tw * 0.5, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 54, 14, OrbitHud.INK)
+		card.draw_string(f, Vector2(cx - tw * 0.5, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 54, Color("ffd36b"))
+		# the pictures: right of the hand by him, smaller on a narrow screen (an iPad) so they keep inside it
+		var lo := hand.position.x + hand.size.x + 10.0
+		var fit := minf(1.1, (v.x - 20.0 - lo) / demo.size.x)
+		var dw := demo.size.x * fit
+		demo.scale = Vector2.ONE * fit
+		demo.position = Vector2(clampf(cx - dw * 0.5, lo, v.x - 20.0 - dw), y + 20.0)
+		y += 20.0 + demo.size.y * fit + 12.0
+		go.position = Vector2(cx - go.size.x * 0.5, y)
 		# the weaver's rank and its three goals (a met one ticked)
-		y += 140.0
+		y += go.size.y + 38.0
 		var head := tr("W3_RANK").format([Save.goals_rank_3 + 1]).to_upper()
 		var hw := f.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
 		var hx := cx - (hw + 84.0) * 0.5
@@ -367,7 +370,7 @@ func _make_start_card() -> Control:
 			widest = maxf(widest, Ui.font_strong.get_string_size(WeaverGoals.text(g), HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x)
 		var gx := cx - (widest + 40.0) * 0.5
 		for k in 3:
-			y += 38.0
+			y += 34.0
 			WeaverGoals.draw_row(card, Vector2(gx, y), WeaverGoals.text(goals[k]), mask & (1 << k) != 0, 26))
 	card.set_process(true)
 	var t := Timer.new()

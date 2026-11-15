@@ -21,7 +21,7 @@ const LEAN_MAX := 0.6  ## ... at most (radians)
 
 var world: OrbitWorld
 var _sprite := Sprite2D.new()
-var _material := ShaderMaterial.new()
+var _material: ShaderMaterial
 var _units := 0.43478
 var _clock := 0.0
 var _run := 0.0
@@ -40,7 +40,15 @@ func _init() -> void:
 	_units = float(data.units_per_px)
 	_sprite.centered = false
 	_sprite.region_enabled = true
-	_material.shader = preload("res://src/game/actor.gdshader")
+	_material = _new_material()
+	_sprite.material = _material
+	add_child(_sprite)
+
+
+## His shader, set as in the other worlds (his light and ink; no rim).
+static func _new_material() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://src/game/actor.gdshader")
 	for p: Array in [[&"outline_colour", HeroView.LINE], [&"line_colour", HeroView.LINE],
 			[&"line_inside", HeroView.LINE_INSIDE], [&"shade_amount", HeroView.SHADE], [&"form_amount", HeroView.FORM],
 			[&"form_colour", HeroView.FORM_COLOUR], [&"form_px", HeroView.FORM_PX],
@@ -48,9 +56,36 @@ func _init() -> void:
 			[&"sil_in_px", HeroView.SIL_IN], [&"sil_out_px", HeroView.SIL_OUT], [&"skin_lift", HeroView.SKIN_LIFT],
 			[&"form_split", HeroView.FORM_SPLIT], [&"shade_colour", HeroView.SHADE_COLOUR],
 			[&"light_gain", HeroView.LIGHT_GAIN], [&"rim", 0.0], [&"back_rim", 0.0], [&"outline_px", 0.0]]:
-		_material.set_shader_parameter(p[0], p[1])
-	_sprite.material = _material
-	add_child(_sprite)
+		m.set_shader_parameter(p[0], p[1])
+	return m
+
+
+## A still of him for a picture (the start card's): `anim`'s frame `index`, `height` units tall, his feet at its
+## origin.
+static func figure(anim: StringName, index: int, height: float) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.region_enabled = true
+	s.centered = false
+	s.material = _new_material()
+	var f: Dictionary = HeroView.frames(anim)[index]
+	_fit(s, f)
+	s.scale = Vector2.ONE * float(HeroView.frames_data().units_per_px) * height / 150.0
+	return s
+
+
+## `s` showing frame `f` (its texture, region, feet at its origin, the shader told its box).
+static func _fit(s: Sprite2D, f: Dictionary) -> void:
+	var region: Array = f.region
+	var anchor_px := Vector2(float(f.origin[0]), float(f.origin[1]))  # (his feet, in the frame's own pixels)
+	s.texture = HeroView._pages[int(f.page)]
+	s.region_rect = Rect2(float(region[0]), float(region[1]), float(region[2]), float(region[3]))
+	s.offset = -anchor_px
+	var size := s.texture.get_size()
+	var m := s.material as ShaderMaterial
+	m.set_shader_parameter(&"region", Vector4(float(region[0]) / size.x, float(region[1]) / size.y,
+			float(region[2]) / size.x, float(region[3]) / size.y))
+	m.set_shader_parameter(&"figure_box", Vector4(-anchor_px.x, -anchor_px.y, float(region[2]), float(region[3])))
+	m.set_shader_parameter(&"bounce_scale", 2.0 / maxf(float(region[2]), 1.0))
 
 
 func threw() -> void:
@@ -158,18 +193,9 @@ func show_state(alpha: float, delta: float, phase: StringName) -> void:
 func _draw_frame(anim: StringName, index: int) -> void:
 	var frames := HeroView.frames(anim)
 	var f: Dictionary = frames[clampi(index, 0, frames.size() - 1)]
-	var region: Array = f.region
-	var anchor_px := Vector2(float(f.origin[0]), float(f.origin[1]))  # (his feet, in the frame's own pixels)
-	_sprite.texture = HeroView._pages[int(f.page)]
-	_sprite.region_rect = Rect2(float(region[0]), float(region[1]), float(region[2]), float(region[3]))
-	_sprite.offset = -anchor_px
+	_fit(_sprite, f)
 	_sprite.flip_h = false
 	scale = Vector2(_units * _face, _units) * _squash * SIZE
-	var size := _sprite.texture.get_size()
-	_material.set_shader_parameter(&"region", Vector4(float(region[0]) / size.x, float(region[1]) / size.y,
-			float(region[2]) / size.x, float(region[3]) / size.y))
-	_material.set_shader_parameter(&"figure_box", Vector4(-anchor_px.x, -anchor_px.y, float(region[2]), float(region[3])))
-	_material.set_shader_parameter(&"bounce_scale", 2.0 / maxf(float(region[2]), 1.0))
 	var flicker := world.mercy > 0.0 and fmod(world.mercy, 8.0 / 60.0) < 4.0 / 60.0
 	_material.set_shader_parameter(&"amount", 0.32 if flicker else 0.0)
 	_material.set_shader_parameter(&"tint", Color(1.0, 0.45, 0.35))
