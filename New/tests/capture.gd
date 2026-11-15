@@ -351,8 +351,11 @@ func _capture(device: String, shot: String) -> void:
 		"camp":  # (2026-11-15, not in the default list) he runs past a camp fire: it flares up, "Camp fire!"
 			await _start_game("camp")
 			await _wait_for(func() -> bool: return Nav.current.world.camp >= 0, 3.0)
-			# (j9_2: at 0.35 s "the only threat is cut off at the right edge": its notice still shows at 0.8 s)
-			await _wait(0.8)
+			# (j9_2: at 0.35 s "the only threat is cut off at the right edge": its notice still shows at 0.8 s; j9_9, at 0.8 s
+			# the bandit after the fire was knocked out and gone, the rings flying at nothing: "no enemy or hazard on screen,
+			# the two flying rings look like they're attacking the player": at 0.6 s it is whole in the frame, charging, its
+			# "!" and red pool, his ring on its way to it)
+			await _wait(0.6)
 		"continue":  # (not in the default list) a run caught past a camp fire: the panel's CONTINUE
 			await _start_game("camp")
 			var game: Node = Nav.current

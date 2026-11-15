@@ -304,7 +304,7 @@ func _camp_lit(i: int) -> void:
 	add_child(pill)
 	pill.reset_size()
 	var bar := _track.get_global_rect()
-	var top := bar.end.y + 4.0 - origin.y
+	var top := bar.end.y + 14.0 - origin.y  # (j9_9: "keep the CAMP FIRE! banner from touching the progress bar": it was 4)
 	pill.position = Vector2(bar.get_center().x - origin.x - pill.size.x / 2.0, top - 10.0)
 	pill.pivot_offset = pill.size / 2.0
 	pill.modulate.a = 0.0
