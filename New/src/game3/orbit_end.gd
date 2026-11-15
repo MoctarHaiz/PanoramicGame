@@ -7,6 +7,9 @@ extends Control
 ## WEAVER'S RANK: its three goals, each met this run ticked in turn, and RANK UP when all three are; under it the
 ## LONG THREAD: the run's star-beads strung on it, filling, the next pattern to win and how many beads to go, or the
 ## new pattern won (a narrow screen: the rank and its beads in the top corner, the beads to go under them).
+## A wide screen gives him the left: Panoramic himself, big, on a stone of his own: springing into his victory pose on
+## the Sun Gate's stone in its rays, or down on one knee on a moonlit stone (the judges: "the hero a sliver behind the
+## stars ... make the end card one big focal result"); the world's own figure of him is hidden meanwhile.
 
 const INK := Color("120a24")
 const GOLD := Color("ffd36b")
@@ -16,6 +19,9 @@ const GOALS_AT := 0.4 + STAR_STEP * 3.0 + 0.5  ## when the goals met this run st
 const GOAL_STEP := 0.4
 const WIDE := 1150.0  ## a screen this wide (units) has the goals beside the result
 const FILL := 1.0  ## seconds the run's beads take to be strung on the long thread
+const HERO_H := 255.0  ## his height on a wide screen's left
+const HERO_FPS := 14.0
+const PLINTH := 130.0  ## the radius of the stone he stands on
 
 var world: OrbitWorld
 var news := {}
@@ -29,6 +35,10 @@ var _new_goals: Array[int] = []  ## the goals this run met, in order
 var _goal_sounds := 0
 var _thread_at := 0.0  ## when the long thread starts to fill
 var _thread_sound := false
+var _hero: Sprite2D
+var _hero_base := 1.0
+var world_hero: CanvasItem  ## the world's figure of him (the screen sets it): hidden while he stands here
+var _stone_info := {}
 
 
 static func open(host: Control, w: OrbitWorld, found: Dictionary, home: Callable, again: Callable) -> OrbitEnd:
@@ -48,6 +58,11 @@ static func open(host: Control, w: OrbitWorld, found: Dictionary, home: Callable
 	e.mouse_filter = Control.MOUSE_FILTER_STOP
 	e.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # (BeadArt's beads)
 	host.add_child(e)
+	e._stone_info = (load(OrbitView.STONES_JSON) as JSON).data
+	e._hero = OrbitHero.figure(&"win" if e._won else &"crouch", 0, HERO_H)
+	e._hero_base = e._hero.scale.y
+	e._hero.visible = false
+	e.add_child(e._hero)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", 26)
 	var home_button := StarButton.make("", "house-fill", Vector2(92, 92))
@@ -72,7 +87,13 @@ static func open(host: Control, w: OrbitWorld, found: Dictionary, home: Callable
 func _process(delta: float) -> void:
 	_clock += delta
 	_row.size = _row.get_combined_minimum_size()
-	var mid := size.x * 0.33 if size.x >= WIDE else size.x * 0.5  # (under the result: the right is the goals')
+	var wide := size.x >= WIDE
+	var mid := size.x * 0.41 if wide else size.x * 0.5  # (under the result: the left is his, the right the goals')
+	_hero.visible = wide
+	if world_hero:
+		world_hero.visible = not wide
+	if wide:
+		_place_hero()
 	_row.position = Vector2(mid - _row.size.x * 0.5, size.y - 36.0 - _row.size.y)
 	var target := float(world.score)
 	if _clock > 0.4 + STAR_STEP * 3.0:
@@ -103,7 +124,9 @@ func _draw() -> void:
 			BeadArt.bead(self, p, 8.0, OrbitView.BEAD_TONES[(k / 2) % OrbitView.BEAD_TONES.size()])
 	var f: Font = Ui.font_slant
 	var wide := v.x >= WIDE
-	var cx := v.x * (0.33 if wide else 0.5)
+	var cx := v.x * (0.41 if wide else 0.5)
+	if wide:
+		_draw_plinth()
 	var title := TranslationServer.translate("W3_GATE_REACHED" if _won else "W3_NIGHT_TOOK")
 	_text(f, title, 64, Vector2(cx, v.y * 0.13), GOLD if _won else CREAM)
 	if news.has("goals"):
@@ -141,10 +164,11 @@ func _draw() -> void:
 		var a := TAU * k / 36.0 + _clock * 0.25
 		BeadArt.shiny(self, disc + Vector2.from_angle(a) * 64.0, 6.0, OrbitView.BEAD_TONES[k % OrbitView.BEAD_TONES.size()])
 	_text(f, str(int(round(_shown))), 50, disc + Vector2(0, 18), CREAM)
-	var line := "%d / %d %s     %d %s" % [world.beads_got, world.beads.size(), TranslationServer.translate("W3_BEADS"),
+	var gap := "    " if wide else "     "
+	var line := "%d / %d %s%s%d %s" % [world.beads_got, world.beads.size(), TranslationServer.translate("W3_BEADS"), gap,
 			world.knocked, TranslationServer.translate("W3_BANISHED")]
 	if world.best_streak >= 2:
-		line += "     " + TranslationServer.translate("W3_BEST_STREAK").format([world.best_streak])
+		line += gap + TranslationServer.translate("W3_BEST_STREAK").format([world.best_streak])
 	_text(Ui.font_strong, line, 24, disc + Vector2(0, 98), Color(CREAM, 0.85))
 	# how near he came: the way to the Sun Gate (a lost night), or the ancestors left asleep
 	if _clock > 0.4 + STAR_STEP * 3.0:
@@ -156,14 +180,15 @@ func _draw() -> void:
 			if was > got:
 				words = TranslationServer.translate("W3_WAY_BEST").format([int(got * 100.0), int(was * 100.0)])
 			_text(Ui.font_strong, words, 26, disc + Vector2(0, 130), Color(GOLD, k))
-			var x0 := cx - 300.0
-			var n := 40
+			var long := 460.0 if wide else 600.0
+			var x0 := cx - long * 0.5
+			var n := 32 if wide else 40
 			for j in n + 1:
 				var t := float(j) / n
-				var at := Vector2(x0 + t * 600.0, disc.y + 152.0)
+				var at := Vector2(x0 + t * long, disc.y + 152.0)
 				BeadArt.bead(self, at, 6.0, Color(Color(GOLD) if t <= got else Color(0.3, 0.26, 0.48), k))
 			if was > got:
-				var b := Vector2(x0 + was * 600.0, disc.y + 152.0)
+				var b := Vector2(x0 + was * long, disc.y + 152.0)
 				OrbitView._star(self, b, 15.0, 5.5, 4, Color(INK, k), 4.0)
 				OrbitView._star(self, b, 15.0, 5.5, 4, Color(CREAM, k), 0.0)
 		elif world.stars() < 3:
@@ -180,6 +205,43 @@ func _draw() -> void:
 		for j in 22:
 			BeadArt.shiny(self, at + Vector2.from_angle(TAU * j / 22.0 - _clock * 0.4) * r, 5.4 * (2.0 - k), Color(GOLD, k), 0.6 * k)
 		_text(f, TranslationServer.translate("NEW_BEST"), 22, at + Vector2(0, 8), Color(GOLD, k))
+
+
+## His feet on a wide screen: the left's middle, a stone's top under them.
+func _feet() -> Vector2:
+	return Vector2(size.x * 0.115, size.y - 36.0 - PLINTH * 0.42)
+
+
+## Him on the left: the win's drawings played once into his victory pose and held, breathing; or down on one knee.
+func _place_hero() -> void:
+	var anim := &"win" if _won else &"crouch"
+	var frames := HeroView.frames(anim)
+	var k := mini(int(_clock * HERO_FPS), frames.size() - 1) if _won else frames.size() - 1
+	OrbitHero._fit(_hero, frames[k])
+	var breath := 1.0 + 0.012 * sin(_clock * 2.4)
+	_hero.position = _feet()
+	_hero.scale = Vector2(_hero_base, _hero_base * breath)
+	_hero.modulate = Color(1, 1, 1) if _won else Color(0.86, 0.86, 0.95)
+
+
+## The stone he stands on: the Sun Gate's in its turning rays, or a moonlit one in the night.
+func _draw_plinth() -> void:
+	var feet := _feet()
+	var at := feet + Vector2(0, PLINTH * 0.97)
+	if _won:
+		for k in 16:
+			var a := TAU * k / 16.0 + _clock * 0.15
+			var r1 := PLINTH + 150.0 + 30.0 * sin(_clock * 2.0 + k)
+			draw_line(at + Vector2.from_angle(a) * (PLINTH + 20.0), at + Vector2.from_angle(a) * r1,
+					Color(1.0, 0.8, 0.35, 0.45), 9.0, true)
+	else:
+		BeadArt.glow(self, at, PLINTH * 2.2, Color(0.55, 0.62, 1.0, 0.22))
+	var info: Dictionary = _stone_info["beads" if _won else "moon"]
+	var reg: Array = info.region
+	var k := PLINTH / float(info.r)
+	var corner := at - Vector2(float(info.ball[0]), float(info.ball[1])) * k
+	draw_texture_rect_region(OrbitView.STONES_TEX, Rect2(corner, Vector2(float(reg[2]), float(reg[3])) * k),
+			Rect2(float(reg[0]), float(reg[1]), float(reg[2]), float(reg[3])), Color(1, 1, 1) if _won else Color(0.8, 0.8, 0.92))
 
 
 ## The weaver's rank: a panel `w` wide, its top middle at `top`: the rank and its three beads, the three goals (each

@@ -33,6 +33,8 @@ var _pops: Array = []  # [text, colour, size, born]
 var _chart_ancestors: PackedFloat32Array = []
 var hero_y := 0.5  ## where he is on the screen, a share of its height (the screen sets it): the moments keep off him
 var hero_at := Vector2.ZERO  ## ... and his middle, in this HUD's own units (the dive's prompt is beside him)
+var stage_at := Vector2.ZERO  ## where the world's origin is in this HUD's units, and its scale (the screen sets them)
+var stage_k := 1.0
 var _goals: Array = []  ## the weaver's three goals (WeaverGoals), and which are met: told the moment they are
 var goal_mask := 0
 var _goal_check := 0.0
@@ -55,6 +57,7 @@ var _coach := false  ## a new weaver (his long thread still short): one line at 
 var _coach_box := StyleBoxFlat.new()
 var _coach_shown := 0.0
 var _coach_key := ""
+var _coach_rect := Rect2()  ## where the line was drawn (it steps aside for him or a star-eater under it)
 
 
 func setup(w: OrbitWorld) -> void:
@@ -188,7 +191,7 @@ func _process(delta: float) -> void:
 	var key := _coach_line()
 	if key != "":
 		_coach_key = key
-	_coach_shown = move_toward(_coach_shown, 1.0 if key != "" else 0.0, delta * 4.0)
+	_coach_shown = move_toward(_coach_shown, 1.0 if key != "" else 0.0, delta * (4.0 if key != "" else 9.0))
 	var i := 0
 	while i < _pops.size():
 		if _clock - float(_pops[i][3]) > 1.6:
@@ -294,6 +297,7 @@ func _draw() -> void:
 	var hit := clampf(1.0 - (_clock - _hit_at) / 0.6, 0.0, 1.0)
 	if hit > 0.0:
 		_edges(Color(Color("ff2a3a"), 0.55 * hit), 140.0)
+	_draw_beasts_away(safe)
 	# a goal met: its own banner sliding up at the bottom, one at a time (not a third line of the moments, clear of them)
 	if not _banners.is_empty():
 		var B: Array = _banners[0]
@@ -327,6 +331,7 @@ func _draw() -> void:
 		var text := tr(_coach_key)
 		var tw := fc.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
 		var box := Rect2(get_rect().size.x * 0.5 - (tw + 84.0) * 0.5, safe.end.y - 74.0 + 20.0 * (1.0 - a), tw + 84.0, 54.0)
+		_coach_rect = box
 		_coach_box.bg_color = Color(INK, 0.86 * a)
 		_coach_box.border_color = Color(0.86, 0.92, 1.0, 0.7 * a)
 		draw_style_box(_coach_box, box)
@@ -373,12 +378,49 @@ func _draw() -> void:
 		row += float(p[2]) * 1.1
 
 
+## Each star-eater near him but out of the frame: a red arrowhead in a hot glow at the frame's edge, pointing at it
+## (the judges: "it sits half off-screen ... the threat can't be read at a glance").
+func _draw_beasts_away(safe: Rect2) -> void:
+	var inner := safe.grow_individual(-40.0, -120.0, -40.0, -50.0)
+	var mid := inner.get_center()
+	var frame := get_rect().grow(-30.0)
+	for b in world.beasts:
+		if not b.alive:
+			continue
+		var p := world.beast_at(b)
+		var far := p.distance_to(world.feet)
+		if far > 1300.0:
+			continue
+		var q := stage_at + p * stage_k
+		if frame.has_point(q):
+			continue
+		var d := q - mid
+		var t := minf(inner.size.x * 0.5 / maxf(absf(d.x), 0.001), inner.size.y * 0.5 / maxf(absf(d.y), 0.001))
+		var at := mid + d * minf(t, 1.0)
+		var dir := d.normalized()
+		var side := dir.orthogonal()
+		var near := 1.0 - clampf((far - 500.0) / 800.0, 0.0, 1.0)
+		var pulse := 1.0 + (0.18 if b.pounce else 0.08) * sin(_clock * (14.0 if b.pounce else 6.0))
+		BeadArt.glow(self, at, 70.0 * pulse, Color(OrbitView.HEAT, 0.5 + 0.4 * near))
+		var tip := at + dir * 30.0 * pulse
+		var tri := PackedVector2Array([tip, at - dir * 18.0 + side * 26.0 * pulse, at - dir * 18.0 - side * 26.0 * pulse])
+		draw_colored_polygon(PackedVector2Array([tip + dir * 7.0, at - dir * 24.0 + side * 34.0 * pulse,
+				at - dir * 24.0 - side * 34.0 * pulse]), Color(INK, 0.9))
+		draw_colored_polygon(tri, Color(OrbitView.DANGER, 0.6 + 0.4 * near))
+
+
 ## The new weaver's next step, as a string key ("" for none): leap on, come back onto the thread, close it; once he
 ## has woven, loop the sleeping stars.
 func _coach_line() -> String:
 	var w := world
 	if not _coach or w.state != OrbitWorld.State.RUNNING or not _banners.is_empty() or _dive_shown > 0.05:
 		return ""
+	var under := _coach_rect.grow(70.0)
+	if _coach_rect.has_area() and under.has_point(hero_at):
+		return ""
+	for b in w.beasts:
+		if b.alive and _coach_rect.has_area() and under.has_point(stage_at + w.beast_at(b) * stage_k):
+			return ""
 	var n := w.chain.size()
 	if n >= 3:
 		return "W3_COACH_3"

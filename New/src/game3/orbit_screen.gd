@@ -192,6 +192,8 @@ func _place_camera(delta: float) -> void:
 	_stage.position = v * 0.5 - _cam * k + jolt
 	hud.hero_y = (_stage.position.y + (feet.y + w.up.y * 60.0) * k) / v.y
 	hud.hero_at = _stage.position + (feet + w.up * 60.0) * k
+	hud.stage_at = _stage.position
+	hud.stage_k = k
 	_sky.position = -(v * 0.06) - Vector2(fposmod(_cam.x * SKY_DRIFT * k, v.x * 0.06), _cam.y * SKY_DRIFT * k * 0.3).clamp(Vector2.ZERO, v * 0.06)
 
 
@@ -496,7 +498,9 @@ func _show_end() -> void:
 	_results = true
 	hud.leave()
 	var news := Save.record_stars_run(world)
-	_overlay = OrbitEnd.open(self, world, news, _go_home, func() -> void: Nav.go(&"orbit"))
+	var end := OrbitEnd.open(self, world, news, _go_home, func() -> void: Nav.go(&"orbit"))
+	end.world_hero = view.hero
+	_overlay = end
 	_overlay.z_index = 20
 
 
