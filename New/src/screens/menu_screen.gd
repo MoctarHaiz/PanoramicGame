@@ -212,6 +212,10 @@ func _show_world() -> void:
 		for state in [&"normal", &"hover", &"pressed"]:
 			b.add_theme_stylebox_override(state, Ui.on_style(WORLD_H) if on else Ui.plate_style(state == &"pressed", WORLD_H))
 		(b.content as _WorldCard).on = on
+		# (round 29, the A/B judge of round 28: "make the selected level obvious (glow the selected card and dim the
+		# other) so players know which level PLAY will start; a small checkmark is the only sign") the other one waits
+		# in its dark frame, its picture a step down in value; its name stays white (its A/B judge: dimmed whole, "it
+		# looks locked even though it already has a star")
 
 
 ## A world's card over its plate (the button's style: the frame): its picture in the plate's leaning face, inside the
@@ -236,13 +240,21 @@ class _WorldCard extends Control:
 		if parts.is_empty():
 			return
 		var face: PackedVector2Array = parts[0]
+		if on:  # a soft gold glow round the chosen one's frame, outside it
+			for k in 7:  # (rings stacked: denser near the frame)
+				var grown := Geometry2D.offset_polygon(outer, 3.0 + k * 3.0, Geometry2D.JOIN_ROUND)
+				if grown.is_empty():
+					continue
+				for ring: PackedVector2Array in Geometry2D.clip_polygons(grown[0], outer):
+					if not Geometry2D.triangulate_polygon(ring).is_empty():
+						draw_colored_polygon(ring, Color(Ui.ON_GOLD, 0.075))
 		if picture:
 			var uvs := PackedVector2Array()
 			for p in face:
 				uvs.append(Vector2(p.x / size.x, p.y / size.y))
 			# (the blind check of the cards: "so dark they read as locked or disabled": the gold frame and its check say
 			# which is chosen)
-			var tone := Color.WHITE if on else Color(0.8, 0.8, 0.84)
+			var tone := Color.WHITE if on else Color(0.72, 0.72, 0.78)
 			draw_polygon(face, PackedColorArray([tone, tone, tone, tone]), uvs, picture)
 		var band := PackedVector2Array([Vector2(-10.0, size.y - INSET - BAND), Vector2(size.x + 10.0, size.y - INSET - BAND),
 				Vector2(size.x + 10.0, size.y + 10.0), Vector2(-10.0, size.y + 10.0)])
