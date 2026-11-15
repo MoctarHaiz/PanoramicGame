@@ -199,10 +199,13 @@ isle(229, 238)
 # (round 27, the j9_10 judge of the camp fire's spring: "add a threat on the next platform beside the coin row, with a
 # higher coin line for risk/reward") a wisp comes at him over the islet from past its end: his ring's line to it clear,
 # the line at his shins, an arc over where it meets him (his whole spring flight to see it and throw)
-bobs(230, 233, 11)
+# (round 47, its blind A/B: "give the second gap two real routes, a safe low line of coins and a high, bigger-value arc
+# that brushes the ghost's path, instead of one coin arc that the ghost simply cuts through") the shin line runs on under
+# the arc to the islet's end: ring the wisp and run on low, or leap it high (its bush moved off the line)
+bobs(230, 238, 11)
 wisp(243, 8)
 curve([(234, 7), (237, 4), (240, 7)])
-deco(236, BUSH)
+deco(229, BUSH)
 shoal(244, 13, 4)
 pike(262, 17)  # in the deep: it lunges along its depth when he comes level with it
 curve([(251, 15), (254, 13), (260, 13)])  # over the pike, out of its sight (it sees him within 70 units of its depth)
