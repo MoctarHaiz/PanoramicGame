@@ -43,7 +43,17 @@ func _init(first_run: bool) -> void:
 			moves.add_child(item)
 		strip.add_child(moves)
 		box.add_child(strip)
-	# the call to action: bold display letters on a slim pill of dark glass, a hand tapping beside them
+	box.add_child(tap_pill(tr("TAP_TO_START")))  # the call to action
+	box.modulate.a = 0.0
+	box.create_tween().tween_property(box, "modulate:a", 1.0, 0.3).set_delay(0.2)
+	resized.connect(_fit.bind(box))
+	box.minimum_size_changed.connect(_fit.bind(box))
+
+
+## The call to action's pill: bold display letters (cream to gold, an ink outline and depth) on a slim pill of dark
+## glass with a gold line, a hand tapping beside the words with its ripples (never over them), the words beating like
+## the Play button. Also the arrival home's "Tap to continue" (ArrivalCard).
+static func tap_pill(text: String, font_px := 36) -> Control:
 	var halo := Control.new()
 	halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	halo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -54,19 +64,18 @@ func _init(first_run: bool) -> void:
 	go_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	go_row.add_theme_constant_override(&"separation", 2)
 	go_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var go := Ui.display_text(tr("TAP_TO_START"), 36, Color("fffbe6"), Color("2a0c04"), Color("ffc33a"))
+	var go := Ui.display_text(text, font_px, Color("fffbe6"), Color("2a0c04"), Color("ffc33a"))
 	go.outline_width = 5.0
 	go.depth = 3.0
 	go.shadow = Color(0, 0, 0, 0)
 	go.refresh()
 	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	go_row.add_child(go)
-	var hand := Gesture.new(Gesture.Kind.TAP, 48.0, true)  # a finger tapping, its ripples
+	var hand := Gesture.new(Gesture.Kind.TAP, 48.0 * font_px / 36.0, true)  # a finger tapping, its ripples
 	hand.badge = false
 	hand.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	go_row.add_child(hand)
 	halo.add_child(go_row)
-	box.add_child(halo)
 	var hold := func() -> void:
 		var need := go_row.get_combined_minimum_size()
 		var whole := need + PILL_PAD * 2.0
@@ -87,10 +96,7 @@ func _init(first_run: bool) -> void:
 		t.tween_property(go_row, "scale", Vector2.ONE * 1.03, 0.14).set_trans(Tween.TRANS_SINE)
 		t.tween_property(go_row, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_SINE)
 		t.tween_interval(0.66)
-	box.modulate.a = 0.0
-	box.create_tween().tween_property(box, "modulate:a", 1.0, 0.3).set_delay(0.2)
-	resized.connect(_fit.bind(box))
-	box.minimum_size_changed.connect(_fit.bind(box))
+	return halo
 
 
 ## Centres it across, its foot at the safe area's foot (FOOT), shrunk to fit a narrow screen (a tablet,

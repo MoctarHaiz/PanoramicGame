@@ -53,6 +53,7 @@ MOVE_LET_GO,Let go,Lâcher
 MOVE_STEP,Step,Avancer
 MOVE_THROW,Throw,Lancer
 TAP_TO_START,Tap to start,Touche pour commencer
+TAP_TO_CONTINUE,Tap to continue,Touche pour continuer
 MENU_SUBTITLE,The adventures of Panoramic,Les aventures de Panoramic
 LANGUAGE_NAME,English,Français
 VERSION,Version %s,Version %s

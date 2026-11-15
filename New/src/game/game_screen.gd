@@ -113,6 +113,7 @@ var _end_wait := 0.0  # seconds of World.end_time before the panel
 ## Before the first touch the world waits (the 2017 "Ready" state): the start card shows the moves.
 var _ready_to_start := true
 var _start_card: Control
+var _arrival: Control  ## his arrival home: its title, its tally and "Tap to continue" (ArrivalCard)
 var _tutorial: Tutorial  # the first run's lessons (Tutorial), while some are left
 var _overlay: Control
 var _clock := 0.0
@@ -978,6 +979,9 @@ func _on_won() -> void:
 	Audio.play_sfx(&"door")
 	Audio.stinger(&"win")
 	hud.leave()  # the picture is his arrival
+	_arrival = ArrivalCard.new(world)  # and what it says: home, the Red Bobs he brought, a tap goes on
+	_arrival.z_index = OVERLAY_Z - 1
+	add_child(_arrival)
 	var door := Vector2(HomeView.DOOR_RIGHT - 40.0, HomeView.GROUND - 70.0) * 2.0  # its middle (effects units)
 	Fx.home_glow(view.fx, door + Vector2(0.0, 40.0))
 	_end_run(World.HOME_TIME)
@@ -1088,7 +1092,7 @@ func _show_results(news: Dictionary) -> void:
 	hud.leave()
 	Services.ads.show_banner(true)
 	_overlay = ResultsPanel.open(self, world, news, _go_home, _play_again,
-			func() -> void: Services.share.share_run(world.bobs, world.stars()), [hud, _fliers, view.fx, _tutorial, _start_card],
+			func() -> void: Services.share.share_run(world.bobs, world.stars()), [hud, _fliers, view.fx, _tutorial, _start_card, _arrival],
 			_go_on if world.camp_world != null else Callable())
 	_overlay.z_index = OVERLAY_Z
 	(_overlay as GamePanel).hide_when_covered([_clip, _below])  # New (UX): the world is not drawn under its picture
