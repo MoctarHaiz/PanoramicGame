@@ -17,6 +17,8 @@ const ISLE_TINT := Vector2(0.7, 0.95)  ## the water's tint over an island's rock
 ## runs on in front of the island, its surface line and all (world 2's blind rounds: "a flat, repeating stone-wall
 ## cross-section", then "the bottom half is a flat, empty block of stone wall": the rock is under the water now, its line
 ## at the lake's own height: "its water line is 30px lower than the main water")
+const CRAG_W := 200.0  ## (round 30) an island this wide or wider has its flanks under the lake broken into a crag
+## (terrain.gdshader; lake_front.gdshader's tint follows it)
 const LIGHT := Color(0.55, 0.86, 1.0, 0.24)  ## the water lit round him as he swims (behind him: he stands out of the deep)
 const LIGHT_SIZE := Vector2(230.0, 150.0)
 
@@ -62,7 +64,8 @@ func _init(w: World) -> void:
 			while c <= last and w.level.lake_row(c) < 0:
 				c += 1
 			_add_rect(front, isle * Level.TILE, c * Level.TILE, surface, preload("res://src/game/lake_front.gdshader"), {
-				"soft_top": ISLE_LIGHT, "tint_top": ISLE_TINT.x, "tint_bed": ISLE_TINT.y, "tint": Color(0.05, 0.13, 0.24)})
+				"soft_top": ISLE_LIGHT, "tint_top": ISLE_TINT.x, "tint_bed": ISLE_TINT.y, "tint": Color(0.05, 0.13, 0.24),
+				"crag": 1.0 if (c - isle) * Level.TILE >= CRAG_W else 0.0})
 			_spans.append([isle * Level.TILE, c * Level.TILE, surface])
 			continue
 		var start := c
@@ -97,6 +100,7 @@ func _add_rect(parent: Node, x0: float, x1: float, top: float, shader: Shader, p
 	m.shader = shader
 	m.set_shader_parameter(&"rect_size", rect.size)
 	m.set_shader_parameter(&"x_offset", rect.position.x)
+	m.set_shader_parameter(&"y_offset", rect.position.y)
 	m.set_shader_parameter(&"top_pad", TOP_PAD)
 	for k: String in params:
 		m.set_shader_parameter(k, params[k])

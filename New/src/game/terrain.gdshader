@@ -347,6 +347,21 @@ void fragment() {
 		erode = (cells.g < 0.5 ? 1.0 - smoothstep(el - 0.6, el + 0.6, from_left) : 0.0);
 		erode = max(erode, cells.b < 0.5 ? 1.0 - smoothstep(er - 0.6, er + 0.6, from_right) : 0.0);
 	}
+	// round 30 (world 2; the j9_10 and j9_11 judges in its camp, game and climb shots: "flat rectangles with straight
+	// vertical cliff faces and a repeating stone texture, so they look like greybox blocks"): a wide island's flanks
+	// under the lake (row 12, y 384) broken into rock, chunky bulges and notches deeper on down (a crag standing in the
+	// lake, not a box), its new edge inked; its stone kept whole (round 26's faded, see-through foot lost: "a flat,
+	// empty dark block")
+	float crag = 0.0;  // (round 30) on a world 2 island's flank under the lake: how near its broken edge
+	if (moon > 0.0 && width >= 200.0 && level_pos.y > 390.0) {
+		float grow = smoothstep(390.0, 470.0, level_pos.y);
+		float wx = level_pos.x - from_left;  // (one pattern a side of each island)
+		float el = (0.1 + 0.6 * noise(level_pos.y * 0.013 + wx * 0.031) + 0.3 * noise(level_pos.y * 0.06 + wx * 0.05 + 9.0)) * 64.0 * grow;
+		float er = (0.1 + 0.6 * noise(level_pos.y * 0.015 + wx * 0.027 + 40.0) + 0.3 * noise(level_pos.y * 0.07 + wx * 0.05 + 3.0)) * 64.0 * grow;
+		side_d = min(from_left - el, from_right - er);
+		erode = max(1.0 - smoothstep(el - 0.6, el + 0.6, from_left), 1.0 - smoothstep(er - 0.6, er + 0.6, from_right));
+		crag = 1.0 - smoothstep(0.0, 30.0, side_d);
+	}
 	// round 20 (the judges, j16: "a flat beige box with ruled brick lines, no AO under the grass cap: the
 	// cheapest-looking object on screen"): a narrow wall standing on the ground is a carved sandstone pillar:
 	// a few big blocks down it, each cut across in big planes lit from the upper left (a bright face, two mid
@@ -549,6 +564,7 @@ void fragment() {
 	// round 12: the low sun warms the sun side's edge further in (a pillar's left face)
 	float warm_edge = (1.0 - smoothstep(5.0, 13.0, lit_d)) * step(lit_d, 98.0) * (1.0 - edge_line) * (1.0 - sun_edge) * narrow;
 	c = mix(c, min(c * vec3(1.22, 1.08, 0.92) + rim_colour * 0.06, vec3(1.0)), warm_edge * 0.75 * (1.0 - 0.6 * pillar_k));
+	c *= 1.0 - 0.35 * crag;  // (round 30: an island's crag rounds into the dark at its flanks)
 	ink = max(ink, edge_line);  // (round 22: the pillar inked as fully as the characters)
 	c = mix(c, outline_colour, ink * 0.92);
 	// round 5: a ledge's underside in a wavy line (it was flat as a box), inked

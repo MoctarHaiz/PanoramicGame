@@ -13,6 +13,21 @@ uniform vec4 silver : source_color = vec4(0.8, 0.9, 0.98, 1.0);
 uniform vec4 ink : source_color = vec4(0.04, 0.07, 0.11, 1.0);
 uniform bool line_on = true;  // its surface drawn (not over an island's rock: its tint only)
 uniform float soft_top = 0.0;  // units its tint takes to come in from its top (with line_on: from the lake's light tint)
+// (round 30) over a wide island's rock: its flanks broken into a crag as terrain.gdshader breaks them (the same
+// profile), the water where the rock is cut away in the lake's own tint (the island's deeper one there drew a ghost of
+// the old box round the crag)
+uniform float crag = 0.0;
+uniform float y_offset = 0.0;  // level y of the rect's top
+
+float hash(float n) {
+	return fract(sin(n * 127.1) * 43758.5453);
+}
+
+float noise(float x) {
+	float i = floor(x);
+	float f = fract(x);
+	return mix(hash(i), hash(i + 1.0), f * f * (3.0 - 2.0 * f));
+}
 
 void fragment() {
 	vec2 u = UV * rect_size;
@@ -26,6 +41,15 @@ void fragment() {
 		float a = mix(tint_top, tint_bed, smoothstep(0.0, rect_size.y - top_pad, d));
 		if (line_on && soft_top > 0.0) {  // (over an island's rock: the lake's light tint at first, its own deeper down)
 			a = mix(0.14, a, smoothstep(0.0, soft_top, d));
+		}
+		if (crag > 0.0) {  // (terrain.gdshader's crag: keep the two the same)
+			float ly = y_offset + u.y;
+			float grow = smoothstep(390.0, 470.0, ly);
+			float wx = x_offset;
+			float el = (0.1 + 0.6 * noise(ly * 0.013 + wx * 0.031) + 0.3 * noise(ly * 0.06 + wx * 0.05 + 9.0)) * 64.0 * grow;
+			float er = (0.1 + 0.6 * noise(ly * 0.015 + wx * 0.027 + 40.0) + 0.3 * noise(ly * 0.07 + wx * 0.05 + 3.0)) * 64.0 * grow;
+			float open_k = max(1.0 - smoothstep(el - 0.6, el + 0.6, u.x), 1.0 - smoothstep(er - 0.6, er + 0.6, rect_size.x - u.x));
+			a = mix(a, mix(0.14, 0.42, smoothstep(0.0, rect_size.y - top_pad, d)), open_k);
 		}
 		vec4 col = vec4(tint.rgb, a);
 		if (line_on) {
