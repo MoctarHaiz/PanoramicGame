@@ -12,7 +12,8 @@ extends Node2D
 ## along the arc, a squash and dust as it lands), its fighting stance while it holds a bank as a guard (turning
 ## to watch him once he is past), stopped on its heels by a ring. As it closes on Panoramic it
 ## draws its fist back and punches (the rules' reach in front of it), so the blow is seen coming. A ring
-## makes it flash white and recoil; after the first one it runs dazed (rocking, stars circling its head).
+## makes it flash white and recoil; after the first one it runs dazed (rocking, stars circling its head) for DAZE_TIME,
+## then comes on again with its threat shown.
 ## The second knocks it out (the redesign, 2026-11-12, with the user's yes; the blind judges, four rounds: "the grey
 ## glaze reads as a fade bug; show a full-colour recoil, a knockback, a burst in the ring's colours"): frozen a
 ## moment on the blow in its recoil, then thrown back off its feet in its own colours, turning over backward along a
@@ -40,6 +41,12 @@ const KO_POOF := 0.12  ## seconds, the flight's last: it shrinks into its puff
 const KO_SPARKS: Array[Color] = [Color("ffffff"), Color("6cc4ff"), Color("e82808"), Color("ffd36b")]
 const HIT_TIME := 0.2  ## seconds the first ring's recoil shows
 const DAZE_ROCK := 0.08  ## radians it rocks on its feet while dazed
+## (round 19) seconds (the world's clock) a blow it survives leaves it dazed: stars, rocking, a slower run, no threat
+## shown; then it shakes it off, a "!" pops over its head and it charges again, its red pool and its punch back (it can
+## still take a life: the blind judges of j9_9, of the fights, a struck bandit coming on with its stars and no tell: "the
+## bandit is dazed, so there's no danger and no decision, just a free hit"; "show the enemy mid-charge with an attack
+## telegraph"). Its health bar stays: it is hurt, and angry.
+const DAZE_TIME := 1.0
 ## Once it has struck him it can't again: it vaults over him (drawn only) instead of running
 ## through his body.
 const VAULT_TIME := 0.46  ## seconds
@@ -145,6 +152,7 @@ var _blow := 0.0  # the blow's light on it, 1 to 0 (bandit.gdshader's blow)
 var _jolt := 0.0  # units pushed back by the last ring, springing to 0
 var _squash := Vector2.ONE
 var _stars := 0.0  # 0..1: dazed stars showing
+var _daze := 0.0  # seconds of its daze left (DAZE_TIME)
 var _star_turn := 0.0
 var _hit_left := 0.0  # seconds of the recoil still to show
 var _grounded := true
@@ -372,6 +380,7 @@ func hit(knocked_out: bool, at: Vector2) -> void:
 		queue_redraw()
 	else:
 		_hit_left = HIT_TIME
+		_daze = DAZE_TIME
 		_jolt = 16.0  # (2026-11-10: the rules stop it now, World.STAGGER_TICKS: thrown back on its heels)
 		_show(int(_d.hit))
 
@@ -396,7 +405,12 @@ func _process(delta: float) -> void:
 	_blow = maxf(_blow - dt / BLOW_TIME, 0.0)
 	_jolt = lerpf(_jolt, 0.0, 1.0 - exp(-dt * 16.0))
 	_squash = _squash.lerp(Vector2.ONE, 1.0 - exp(-dt * 13.0))
-	_stars = move_toward(_stars, 1.0 if bandit.hurt else 0.0, dt * 4.0)
+	if _daze > 0.0:
+		_daze = maxf(_daze - dt, 0.0)
+		if _daze <= 0.0 and bandit.active and not bandit.stomped and bandit.health > 0:  # it shakes it off: on him again
+			_spot = SPOT_TIME
+			_squash = Vector2(0.9, 1.12)
+	_stars = move_toward(_stars, 1.0 if _daze > 0.0 else 0.0, dt * 4.0)
 	_pips = move_toward(_pips, 1.0 if bandit.health < _pip_max else 0.0, delta / PIP_IN)
 	_pip_pop = maxf(_pip_pop - delta / PIP_POP, 0.0)
 	if _pip_pop <= 0.0:
@@ -426,9 +440,9 @@ func _process(delta: float) -> void:
 				frame = int(_d.hit)
 	else:
 		# dazed, it runs a little slower and rocks on its feet
-		_run = fposmod(_run + dt * float(_d.run_fps) / float(KIND_SCALE[kind]) * _stride * (0.85 if bandit.hurt else 1.0), _run_frames)
+		_run = fposmod(_run + dt * float(_d.run_fps) / float(KIND_SCALE[kind]) * _stride * (0.85 if _daze > 0.0 else 1.0), _run_frames)
 		frame = int(_d.run) + int(_run)
-		if bandit.hurt:
+		if _daze > 0.0:
 			rock = DAZE_ROCK * sin(_star_turn * 0.8)
 		if not _grounded:  # in the air (a leap over a pool or a ring, onto a wall, off a ledge): its jump
 			frame = _jump_frame()
@@ -547,7 +561,7 @@ func afterimage() -> Node2D:
 ## The frame of the punch (0: drawn back, 1: thrown) over gameplay's strike() (its last
 ## World.STRIKE_TICKS before the fist reaches him), or -1. Once it has struck, it vaults and runs on.
 func _swing_frame() -> int:
-	if bandit.hurt or not bandit.active or bandit.touched_hero or world.state != World.State.RUNNING:
+	if _daze > 0.0 or not bandit.active or bandit.touched_hero or world.state != World.State.RUNNING:
 		return -1
 	var k := world.strike(bandit)
 	if k < 0.0:
@@ -612,7 +626,7 @@ const DANGER := Color(1.0, 0.16, 0.1)
 
 
 func _danger() -> float:
-	if _ko or bandit.hurt or bandit.health <= 0 or bandit.touched_hero or not bandit.active or not _grounded:
+	if _ko or _daze > 0.0 or bandit.stomped or bandit.health <= 0 or bandit.touched_hero or not bandit.active or not _grounded:
 		return 0.0
 	if world.state != World.State.RUNNING:
 		return 0.0
@@ -635,11 +649,13 @@ func _draw_danger() -> void:
 	var rx := SHADOW_WIDTH * (0.8 if bandit.strong else 0.7)
 	var c := Vector2(SHADOW_SHIFT * 0.4, -2.0)
 	var pool := _ellipse(c, rx, rx * 0.24)
-	_ground_shadow.draw_colored_polygon(pool, Color(DANGER, (0.3 + 0.25 * beat) * k))
+	_ground_shadow.draw_colored_polygon(pool, Color(DANGER, (0.22 + 0.2 * beat) * k))
+	# (round 19, its blind judge: the ring "the brightest thing on screen": "make it thinner, see-through and pulsing")
 	var closing := _ellipse(c, rx * lerpf(2.0, 1.05, k), rx * lerpf(2.0, 1.05, k) * 0.24)
 	closing.append(closing[0])
-	_ground_shadow.draw_polyline(closing, Color(DANGER.darkened(0.4), 0.7 * k), 7.0, true)
-	_ground_shadow.draw_polyline(closing, Color(DANGER.lightened(0.15), 0.95 * k), 4.0, true)
+	var seen := (0.45 + 0.35 * beat) * k
+	_ground_shadow.draw_polyline(closing, Color(DANGER.darkened(0.45), 0.6 * seen), 4.5, true)
+	_ground_shadow.draw_polyline(closing, Color(DANGER, seen), 2.2, true)
 
 
 func _ellipse(c: Vector2, rx: float, ry: float) -> PackedVector2Array:
