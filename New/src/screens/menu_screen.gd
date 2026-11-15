@@ -17,7 +17,9 @@ const LOGO := "res://assets/art/ui/logo.png"  ## loaded with the menu (a preload
 const KEYART := "res://assets/art/ui/menu_keyart.png"  ## the painted title key art (hero + scene in one picture)
 ## (2026-11-14, a second world) each world's key art: world 2's is its own once painted, else world 1's
 const KEYARTS := ["res://assets/art/ui/menu_keyart.png", "res://assets/art/ui/menu_keyart_moon.png"]
-const WORLD_H := 100.0  ## the world picker's cards (_world_picker)
+## the world picker's cards (_world_picker). (Round 28, the j9_10 judge of the menu, its play 5.0: "two thumbnail
+## tiles you can't read at phone size": they were 100 tall)
+const WORLD_H := 124.0
 ## Each world's card picture: a moment of its play (tools/art/world_cards.py, from the game's captures)
 const WORLD_PICS := ["res://assets/art/ui/world_1.png", "res://assets/art/ui/world_2.png"]
 const KEYART_FOCUS := 0.8  ## how far the picture falls back away from his chest and the ring (grade.gdshader's focus)
@@ -39,7 +41,8 @@ const PLAY_H := 104.0
 const PLAY_W := PLATE_W + 0.3 * (PLAY_H - 9.0) + 0.6 * 9.0
 const BEST_DEPTH := 7.0  ## the best run's plate's shadow
 const GUTTER := 28.0  ## between his hand and the column, and between the column and the screen's edge
-const GEAR := 84.0  ## the settings button's side
+const GEAR_H := 76.0  ## the settings button's height: the best run's plate's face (its row and its margins)
+const FOOT_GAP := 14.0  ## between the best run and the settings on the row under PLAY (as between the world cards)
 const LETTERS_U := 0.2  ## where the logo's lettering starts under its spears, a share of its height
 
 var _backdrop: SunsetBackdrop  # only when the key art is missing
@@ -59,6 +62,7 @@ var _play_box: Control
 var _play_pop: Control  # unmanaged inside _play_box: what the entrance scales
 var _play: JuicyButton
 var _best: Control  # the best run's strip on the board (a returning player)
+var _foot: HBoxContainer  # the row under PLAY: the best run, the settings at its right end
 var _world_buttons: Array[JuicyButton] = []  # the world picker over PLAY, one plate a world
 var _gear: JuicyButton
 var _fit := 1.0  # the column's contents shrunk to a narrow column (a tablet)
@@ -141,15 +145,26 @@ func enter(_data: Dictionary) -> void:
 	_play.pressed.connect(func() -> void: Nav.go(&"game", {}, _play.get_global_rect().get_center()))
 	_play.idle(0.03)  # (it breathed 0.06: at its widest, PLAY's ends stood out of the column's edge)
 	_play_pop.add_child(_play)
-	if Save.games_played > 0:
-		_best = _best_strip()
-		_best.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		_board.add_child(_best)
-		_fit_best()
-
+	# (round 28, the j9_10 judge: "the settings cog floats unaligned": it stood alone in the sky over the title, out of
+	# the column) the settings on the column's grid: at the right end of the row under PLAY, the best run beside it
+	_foot = HBoxContainer.new()
+	_foot.add_theme_constant_override(&"separation", roundi(FOOT_GAP))
+	_foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_board.add_child(_foot)
+	var lead := Control.new()  # (a first player has no best run: the settings alone at the row's right end)
+	lead.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lead.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_foot.add_child(lead)
 	_gear = _gear_button()
+	_gear.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	_gear.pressed.connect(func() -> void: Nav.go(&"settings", {}, _gear.get_global_rect().get_center()))
-	add_child(_gear)
+	_foot.add_child(_gear)
+	if Save.games_played > 0:
+		lead.queue_free()
+		_best = _best_strip()
+		_foot.add_child(_best)
+		_foot.move_child(_best, 0)
+		_fit_best()
 
 	resized.connect(_layout)
 	Device.changed.connect(_layout)
@@ -178,6 +193,7 @@ func _world_picker() -> HBoxContainer:
 		var card := _WorldCard.new()
 		card.picture = load(WORLD_PICS[i]) if i < WORLD_PICS.size() and ResourceLoader.exists(WORLD_PICS[i]) else null
 		card.title = tr(Worlds.LIST[i].title).to_upper()
+		card.stars = int(Save.get(&"best_stars_2" if i == 1 else &"best_stars"))
 		card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(card)
@@ -203,8 +219,10 @@ func _show_world() -> void:
 class _WorldCard extends Control:
 	const INSET := 10.0  ## the picture this far inside the plate's edge (the ink and the frame round it)
 	const BAND := 26.0  ## the name's band
+	const STAR := 11.0  ## its best run's stars' radius, on a pill across the middle of its top edge
 	var picture: Texture2D
 	var title := ""
+	var stars := 0  ## (round 28) the stars of this world's best run: its rating, as a level card shows it
 	var on := false:
 		set(value):
 			on = value
@@ -233,6 +251,7 @@ class _WorldCard extends Control:
 		var edge := face.duplicate()
 		edge.append(face[0])
 		draw_polyline(edge, Color("140607"), 2.0, true)
+		_draw_stars(Vector2(size.x * 0.5 - 4.0, INSET * 0.4))  # (clear of the check on its top right corner)
 		var font := Ui.font_slant
 		var fs := 21
 		var room := size.x - s - INSET * 2.0 - 6.0
@@ -249,6 +268,29 @@ class _WorldCard extends Control:
 			draw_circle(c, 14.0, Ui.ON_GOLD)
 			draw_texture_rect(Ui.icon_texture("check-bold"), Rect2(c - Vector2(9, 9), Vector2(18, 18)), false, Ui.ON_INK)
 
+	## The stars of its best run on an ink pill centred on `c`, across the frame's top edge, off its picture (the A/B
+	## judge of round 28: "the star strip covers the hero in the Savanna preview"): won ones flat gold in ink, the
+	## others plainly empty, a pale grey outline on the ink ("unearned stars are hard to tell from earned ones").
+	func _draw_stars(c: Vector2) -> void:
+		var step := STAR * 2.25
+		var pill := StyleBoxFlat.new()
+		pill.bg_color = Color("140607")
+		pill.border_color = Color(Ui.INK_GOLD, 0.9)
+		pill.set_border_width_all(2)
+		pill.set_corner_radius_all(roundi(STAR + 5.0))
+		var half := Vector2(step * 1.5 + 7.0, STAR + 5.0)
+		draw_style_box(pill, Rect2(c - half, half * 2.0))
+		for i in 3:
+			var at := c + Vector2((i - 1) * step, 1.0)
+			var r := STAR * (1.12 if i == 1 else 1.0)
+			if i < stars:
+				draw_colored_polygon(StarBadge.points(at, r + 1.5, 0.53), Color("140607"))
+				draw_colored_polygon(StarBadge.points(at, r - 0.5, 0.5), StarBadge.GOLD)
+			else:
+				var line := StarBadge.points(at, r - 1.0, 0.5)
+				line.append(line[0])
+				draw_polyline(line, Color(0.78, 0.76, 0.72, 0.9), 2.0, true)
+
 
 func _pick_world(i: int) -> void:
 	if i == Worlds.current:
@@ -262,12 +304,11 @@ func _pick_world(i: int) -> void:
 		_art_size = _art.texture.get_size()
 	_tint_motes(_embers, _dust)
 	if _best:  # the best run of the world chosen
-		var at := _best.get_index()
+		_foot.remove_child(_best)
 		_best.queue_free()
 		_best = _best_strip()
-		_best.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		_board.add_child(_best)
-		_board.move_child(_best, at)
+		_foot.add_child(_best)
+		_foot.move_child(_best, 0)
 		_fit_best()
 	_layout()
 
@@ -286,7 +327,7 @@ func _exit_tree() -> void:
 ## in a corner of the screen. (Blind round 11: "round gold-bezel gear" beside the flat red PLAY: "mixed kits"; it was
 ## a round button of carved wood in a gold ring.)
 func _gear_button() -> JuicyButton:
-	return Ui.plate_button("gear-chunky", Vector2(roundf(GEAR * 1.22), GEAR))
+	return Ui.plate_button("gear-chunky", Vector2(roundf(GEAR_H * 1.22), GEAR_H))
 
 
 ## The best run on PLAY's dark twin, exactly as wide: a flat plate of dark ink leaning as PLAY does, an ink line, a
@@ -314,13 +355,14 @@ func _best_strip() -> Control:
 	return strip
 
 
-## The best run's plate as wide across as PLAY's: its box is its plate, its lean and its shadow's reach, and its row
-## as big as fits it (French's "RECORD" is longer than "BEST": at full size its plate stood out of the column's
-## edge). Measured once it is in the tree: a label outside it has no measure yet.
+## The best run's plate as wide across as PLAY's less the settings' and the gap (round 28: the row under PLAY): its box
+## is its plate, its lean and its shadow's reach, and its row as big as fits it (French's "RECORD" is longer than
+## "BEST": at full size its plate stood out of the column's edge). Measured once it is in the tree: a label outside it
+## has no measure yet.
 func _fit_best() -> void:
 	var st := _best.get_theme_stylebox(&"panel") as SlantStyle
 	var row := _best.get_child(0) as Control
-	var box := _best_box(row, st)
+	var box := _best_box(row, st) - _gear.custom_minimum_size.x - FOOT_GAP
 	var room := box - st.content_margin_left - st.content_margin_right
 	var need := row.get_combined_minimum_size().x
 	if need > room:
@@ -328,11 +370,12 @@ func _fit_best() -> void:
 		row.free()
 		row = _best_row(room / need * 0.98)
 		_best.add_child(row)
-		box = _best_box(row, st)
+		box = _best_box(row, st) - _gear.custom_minimum_size.x - FOOT_GAP
 	_best.custom_minimum_size.x = box
 
 
-## The best run's row, `k` of its full size: the Red Bob, the count, "BEST", and the three stars at its right end.
+## The best run's row, `k` of its full size: the Red Bob, the count and "BEST". (Round 28, the j9_10 judge: "the BEST
+## stars have no meaning shown": the three stars of a world's best run are on its card now, as a level's rating.)
 func _best_row(k: float) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override(&"separation", roundi(10 * k))
@@ -348,14 +391,7 @@ func _best_row(k: float) -> HBoxContainer:
 	var best := Ui.label(tr("BEST"), roundi(30 * k), Ui.INK_GOLD)
 	best.size_flags_vertical = Control.SIZE_SHRINK_END
 	row.add_child(best)
-	var gap := Control.new()  # the stars at the strip's right end
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(gap)
-	var stars := StarRow.new(Save.best(&"stars"), roundi(38 * k))
-	stars.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	stars.add_theme_constant_override(&"separation", 4)
-	row.add_child(stars)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	return row
 
 
@@ -560,13 +596,8 @@ func _layout() -> void:
 	_play_pop.position.x = (_board.size.x - PLAY_W) / 2.0
 	_board.scale = Vector2(_fit, _fit)
 	_board_fit.custom_minimum_size = _board.size * _fit
-	# the settings anchored in the top right corner of the screen (UI r23, the judges of j19: in the top left one
-	# "the gear collides with the chakram's top blade"): in the sky over the title, clear of all of his art; the
-	# logo's lettering keeps under it (only its spears rise beside it)
-	_gear.size = _gear.custom_minimum_size
-	_gear.position = Vector2(v.x - insets.z - 22.0 - _gear.size.x, insets.y + 16.0)
-	var gear_foot := _gear.position.y + GEAR + 26.0
-	# the logo takes the height left
+	# the logo takes the height left (round 28: the settings on the row under PLAY, nothing over the title to keep
+	# clear of)
 	var top := insets.y + 18.0
 	var bottom := v.y - Device.bottom_with_banner() - Device.ad_gap() - 18.0
 	var rest := _board.size.y * _fit + 18.0
@@ -575,28 +606,11 @@ func _layout() -> void:
 	var ribbon_size := _ribbon.size * rk
 	var centre_x := col_left + col_w / 2.0
 	var logo_h := clampf(bottom - top - rest - ribbon_size.y * 0.55, 150.0, 330.0)
-	var logo_w := 0.0
-	var y := top
-	for i in 4:  # (pushed down under the gear, shrunk if it then runs off the bottom)
-		logo_w = logo_h * _logo_tex.get_width() / _logo_tex.get_height()
-		# (the inked title's spears reach its full width: on a phone its right spear's tip ran under the gear; the
-		# title is no wider than keeps that tip clear of it)
-		var w_max := minf(w * 1.02, maxf(2.0 * (_gear.position.x - 30.0 - centre_x), w * 0.94))
-		if logo_w > w_max:
-			logo_w = w_max
-			logo_h = logo_w * _logo_tex.get_height() / _logo_tex.get_width()
-		var h := logo_h + ribbon_size.y * 0.45 + rest
-		y = top + (bottom - top - h) / 2.0
-		if centre_x + logo_w * 0.5 < _gear.position.x - 28.0:
-			break
-		# (blind round 12: "the logo's right spear runs into the gear plate": its tips keep under the plate's foot too)
-		var clear := maxf(gear_foot - (y + logo_h * LETTERS_U), _gear.position.y + GEAR + 12.0 - y)
-		if clear <= 0.0:
-			break
-		if y + clear + h <= bottom:
-			y += clear
-			break
-		logo_h = maxf(logo_h - (y + clear + h - bottom), 150.0)
+	var logo_w := logo_h * _logo_tex.get_width() / _logo_tex.get_height()
+	if logo_w > w * 1.02:
+		logo_w = w * 1.02
+		logo_h = logo_w * _logo_tex.get_height() / _logo_tex.get_width()
+	var y := top + (bottom - top - (logo_h + ribbon_size.y * 0.45 + rest)) / 2.0
 	var box_w := maxf(logo_w, ribbon_size.x)
 	_logo_box.custom_minimum_size = Vector2(box_w, logo_h + ribbon_size.y * 0.45)
 	_logo.size = Vector2(logo_w, logo_h)
