@@ -49,7 +49,7 @@ const TRAIL := 9  ## positions kept for its streak on its way back
 const FLIGHT_GROW := 1.7
 const LIFT := 15.0
 const WAKE_LEN := 250.0
-const WAKE_SHORT := 130.0
+const WAKE_SHORT := 190.0  ## (round 18: 130 left a far ring with a stub, "could be an incoming hazard")
 const WAKE_HOLD := 0.34  ## seconds of flight it keeps its full length
 const WAKE_STEPS := 16
 const WAKE_TUCK := 14.5  ## units short of the ring's middle it ends: under its rim (its hole stays open)
@@ -57,9 +57,13 @@ const WAKE_HALF := 10.0  ## half its width at the ring: a blade well inside the 
 const WAKE_TAPER := 0.9  ## how its width closes toward his hand (1: a straight wedge)
 const WAKE_FREE := 0.4  ## of the way from his hand to the ring: where its point is at the nearest
 const WAKE_BOW := 0.27  ## of its length: how high its middle bows over the straight line
-const WAKE_BODY := Color("ff9a36")  ## its blade's outer tone
-const WAKE_CORE := Color("fff1d2")  ## ... and its heart
-const WAKE_INK := Color(0.33, 0.1, 0.07)  ## its line: the blow's burst's (tools/art/kie/world.py IMPACT_INK)
+## (round 18: j9_8's and round 17's blind judges read a ring far from him, on its short orange wake, as "incoming
+## hazards", "a spinning sawblade": "colour-code them: the player's in a blue-and-white trail") his own blue: the steel
+## of his arm guard and of the ring's band, white at its heart, in a night-blue ink line; orange and red stay the threats'.
+const WAKE_BODY := Color("4aa6ff")  ## its blade's outer tone
+const WAKE_CORE := Color("effaff")  ## ... and its heart
+const WAKE_INK := Color(0.04, 0.09, 0.24)  ## its line
+const SPARK := Color(0.82, 0.94, 1.0)  ## the sparks it sheds
 const WAKE_LINE := 1.7  ## units wide
 ## Its strokes of speed: [units off the blade's middle at the ring, from, to (along the wake, 0 at his hand)].
 const WAKE_SPEED := [[-17.0, 0.34, 0.74], [15.0, 0.5, 0.92]]
@@ -310,4 +314,4 @@ func _draw_glow() -> void:
 	for s in _sparks:
 		var p := _glow.to_local(get_parent().to_global(Vector2(s.x, s.y)))
 		var a := 1.0 - s.z / s.w
-		_glow.draw_circle(p, 1.6 + a, Color(1.0, 0.9, 0.62, a))
+		_glow.draw_circle(p, 1.6 + a, Color(SPARK, a))
