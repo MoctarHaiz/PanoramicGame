@@ -431,9 +431,16 @@ static func ring_hit(parent: Node, at: Vector2) -> void:
 ## A bandit knocked out: one big painted burst where the ring struck, blown open the way it flew (hit_spark), a
 ## short white light under it and a puff of dust where he stood. (Blind round 12: "a sticker star": the burst
 ## carries its own splinters; the added rays, the blue shards of light and the gold stars that flew off are gone.)
+## (round 45, the j9_13 judge of the blow: "the hit has no weight: just a thin orange streak under the bandit") since
+## round 31 it is popped off its feet, away from the contact, at once: the burst can be big without hiding it; a warm
+## shockwave opens round the contact and the light under it lasts into the frame after the freeze
+const KO_SPARK := 74.0
+const KO_WAVE := 200.0
+const KO_FLASH := 0.16
 static func knock_out(parent: Node, at: Vector2, feet: Vector2) -> void:
-	glow(parent, at, Color(1, 1, 1, 0.9), 0.25, 0.8, FLASH_TIME * 2.5)
-	hit_spark(parent, at, Vector2(1.0, -0.12).normalized(), 52.0)  # (blind round 15: "hides the bandit's midriff and half the ring": 70; round 21, the same: 58)
+	glow(parent, at, Color(1, 0.96, 0.85, 0.9), 0.3, 1.1, KO_FLASH)
+	hit_spark(parent, at, Vector2(1.0, -0.12).normalized(), KO_SPARK)  # (blind round 15: "hides the bandit's midriff and half the ring": 70; round 21, the same: 58)
+	ring(parent, at, 24.0, KO_WAVE, 0.34, Color(1.0, 0.9, 0.62, 0.9), 12.0)
 	dust(parent, feet, 16, 300.0, 0.0, 1.7)
 
 
