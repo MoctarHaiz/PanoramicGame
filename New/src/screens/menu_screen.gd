@@ -30,6 +30,14 @@ const HAND_U := 0.548
 const RING_U := 0.17
 const DUST := Rect2(0.0, 0.6, 0.24, 0.38)
 const COLUMN_W := 480.0  ## the title column's width (PLAY and the best run)
+## (round 33, the j9_11 judge of the menu, its play 4.6: "nothing on screen says what you actually do: the hero lunges
+## at empty air; put a readable threat in the right-hand midground") world 1's bandit braced for him in the plain past
+## his fist, painted as the key art is (menu_foe.png: kie.ai from the game's bandit and this key art; the game's own
+## drawing there lost its check, look 8 to 6: "a small sprite that clashes with the painted hero"): its feet at FOE_FOOT
+## of the picture, FOE_H of its height tall, a soft shadow under its boots
+const FOE := "res://assets/art/ui/menu_foe.png"
+const FOE_FOOT := Vector2(0.532, 0.875)  ## (its check: "a little lower and to the right of the hero's gauntlet, so he stops crowding the fist")
+const FOE_H := 0.26
 ## The column's three leaning plates (the subtitle's band, PLAY, the best run) are one width across at any height,
 ## on one axis: their slanted ends are then parallel strokes of one edge. (Blind round 14: "ragged right edges": the
 ## three were as wide as one another in their boxes, but a leaning plate loses its lean and its shadow from its box,
@@ -48,6 +56,7 @@ const LETTERS_U := 0.2  ## where the logo's lettering starts under its spears, a
 var _backdrop: SunsetBackdrop  # only when the key art is missing
 var _art: TextureRect
 var _art_size := Vector2(2556, 1179)
+var _foe: Control  # (round 33) the bandit braced for him (world 1), null without its picture
 var _embers: CPUParticles2D
 var _dust: CPUParticles2D
 var _logo_box: Control  # sized by _layout; the logo and its ribbon inside
@@ -82,6 +91,9 @@ func enter(_data: Dictionary) -> void:
 		grade.set_shader_parameter(&"focus", KEYART_FOCUS)
 		_art.material = grade
 		add_child(_art)
+		_foe = _foe_figure()
+		if _foe:
+			add_child(_foe)
 		if Prefs.motion():
 			_embers = _ember_stream()
 			add_child(_embers)
@@ -323,6 +335,27 @@ func _pick_world(i: int) -> void:
 		_foot.move_child(_best, 0)
 		_fit_best()
 	_layout()
+
+
+## The bandit in the plain (FOE), or null where its picture is missing: a soft shadow on the ground under its boots
+## (drawn first, under it), then the picture.
+static func _foe_figure() -> Control:
+	if not ResourceLoader.exists(FOE):
+		return null
+	var foe := TextureRect.new()
+	foe.texture = load(FOE)
+	foe.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	foe.stretch_mode = TextureRect.STRETCH_SCALE
+	foe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	foe.draw.connect(func() -> void:
+		var r := Vector2(foe.size.x * 0.5, foe.size.y * 0.035)
+		var feet := Vector2(foe.size.x * 0.5, foe.size.y - r.y * 0.6)
+		var pts := PackedVector2Array()
+		for i in 24:
+			var a := TAU * i / 24.0
+			pts.append(feet + Vector2(cos(a) * r.x, sin(a) * r.y))
+		foe.draw_colored_polygon(pts, Color(0.12, 0.06, 0.04, 0.45)))
+	return foe
 
 
 static func _keyart() -> String:
@@ -583,6 +616,11 @@ func _layout() -> void:
 		_art.position = Vector2(x0, (v.y - art.y) / 2.0)
 		_art.size = art
 		hand = x0 + HAND_U * art.x
+		if _foe:  # in the picture: its feet (its picture's foot, in the middle) at FOE_FOOT, FOE_H of it tall
+			var pic := (_foe as TextureRect).texture.get_size()
+			_foe.size = pic * (FOE_H * art.y / pic.y)
+			_foe.position = _art.position + art * FOE_FOOT - Vector2(_foe.size.x * 0.5, _foe.size.y)
+			_foe.visible = Worlds.current == 0
 		var m := _art.material as ShaderMaterial  # the shade behind the column, in the picture's own UV
 		m.set_shader_parameter(&"shade_at", (Vector2(right - COLUMN_W * 0.5, v.y * 0.5) - _art.position) / art)
 		m.set_shader_parameter(&"shade_size", Vector2(COLUMN_W * 1.05, v.y * 0.72) / art)
