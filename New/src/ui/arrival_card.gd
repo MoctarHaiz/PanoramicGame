@@ -2,7 +2,7 @@ class_name ArrivalCard
 extends Control
 ## His arrival home (GameScreen._on_won), in the seconds before the results panel (World.HOME_TIME): the run's
 ## outcome stamped over the sky as he lands his hop, the Red Bobs he brought counted up under it, and from the moment a
-## tap may skip to the panel (World.SKIP_AFTER) "Tap to continue" with the tapping hand (StartCard.tap_pill) in the
+## tap may skip to the panel (World.SKIP_AFTER) a red CONTINUE (round 40; it was "Tap to continue" on a dark pill) in the
 ## screen's lower right corner, clear of him, the fire and the HOME sign. (The blind judges of j9_7 and j9_8, of the
 ## arrival with nothing over it, its play 3.4 of 10, the lowest: "There's no HUD, button or prompt, so it reads as a
 ## loading screen".) Timed by the ending's own clock (World.end_time: hit-stops don't count). It goes with the panel:
@@ -30,7 +30,8 @@ const STARS_AT := 0.7
 const STAR_STEP := 0.13
 const STAR_PX := 50.0
 const STAR_GAP := 14
-const PROMPT_PX := 38
+const PROMPT_H := 92.0  ## the CONTINUE plate's height (Ui.cta_button) and its word's
+const PROMPT_FONT := 46
 const PLATE_H := 150.0  ## (round 32) the plate's style is drawn for this height (its frame and line widths)
 const PLATE_PAD := Vector2(56.0, 16.0)  ## from the tally or the stars to the plate's sides, and to its foot
 const PROMPT_LEAD := 0.2  ## the prompt fades in this long before a tap may skip (so it is whole when it may)
@@ -105,7 +106,13 @@ func _init(world: World) -> void:
 		_stars.add_child(slot)
 	_stars.modulate.a = 0.0
 	add_child(_stars)
-	_prompt = StartCard.tap_pill(tr("TAP_TO_CONTINUE"), PROMPT_PX)
+	# (round 40, the j9_12 judge of the arrival, its play 4.8: "Tap to continue is the main call to action but it's a
+	# muted dark pill in the corner, outshone by the next-world card: make it a bright, pulsing button") the way on in
+	# the kit's red, PLAY's plate, breathing; a tap anywhere still goes on (it takes none itself)
+	var go := Ui.cta_button(tr("CONTINUE"), PROMPT_H, PROMPT_FONT)
+	go.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	go.idle()
+	_prompt = go
 	_prompt.modulate.a = 0.0
 	add_child(_prompt)
 	var after := Worlds.current + 1
@@ -197,8 +204,9 @@ func _place() -> void:
 	var wide := maxf(maxf(need.x, row.x) + PLATE_PAD.x * 2.0, _title.size.x * 0.7)
 	_shade.position = Vector2(cx - wide / 2.0, top)
 	_shade.size = Vector2(wide, foot - top)
-	var pill := _prompt.custom_minimum_size
+	var pill := _prompt.get_combined_minimum_size()
 	_prompt.size = pill
+	_prompt.pivot_offset = pill / 2.0
 	_prompt.position = Vector2(size.x - insets.z - EDGE.x - pill.x, size.y - insets.w - EDGE.y - pill.y)
 	if _next:  # over the prompt, their right edges in line; in from the right, settling (only fading, reduced motion)
 		var e := 1.0 - pow(1.0 - _next_in, 3.0)
