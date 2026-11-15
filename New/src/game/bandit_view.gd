@@ -722,6 +722,12 @@ func _draw_spot() -> void:
 	var pop := 1.0 + 0.5 * maxf(1.0 - t / 0.18, 0.0)
 	var a := clampf(_spot / 0.15, 0.0, 1.0)
 	var at := _head + Vector2(_jolt + 2.0, -SPOT_RISE - 6.0 * minf(t / 0.18, 1.0))
+	draw_alert(_front, at, pop, a)
+
+
+## The "!" (its stroke's foot at `at`, `pop` times its size, `a` its opacity) on `canvas` (round 46: a wisp's too,
+## SpiritView).
+static func draw_alert(canvas: CanvasItem, at: Vector2, pop: float, a: float) -> void:
 	var tones: Array[Color] = [Color(0.08, 0.024, 0.027, a), Color(1.0, 0.94, 0.78, a), Color(0.91, 0.15, 0.16, a)]
 	for pass_i in 3:
 		var grow: float = [3.6, 1.5, 0.0][pass_i]
@@ -730,8 +736,8 @@ func _draw_spot() -> void:
 		var h := 15.0 * pop
 		var bar := PackedVector2Array([at + Vector2(-w, -h - grow), at + Vector2(w, -h - grow),
 				at + Vector2(w * 0.45, grow * 0.5), at + Vector2(-w * 0.45, grow * 0.5)])
-		_front.draw_colored_polygon(bar, c)
-		_front.draw_circle(at + Vector2(0.0, 7.0 * pop), (3.4 + grow) * pop, c)
+		canvas.draw_colored_polygon(bar, c)
+		canvas.draw_circle(at + Vector2(0.0, 7.0 * pop), (3.4 + grow) * pop, c)
 
 
 ## Its health: a pip a blow it can still take, over its head (PIP_RISE), from its first blow.

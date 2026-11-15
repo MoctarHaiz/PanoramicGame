@@ -22,6 +22,11 @@ const HEAT := Color(1.0, 0.36, 0.14)
 ## moon-fish's eye burns: a hot pink glint on its own eye in the picture (spirits.json "eye"), FISH_EYE_PX across
 const FISH_EYE := Color(1.0, 0.62, 0.95)
 const FISH_EYE_PX := 40.0
+## (round 46, the blind A/B of world 2's camp fire: "show a lane warning before it arrives, so the coin route doesn't lead
+## the player straight into an unseen hit"; the j9_13 judge of it: "nothing ahead") a wisp wears the bandits' red "!"
+## (BanditView.draw_alert) from when it comes into the picture, popping in, until ALERT_HOLD after it wakes, then fades
+const ALERT_HOLD := 0.55
+const ALERT_RISE := 30.0  ## units over its middle: the stroke's foot
 
 var world: World
 var view_from := 0.0  ## level x of the view's left and right (WorldView, each frame)
@@ -81,6 +86,7 @@ func update(scroll: float, delta: float) -> void:
 		heat.modulate.a = (0.44 + 0.14 * sin(t * 9.0)) if sp.kind != Level.PIKE else 0.2 + glow.modulate.a * 0.6
 		match sp.kind:
 			Level.WISP:
+				_alert(node, sp, delta)
 				var dy := sp.y - sp.prev_y
 				body.rotation = clampf(dy * 0.05, -0.3, 0.3)
 				var s := 1.0 + 0.06 * sin(t * 7.0)
@@ -114,6 +120,24 @@ func update(scroll: float, delta: float) -> void:
 					eye.scale = Vector2.ONE * 0.22
 					glow.modulate.a = 0.12
 				eye.position = body.position + (_eye("pike_open" if sp.lunging else "pike") - _anchor("pike_open" if sp.lunging else "pike")) / PX
+
+
+## A wisp's "!": [seconds since it came into the picture, seconds left after its wake] in its sign's meta.
+func _alert(node: Node2D, sp: World.Spirit, delta: float) -> void:
+	var sign: Node2D = node.get_node(^"Alert")
+	var st: Vector2 = sign.get_meta(&"t", Vector2(0.0, ALERT_HOLD))
+	st.x += delta
+	if sp.active:
+		st.y = maxf(st.y - delta, 0.0)
+	sign.set_meta(&"t", st)
+	sign.visible = st.y > 0.0
+	sign.queue_redraw()
+
+
+func _draw_alert(sign: Node2D) -> void:
+	var st: Vector2 = sign.get_meta(&"t", Vector2(0.0, ALERT_HOLD))
+	var pop := 1.0 + 0.5 * maxf(1.0 - st.x / 0.18, 0.0)
+	BanditView.draw_alert(sign, Vector2(0.0, -ALERT_RISE - 6.0 * minf(st.x / 0.18, 1.0)), pop, clampf(st.y / 0.15, 0.0, 1.0))
 
 
 func _anchor(name: String) -> Vector2:
@@ -179,6 +203,12 @@ func _make(sp: World.Spirit) -> Node2D:
 		eye.modulate = Color(GLOW, 0.3)
 		eye.scale = Vector2.ONE * 0.22
 		node.add_child(eye)
+	if sp.kind == Level.WISP:
+		var sign := Node2D.new()
+		sign.name = &"Alert"
+		sign.scale = Vector2.ONE / SIZE  # (the bandits' size)
+		sign.draw.connect(_draw_alert.bind(sign))
+		node.add_child(sign)
 	node.scale = Vector2.ONE * SIZE
 	add_child(node)
 	_nodes[sp.id] = node
