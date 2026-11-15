@@ -386,6 +386,26 @@ func _thread(i: int) -> void:
 	chain.append({stone = i, path = flight})
 
 
+## Where in his thread stone i is, when landing on it now would close a loop (two stones or more back), else -1.
+func loop_from(i: int) -> int:
+	for k in chain.size():
+		if chain[k].stone == i:
+			return k if chain.size() - k >= 3 else -1
+	return -1
+
+
+## The loop a leap along `pts` onto stone i would weave (empty when it would not close one): what _thread would.
+func loop_onto(i: int, pts: PackedVector2Array) -> PackedVector2Array:
+	var at := loop_from(i)
+	var loop := PackedVector2Array()
+	if at < 0:
+		return loop
+	for k in range(at + 1, chain.size()):
+		loop.append_array(chain[k].path)
+	loop.append_array(pts)
+	return loop
+
+
 func _weave(loop: PackedVector2Array, ids: Array[int]) -> void:
 	var gain := PAY_STONE * ids.size()
 	netted = PackedVector2Array()

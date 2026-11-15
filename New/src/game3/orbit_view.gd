@@ -55,6 +55,7 @@ var _chakram := Sprite2D.new()
 var _front := Node2D.new()
 var _back := Node2D.new()
 var _warn := Node2D.new()  ## the star-eaters' red auras, over the stones, under the star-eaters
+var _lit := Node2D.new()  ## a woven loop's flash, as light (added: an alpha fill read as a grey veil on the night)
 var _loops: Array = []  # per woven loop: [its simple pieces (filled), its thread, the time it was woven]
 var _clock := 0.0
 var _preview := {}
@@ -64,6 +65,7 @@ var _clear_at := Vector2(1e9, 1e9)  ## his middle (the threads keep clear of it)
 var string_base := 0  ## the star-beads on his long thread before this run: its pattern is the thread he lays
 var _thread: Array = WeaverThreads.tones(0)
 var _nets: Array = []  # per loop that netted star-beads: [their places, the loop's middle, the time]
+var _promise := {}  ## the loop the previewed leap would close: {beads (their indices), ancestors, stone}
 
 
 func setup(w: OrbitWorld) -> void:
@@ -71,6 +73,11 @@ func setup(w: OrbitWorld) -> void:
 	hero.world = w
 	_stone_info = (load(STONES_JSON) as JSON).data
 	_beast_info = (load(BEASTS_JSON) as JSON).data
+	_lit.draw.connect(_draw_lit)
+	var add := CanvasItemMaterial.new()
+	add.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	_lit.material = add
+	add_child(_lit)
 	_back.draw.connect(_draw_back)
 	_back.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # (BeadArt's beads, drawn small)
 	add_child(_back)
@@ -115,12 +122,7 @@ func setup(w: OrbitWorld) -> void:
 
 
 func _on_wove(loop: PackedVector2Array, _n: int, _gain: int, woke: Array) -> void:
-	var pieces := Geometry2D.offset_polygon(loop, 0.0)
-	var fills: Array = []
-	for p: PackedVector2Array in pieces:
-		if Geometry2D.triangulate_polygon(p).size() > 0:
-			fills.append(p)
-	_loops.append([fills, loop, _clock])
+	_loops.append([_fills(loop), loop, _clock])
 	if not world.netted.is_empty():
 		var mid := Vector2.ZERO
 		for p in loop:
@@ -154,11 +156,43 @@ func update(delta: float) -> void:
 		_chakram.position = w.chakram_at
 	_clear_at = w.feet + w.up * OrbitWorld.HEAD
 	_preview = {}
+	_promise = {}
 	if phase == &"play" and not w.in_air():
 		_preview = w.predict(w.ang)
+		if _preview.end == &"stone":
+			_promise_loop(int(_preview.stone), _preview.points)
+	_lit.queue_redraw()
 	_back.queue_redraw()
 	_warn.queue_redraw()
 	_front.queue_redraw()
+
+
+## A loop's inside as simple pieces that can be filled (a loop crosses itself where his flights cross: unmerged it
+## could not be triangulated, and nothing was drawn).
+static func _fills(loop: PackedVector2Array) -> Array:
+	var fills: Array = []
+	for p: PackedVector2Array in Geometry2D.merge_polygons(loop, PackedVector2Array()):
+		if Geometry2D.triangulate_polygon(p).size() > 0:
+			fills.append(p)
+	return fills
+
+
+## The loop a leap now would close, told before he leaps (the judges: "a new player cannot tell what a loop is or why
+## it scores"): the star-beads it would net ringed, the sleeping stars it would wake bright, LOOP! over
+## the stone.
+func _promise_loop(target: int, pts: PackedVector2Array) -> void:
+	var loop := world.loop_onto(target, pts)
+	if loop.size() < 3:
+		return
+	var beads := PackedInt32Array()
+	for k in world.beads.size():
+		if world.bead_taken_mask[k] == 0 and Geometry2D.is_point_in_polygon(world.beads[k], loop):
+			beads.append(k)
+	var stars := PackedInt32Array()
+	for k in world.ancestors.size():
+		if world.ancestor_awake[k] == 0 and Geometry2D.is_point_in_polygon(world.ancestors[k], loop):
+			stars.append(k)
+	_promise = {beads = beads, ancestors = stars, stone = target}
 
 
 func _place_beast(b: OrbitWorld.Beast, sp: Sprite2D) -> void:
@@ -192,14 +226,7 @@ func _draw_back() -> void:
 		for k in n:
 			var a := TAU * k / n + _clock * 0.05
 			BeadArt.dot(c, s.at + Vector2.from_angle(a) * hr, 2.6, Color(0.75, 0.8, 1.0, 0.16))
-	# the woven loops (their fills, then the gold rings of the woven stones, then every bead: the beads batch)
-	for L: Array in _loops:
-		var age := _clock - float(L[2])
-		var flash := clampf(1.0 - age / 0.5, 0.0, 1.0)
-		if flash <= 0.0:
-			continue  # (a lasting fill read as a grey veil over the sky: only the flash of its closing)
-		for p: PackedVector2Array in L[0]:
-			c.draw_colored_polygon(p, Color(LOOP_FILL, 0.3 * flash * flash))
+	# the gold rings of the woven stones, then every bead (the beads batch)
 	for s in w.stones:
 		if s.woven:
 			c.draw_arc(s.at, s.r + 15.0, 0.0, TAU, 72, Color(NIGHT_INK, 0.7), 11.0, true)
@@ -219,6 +246,19 @@ func _draw_back() -> void:
 				BeadArt.shiny(c, p, 8.5, MOON)
 			else:
 				BeadArt.bead(c, p, 8.5, Color(0.3, 0.26, 0.45))
+
+
+## A woven loop's inside flashing as it closes, as light added to the night (the loop a leap would close is not
+## filled: any lasting fill, even as light, read as a flat veil over the sky).
+func _draw_lit() -> void:
+	var c := _lit
+	for L: Array in _loops:
+		var age := _clock - float(L[2])
+		var flash := clampf(1.0 - age / 0.5, 0.0, 1.0)
+		if flash <= 0.0:
+			continue  # (a lasting fill read as a grey veil over the sky: only the flash of its closing)
+		for p: PackedVector2Array in L[0]:
+			c.draw_colored_polygon(p, Color(0.55, 0.4, 0.14) * flash * flash)
 
 
 # --- the star-eaters' auras ------------------------------------------------------------------------------------------
@@ -390,6 +430,40 @@ func _draw_front() -> void:
 			var pulse := 1.0 + 0.15 * sin(_clock * 10.0)
 			c.draw_arc(end, 26.0 * pulse, 0.0, TAU, 32, Color(NIGHT_INK, 0.6), 9.0, true)
 			c.draw_arc(end, 26.0 * pulse, 0.0, TAU, 32, col, 5.0, true)
+	if not _promise.is_empty():
+		_draw_promise(c)
+
+
+## What the previewed loop would win: each star-bead it would net in a gold ring, each sleeping star it would wake in
+## a gold glow, and over the stone LOOP! with the beads' count.
+func _draw_promise(c: CanvasItem) -> void:
+	var w := world
+	var beat := 0.5 + 0.5 * sin(_clock * 6.0)
+	for k: int in _promise.beads:
+		c.draw_arc(w.beads[k], 24.0 + 3.0 * beat, 0.0, TAU, 24, Color(NIGHT_INK, 0.7), 8.0, true)
+		c.draw_arc(w.beads[k], 24.0 + 3.0 * beat, 0.0, TAU, 24, Color(LOOP_FILL, 0.9), 4.0, true)
+	for k: int in _promise.ancestors:
+		BeadArt.glow(c, w.ancestors[k], 120.0 + 14.0 * beat, Color(1.0, 0.8, 0.35, 0.55))
+	# (by where he lands, on the side facing him, kept on the screen: over the stone it ran off the top)
+	var t := w.stones[int(_promise.stone)]
+	var pts: PackedVector2Array = _preview.points
+	var out := (pts[pts.size() - 1] - t.at).normalized()
+	var f: Font = Ui.font_slant
+	var word := tr("W3_LOOP_HERE")
+	var more := "  +%d" % _promise.beads.size() if not _promise.beads.is_empty() else ""
+	var fs := int(56.0 * (1.0 + 0.06 * beat))
+	var ww := f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var mw := f.get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var mid := pts[pts.size() - 1] + out * 92.0
+	var view := c.get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()
+	mid.x = clampf(mid.x, view.position.x + (ww + mw) * 0.5 + 30.0, view.end.x - (ww + mw) * 0.5 - 30.0)
+	mid.y = clampf(mid.y, view.position.y + 170.0, view.end.y - 130.0)
+	var at := mid + Vector2(-(ww + mw) * 0.5, fs * 0.35)
+	c.draw_string_outline(f, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 18, NIGHT_INK)
+	c.draw_string(f, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, PREVIEW_GO)
+	if more != "":
+		c.draw_string_outline(f, at + Vector2(ww, 0), more, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 18, NIGHT_INK)
+		c.draw_string(f, at + Vector2(ww, 0), more, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, PICKUP)
 
 
 func _draw_ancestor(c: CanvasItem, at: Vector2, awake: bool, age: float) -> void:

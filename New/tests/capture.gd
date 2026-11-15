@@ -446,9 +446,11 @@ func _capture_stars(shot: String) -> void:
 	var w: OrbitWorld = g.world
 	match shot:
 		"game":
+			# (aiming to close a loop: what it would win shown before he leaps)
 			var aiming := func() -> bool: return not w.in_air() and not g.view._preview.is_empty() \
-					and g.view._preview.end == &"stone" and int(g.view._preview.stone) != w.stone
-			await _wait_for(func() -> bool: return w.woven.size() >= 1 and w.stone == 3 and aiming.call(), 40.0)
+					and g.view._preview.end == &"stone" and int(g.view._preview.stone) != w.stone \
+					and not g.view._promise.is_empty()
+			await _wait_for(func() -> bool: return w.woven.size() >= 1 and aiming.call(), 40.0)
 			for k in 8:  # (he runs on once the bot lets go: shoot only while the gold path still lands on a stone)
 				g.autopilot = null
 				await _wait(0.05)

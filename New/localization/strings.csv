@@ -101,6 +101,11 @@ W3_NEW_THREAD,New thread: {0}!,Nouveau fil : {0} !
 W3_ALL_THREADS,Every thread is yours,Tous les fils sont à toi
 W3_BEST_MARK,BEST,RECORD
 W3_PAST_BEST,Past your best!,Record dépassé !
+W3_LOOP_HERE,LOOP!,BOUCLE !
+W3_COACH_1,Leap to a stone: your thread follows you,Saute sur une pierre : ton fil te suit
+W3_COACH_2,"One more stone, then back onto your thread","Encore une pierre, puis reviens sur ton fil"
+W3_COACH_3,Land on a stone of your thread: a loop!,Pose-toi sur une pierre de ton fil : une boucle !
+W3_COACH_4,Loop round the sleeping stars to wake them,Fais une boucle autour des étoiles endormies
 WOVEN,Woven,Tissé
 ANCESTOR_AWAKE,An ancestor awakes!,Un ancêtre s’éveille !
 W3_GATE_REACHED,The Sun Gate!,La Porte du Soleil !

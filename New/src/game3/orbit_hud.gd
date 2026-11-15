@@ -51,6 +51,10 @@ var _chip_at := -10.0
 var _chip_box := StyleBoxFlat.new()
 var best := 0.0  ## his best way to the Sun Gate before this run (Save.best_progress_3)
 var _past_best := false
+var _coach := false  ## a new weaver (his long thread still short): one line at the bottom says what to do next
+var _coach_box := StyleBoxFlat.new()
+var _coach_shown := 0.0
+var _coach_key := ""
 
 
 func setup(w: OrbitWorld) -> void:
@@ -87,6 +91,12 @@ func setup(w: OrbitWorld) -> void:
 	_chip_box.set_border_width_all(3)
 	_chip_box.anti_aliasing = true
 	best = Save.best_progress_3
+	_coach = string_base < WeaverThreads.at(1)
+	_coach_box.bg_color = Color(INK, 0.86)
+	_coach_box.set_corner_radius_all(26)
+	_coach_box.border_color = Color(0.86, 0.92, 1.0, 0.7)
+	_coach_box.set_border_width_all(2)
+	_coach_box.anti_aliasing = true
 	_banner_box.bg_color = Color(INK, 0.92)
 	_banner_box.set_corner_radius_all(30)
 	_banner_box.border_color = WeaverGoals.MET
@@ -174,6 +184,11 @@ func _process(delta: float) -> void:
 	# out of every stone's pull, falling into the night: the dive, his way back, said beside him
 	var drifting := world.in_air() and not world.diving and world.void_time > 0.2 and world.state == OrbitWorld.State.RUNNING
 	_dive_shown = move_toward(_dive_shown, 1.0 if drifting else 0.0, delta * (7.0 if drifting else 4.0))
+	# the new weaver's line: what to do next, from where his thread is (gone while a goal is told, or the dive)
+	var key := _coach_line()
+	if key != "":
+		_coach_key = key
+	_coach_shown = move_toward(_coach_shown, 1.0 if key != "" else 0.0, delta * 4.0)
 	var i := 0
 	while i < _pops.size():
 		if _clock - float(_pops[i][3]) > 1.6:
@@ -305,6 +320,23 @@ func _draw() -> void:
 			var tp := box.position + Vector2(68.0, 44.0)
 			draw_string_outline(fb, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, 10, Color(INK, drop))
 			draw_string(fb, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(Color("dffcf8"), drop))
+	# the new weaver's line
+	if _coach_shown > 0.01 and _coach_key != "":
+		var a := _coach_shown
+		var fc: Font = Ui.font_slant
+		var text := tr(_coach_key)
+		var tw := fc.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+		var box := Rect2(get_rect().size.x * 0.5 - (tw + 84.0) * 0.5, safe.end.y - 74.0 + 20.0 * (1.0 - a), tw + 84.0, 54.0)
+		_coach_box.bg_color = Color(INK, 0.86 * a)
+		_coach_box.border_color = Color(0.86, 0.92, 1.0, 0.7 * a)
+		draw_style_box(_coach_box, box)
+		var b := box.position + Vector2(32.0, 27.0)
+		for j in 3:  # three beads in a ring: a loop
+			BeadArt.bead(self, b + Vector2.from_angle(-PI / 2.0 + TAU * j / 3.0 + _clock * 1.2) * 10.0, 5.5,
+					Color(_bead_tone(j), a))
+		var tp := box.position + Vector2(60.0, 38.0)
+		draw_string_outline(fc, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, 8, Color(INK, a))
+		draw_string(fc, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(CREAM, a))
 	# the dive's prompt: chevrons sliding down beside him and its words
 	if _dive_shown > 0.01:
 		var a := _dive_shown
@@ -339,6 +371,22 @@ func _draw() -> void:
 		draw_string_outline(f, at, str(p[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, size, 14, Color(INK, a))
 		draw_string(f, at, str(p[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(p[1], a))
 		row += float(p[2]) * 1.1
+
+
+## The new weaver's next step, as a string key ("" for none): leap on, come back onto the thread, close it; once he
+## has woven, loop the sleeping stars.
+func _coach_line() -> String:
+	var w := world
+	if not _coach or w.state != OrbitWorld.State.RUNNING or not _banners.is_empty() or _dive_shown > 0.05:
+		return ""
+	var n := w.chain.size()
+	if n >= 3:
+		return "W3_COACH_3"
+	if n == 2:
+		return "W3_COACH_2"
+	if w.woven.is_empty():
+		return "W3_COACH_1"
+	return "W3_COACH_4" if w.stars() < w.ancestors.size() else ""
 
 
 ## A red frame fading inward `deep` px from the screen's edges.
