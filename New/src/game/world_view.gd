@@ -584,8 +584,7 @@ func _on_bandit_hit(b: World.Bandit, knocked_out: bool) -> void:
 	var struck := _fx(at - Vector2(0.0, RingView.LIFT))  # (where the ring is drawn: over its lane)
 	if knocked_out:
 		Fx.knock_out(_blows, struck, _fx(Vector2(b.x - world.scroll, b.y + World.BANDIT_SIZE.y / 2 + GameArt.FEET_SINK)))
-		# (from its shoulders, over the blow: from the ring's contact they hid the hit)
-		bobs_burst.emit(Vector2(b.x - world.scroll, b.y - World.BANDIT_SIZE.y * 0.62), World.drop_of(b))
+		bobs_burst.emit(_burst_from(b), World.drop_of(b))
 	else:
 		Fx.ring_hit(_blows, struck)
 
@@ -602,9 +601,17 @@ func _on_stomped(b: World.Bandit, knocked_out: bool) -> void:
 	if knocked_out:
 		_hero.cheer()
 		Fx.knock_out(_blows, _fx(at), _fx(Vector2(b.x - world.scroll, b.y + World.BANDIT_SIZE.y / 2 + GameArt.FEET_SINK)))
-		bobs_burst.emit(Vector2(b.x - world.scroll, b.y - World.BANDIT_SIZE.y * 0.62), World.drop_of(b))
+		bobs_burst.emit(_burst_from(b), World.drop_of(b))
 	else:
 		Fx.ring_hit(_blows, _fx(at))
+
+
+## Where a knocked-out bandit's drop bursts from (the actors' units): behind its head, the side it is thrown to (from its
+## shoulders, over the blow, they still sprayed across its face: round 15, the blind judge of j9_8: "the gem burst
+## sprays across the enemy's face and torso and hides the hit reaction, which is the payoff frame"; from the ring's
+## contact before that).
+func _burst_from(b: World.Bandit) -> Vector2:
+	return Vector2(b.x - world.scroll + World.BANDIT_SIZE.x * 0.45, b.y - World.BANDIT_SIZE.y * 0.72)
 
 
 ## The chakram comes back (RingView.rebound): the ring that just struck a bandit at `at` flies back to his hand; a

@@ -857,15 +857,20 @@ func _on_bob_popped(at: Vector2) -> void:
 		hud.streak(streak + 1)
 
 
-## (round 11) a knocked-out bandit's Red Bobs (World.drop_of): they burst from where the ring struck it in a fan over
-## it, hang a moment, then fly to the counter one after another (no streak: they are the fight's, not the run's).
+## (round 11) a knocked-out bandit's Red Bobs (World.drop_of): they burst from behind its head in a fan, hang a moment,
+## then fly to the counter one after another (no streak: they are the fight's, not the run's). (Round 15, the blind
+## judge of j9_8: "delay the gem spawn about 0.2 s or emit it behind the enemy": after the knock-out's own beat, up and
+## back, away from its face; they burst at once, up-left to up-right over it.)
+const BURST_DELAY := 0.18
+
+
 func _on_bobs_burst(at: Vector2, n: int) -> void:
 	var from := _stage.get_global_transform() * at
 	var size := BobView.SIZE * _stage.scale.x
 	for i in n:
-		var a := lerpf(-2.3, -0.85, (i + 0.5) / n) + randf_range(-0.1, 0.1)  # up and back over it to up and ahead
+		var a := lerpf(-1.85, -0.6, (i + 0.5) / n) + randf_range(-0.1, 0.1)  # up to up and ahead (the way it is thrown)
 		var to := from + Vector2.from_angle(a) * size * randf_range(3.4, 4.2)
-		Fx.bob_burst(_fliers, from, to, size, i * 0.03, func(p: Vector2) -> void:
+		Fx.bob_burst(_fliers, from, to, size, BURST_DELAY + i * 0.03, func(p: Vector2) -> void:
 			Fx.bob_flight(_fliers, p, hud.bob_target(), size, hud.BOB_ICON, hud.bob_arrived))
 
 

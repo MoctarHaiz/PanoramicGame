@@ -45,7 +45,7 @@ const DAZE_ROCK := 0.08  ## radians it rocks on its feet while dazed
 const VAULT_TIME := 0.46  ## seconds
 const VAULT_HEIGHT := 150.0  ## units: over his head
 const STAR_COUNT := 3
-const STAR_RISE := 30.0  ## units the dazed stars circle above the middle of its hair
+const STAR_RISE := 12.0  ## units the dazed stars circle above the middle of its hair (round 15: round its crown, under its bar)
 ## (round 19) The characters' one line and light system (character.gdshaderinc, as Panoramic's): the same warm
 ## brown ink and dusk shade, and the bandits graded down (their hues kept: the user's design) so he stays the
 ## hottest, clearest shape on screen ("the cyan-haired bandits are the most saturated shapes, they read as the stars").
@@ -176,7 +176,9 @@ const TURN_PAST := 26.0  ## units he is past its middle before it turns to watch
 ## (blind round j9_7, again: "no enemy HP bar", "the hit lacks weight") its health over its head from its first blow,
 ## one slanted pip a blow it can still take, in the "!"'s inks (dark ink, a cream line, the kit's red); the one a blow
 ## takes flashes white and swells away, and as it is knocked out the last one bursts.
-const PIP_RISE := 47.0  ## units over the middle of its hair (just over the dazed stars' ring)
+## units over the middle of its hair (just over the dazed stars' ring; round 15, the blind judges twice: "its HP bar
+## floats far above it": "attach the HP bar right over its head": 47 with the stars at 30)
+const PIP_RISE := 28.0
 const PIP_W := 17.0
 const PIP_H := 8.0
 const PIP_GAP := 3.0
@@ -719,7 +721,7 @@ func _draw_pips() -> void:
 	if _pips <= 0.01:
 		return
 	if not _ko:
-		_pip_at = _head + Vector2(_jolt * 0.4, -PIP_RISE)
+		_pip_at = _head.rotated(_sprite.rotation) + Vector2(_jolt * 0.6, -PIP_RISE)  # (with its head as it reels)
 	var left := clampi(bandit.health, 0, _pip_max)
 	var a := _pips
 	var span := _pip_max * PIP_W + (_pip_max - 1) * PIP_GAP
