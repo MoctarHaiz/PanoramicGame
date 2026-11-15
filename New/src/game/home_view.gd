@@ -492,6 +492,13 @@ class Fire extends Node2D:
 	var _flame: Sprite2D  # its flames behind the logs (home_flames.png, four frames: tools/art/kie/world.py fire)
 	var _bloom: Sprite2D  # over it: its light a little past the flame's edge
 	var _heart: Sprite2D  # and its soft white-hot heart
+	var _rising: CPUParticles2D  # its sparks
+	## (camp fires, CampView, 2026-11-15) false: a hearth of embers only, no flame, until he passes it
+	var lit := true:
+		set(on):
+			lit = on
+			if _glow:
+				_show_lit()
 
 	func _ready() -> void:
 		_glow = Sprite2D.new()
@@ -548,7 +555,9 @@ class Fire extends Node2D:
 			_heart.position = Vector2(0, -20)
 			_heart.material = add
 			add_child(_heart)
-			add_child(_sparks())
+			_rising = _sparks()
+			add_child(_rising)
+			_show_lit()
 			return
 		var img := Image.create_empty(4, 4, false, Image.FORMAT_RGBA8)
 		img.fill(Color.WHITE)
@@ -567,12 +576,24 @@ class Fire extends Node2D:
 			f.modulate = Color(0.9, 0.7, 0.6, 0.9) if k == 0 else Color(0.96, 0.86, 0.76)  # (round 23: under his value)
 			add_child(f)
 			_flames.append(m)
-		add_child(_sparks())
+		_rising = _sparks()
+		add_child(_rising)
+		_show_lit()
+
+	func _show_lit() -> void:
+		for n: CanvasItem in [_flame, _bloom, _heart, _light]:
+			if n:
+				n.visible = lit
+		for c in get_children():
+			if c is Sprite2D and c.material is ShaderMaterial:
+				c.visible = lit
+		if _rising:
+			_rising.emitting = lit
 
 	func _process(delta: float) -> void:
 		_clock += delta
 		var flicker := 0.1 * sin(_clock * 9.0) + 0.06 * sin(_clock * 23.0)
-		_glow.modulate = Color(1, 0.7, 0.42, 0.3 + flicker * 0.6)  # (round 23: lower)
+		_glow.modulate = Color(1, 0.7, 0.42, (0.3 + flicker * 0.6) * (1.0 if lit else 0.45))  # (round 23: lower)
 		# (round 20: its light kept round it: it washed the whole left half of the home orange; round 22: less still)
 		_light.modulate = Color(1, 0.6, 0.3, 0.06 + flicker * 0.15)
 		for m in _flames:

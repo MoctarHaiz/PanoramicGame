@@ -107,6 +107,10 @@ func parse(text: String) -> void:
 			if cell.is_empty() or col >= COLS:
 				continue
 			var id := cell.to_int()
+			if not moon and id > 85 and (id < BANDIT or id > BANDIT_STRONG):
+				# (2026-11-15) the 2017 map's row of ids 88 to 95 in the long river drew nothing, but world 2's
+				# springs, runes, bridges, lake and spirits took those ids: world 1 had ledges and wisps in its river
+				id = -1
 			ids[row * COLS + col] = id
 			kinds[row * COLS + col] = kind_of(id)
 			if id >= BANDIT and id <= BANDIT_STRONG:

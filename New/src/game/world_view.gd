@@ -65,6 +65,7 @@ var _water: Array[ShaderMaterial] = []  # the pools' (round 9: the scroll for th
 var _was_climbing := false
 var _bandit_air := {}  # bandit id -> it was in a leap in the last frame
 var _moon: MoonView  # (world 2: Level.moon) its rune stones, springs, bridges and the Moon Masks' blinks
+var _camps: CampView  # the camp fires a run goes on from (2026-11-15), laid once the painted ground is worked out
 var _lake: LakeView  # (world 2) the Moon Lake: its inside behind, its water over what swims in it (_lake.front)
 var _spirits: SpiritView  # (world 2) its wisps, moon-fish and ghost pikes, in the actors' layer
 var _ghost: GhostView  # (world 2) the Great Ghost hunting him from behind
@@ -97,6 +98,8 @@ func setup(w: World) -> void:
 		_level_root.add_child(_moon)
 		w.bandit_flared.connect(_on_flared)
 		w.bandit_blinked.connect(_on_blinked)
+	_camps = CampView.new(w)
+	_level_root.add_child(_camps)
 	for c in Level.COLS:
 		for r in Level.ROWS:
 			if w.level.kind_at(c, r) == Level.Kind.BOB:
@@ -447,6 +450,8 @@ func refresh(delta := 0.0) -> void:
 	if _ground.is_built():  # (round 24: a prop asks the ground where its painted top lies: PropView.lane)
 		_props.ensure(scroll - view_left - 96.0, scroll - view_left + view_width + 96.0)
 		_props.build_ahead(scroll - view_left + view_width)
+		if not _camps.built:
+			_camps.build(_solid, _ground.lane_top)
 	if _moon:
 		_moon.view_from = scroll - view_left - 96.0
 		_moon.view_to = scroll - view_left + view_width + 96.0

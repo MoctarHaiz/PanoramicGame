@@ -264,11 +264,24 @@ func _test_hang() -> void:
 	_check(meets, "the vine as drawn meets his hands where he hangs")
 
 
-## A fall ends the run, hearts or not (2017), unless falls_cost_life is on (config [rules], off by
-## default): then it costs a life, a splash, and he springs back up to the vine, safe from bandits
-## while he rises and for a while after; with the last life a fall ends the run.
+## A fall ends the run, hearts or not (2017), unless falls_cost_life is on (config [rules], on since 2026-11-15): then
+## it costs a life, a splash, and he springs back up to the vine, safe from bandits while he rises and for a while
+## after; with the last life a fall ends the run. And (2026-11-15) past a camp fire, a run that ends goes on from it.
 func _test_fall() -> void:
-	_check(Config.value("rules", "falls_cost_life", true) == false, "falls end the run by default (the 2017 rule)")
+	_check(Config.value("rules", "falls_cost_life", false) == true, "a fall costs a heart (the owner, 2026-11-15: winnable)")
+	var c := _standing_world()
+	c.scroll = 302 * 32.0 - c.x  # past world 1's first camp fire (column 300), on the long ground there
+	c.y = 300.0
+	c.on_ground = false
+	for i in 60:
+		c.tick()
+	var back := c.resumed()
+	for i in 40:
+		if back:
+			back.tick()
+	_check(c.camp == 0 and back != null and back.continues == 1 and back.lives == World.LIVES and back.state == World.State.RUNNING
+			and back.camp_world != null and World.new().resumed() == null,
+			"past a camp fire, a run goes on from it with full hearts (camp %d, %s)" % [c.camp, back])
 	var o := _standing_world()
 	o.scroll = 76 * 32.0 - o.x
 	o.y = 380.0

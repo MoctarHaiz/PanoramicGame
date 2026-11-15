@@ -47,6 +47,7 @@ signal stung(s: Spirit, lives_left: int)  ## a spirit touched him (hurt is emitt
 signal haunted(lives_left: int)  ## the Great Ghost reached him (hurt too)
 signal ghost_pushed(amount: float)  ## his light drove the Great Ghost back
 signal ghost_woke  ## the Great Ghost rises behind him (it hunts him from now on)
+signal camp_lit(index: int)  ## he ran past a camp fire (CAMPS): it flares up; a run that ends after it can go on from it
 
 const TICK := 1.0 / 40.0
 const MAX_TICKS_PER_ADVANCE := 6  ## a long hitch doesn't run the game ahead in a burst
@@ -311,6 +312,17 @@ const RISKY_BOBS: Array[Vector2i] = [
 	Vector2i(628, 12),
 ]
 
+## New (the owner, 2026-11-15: "allow a way to let users be able to win. it is too hard"): camp fires on long safe ground
+## along each level, at the columns of CAMPS (CAMPS_MOON in world 2). He lights one as he runs past it (camp_lit); the
+## run keeps a copy of itself at its first calm tick after (camp_world: on the ground, nothing near), and a run that ends
+## past a fire goes on from there if the player wants (resumed(): hearts full, CAMP_MERCY ticks of mercy, the Great
+## Ghost pushed back), as often as it takes: the level can always be finished. A run that went on doesn't earn the third
+## star (stars()).
+const CAMPS: Array[int] = [300, 520]
+const CAMPS_MOON: Array[int] = [210, 485]  # (210: clear of the Red Bobs over the island at 203 to 208 and of its spring at 212)
+const CAMP_MERCY := 80  ## (2 s)
+const CAMP_CALM := 420.0  ## units round him with no bandit or spirit for the copy to be taken
+
 enum State { RUNNING, DEAD, WON }
 
 
@@ -444,6 +456,10 @@ var swimming := false  ## (world 2) in the Moon Lake
 var ghost_gap := GHOST_START  ## (world 2) units between the Great Ghost's reach and his back
 var ghost_awake := false
 var popped := 0  ## (world 2) spirits his rings ended
+var camp := -1  ## the last camp fire he lit (an index of camps())
+var camp_world: World = null  ## the run as it was at that fire (null until its first calm tick)
+var continues := 0  ## times this run went on from a camp fire
+var _camp_due := false  # a fire lit, its copy not yet taken
 var _surging := false  # (world 2) a surge up from the deep: a leap out when he reaches the surface
 var _surge_depth := 0.0
 
@@ -657,6 +673,8 @@ func tick() -> void:
 	_collide_hero()
 	if level.moon and state == State.RUNNING:
 		_update_ghost()
+	if state == State.RUNNING:
+		_update_camps()
 	_since_land += 1
 	var phase := _current_phase()
 	if phase != _phase:
@@ -1578,6 +1596,54 @@ func _update_spirits() -> void:
 			return
 
 
+## The columns of this level's camp fires.
+func camps() -> Array[int]:
+	return CAMPS_MOON if level.moon else CAMPS
+
+
+## Lights the next camp fire as he passes it, and copies the run at the first calm tick after.
+func _update_camps() -> void:
+	var cols := camps()
+	if camp + 1 < cols.size() and scroll + x >= (cols[camp + 1] + 0.5) * TILE:
+		camp += 1
+		_camp_due = true
+		camp_lit.emit(camp)
+	if _camp_due and on_ground and not swimming and not hanging and not climbing and mercy == 0 and _calm():
+		_camp_due = false
+		camp_world = null  # (the copy keeps no copy of its own)
+		camp_world = clone()
+
+
+func _calm() -> bool:
+	var at := scroll + x
+	for b in bandits:
+		if b.active and not b.gone and b.health > 0 and absf(b.x - at) < CAMP_CALM:
+			return false
+	for sp in spirits:
+		if sp.active and not sp.gone and absf(sp.x - at) < CAMP_CALM:
+			return false
+	return true
+
+
+## The run going on from its last camp fire (camp_world): hearts full, a moment of mercy, the Great Ghost pushed back.
+## Null when no fire has been reached.
+func resumed() -> World:
+	if camp_world == null:
+		return null
+	var w := camp_world.clone()
+	w.camp_world = camp_world
+	w.continues = continues + 1
+	w.state = State.RUNNING
+	w.lives = LIVES
+	w.mercy = CAMP_MERCY
+	w.rings.clear()
+	w.end_time = 0.0
+	w.death_reason = &""
+	w.ghost_gap = GHOST_MAX
+	w.hit_strength = 0.0
+	return w
+
+
 ## (world 2) A spirit's touch or the Great Ghost's reach: a heart, as a bandit's blow.
 func _harm(dir: Vector2) -> void:
 	mercy = MERCY_TICKS
@@ -2159,7 +2225,7 @@ func stars() -> int:
 	if state != State.WON:
 		return 0
 	var share := float(bobs) / maxi(bobs_reachable(), 1)
-	return 1 + int(share >= 0.5) + int(share >= 0.8 and lives == LIVES)
+	return 1 + int(share >= 0.5) + int(share >= 0.8 and lives == LIVES and continues == 0)
 
 
 ## A deep copy without signal connections (for the bot's look-ahead).
@@ -2186,6 +2252,7 @@ func clone() -> World:
 		w.spirits.append(sp.copy())
 	w.swimming = swimming; w._surging = _surging; w._surge_depth = _surge_depth
 	w.ghost_gap = ghost_gap; w.ghost_awake = ghost_awake; w.popped = popped
+	w.camp = camp; w.camp_world = camp_world; w.continues = continues; w._camp_due = _camp_due
 	return w
 
 

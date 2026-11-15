@@ -16,7 +16,8 @@ extends RefCounted
 ##   are there at once; a new best is the same stamp as a win's, quieter (BurstBadge.calm). Panoramic dazed on the floor
 ##   in a cool light, sitting on it (the shade of his hips, hand and heels, the chakram lying on it in its own shade).
 ## Under a thin gold line, PLAY AGAIN (the red leaning plate, the menu's PLAY) between Home and Share, two quiet dark
-## plates in a gold line.
+## plates in a gold line. A run lost past a camp fire (World.camp_world, the owner 2026-11-15: "allow a way to let users
+## be able to win"): CONTINUE is the red plate (on from the fire, hearts full), PLAY AGAIN a quiet plate beside Home.
 
 const HERO_WIN := "res://assets/art/hero/hero_win.png"  ## the art track's render (arms up), when there
 const HERO_LOSE := "res://assets/art/hero/hero_defeat.png"  # the art track's defeat pose
@@ -44,7 +45,7 @@ const GO_H := 100.0  ## PLAY AGAIN's height with its shadow
 
 ## Opens the results over `game` (the game screen). `news`: what Save.record_run found new.
 static func open(game: Control, world: World, news: Dictionary, home: Callable, again: Callable,
-		share: Callable, hide: Array = []) -> GamePanel:
+		share: Callable, hide: Array = [], go_on := Callable()) -> GamePanel:
 	var won := world.state == World.State.WON
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override(&"separation", 16)
@@ -97,9 +98,18 @@ static func open(game: Control, world: World, news: Dictionary, home: Callable, 
 	home_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	home_button.pressed.connect(home)
 	buttons.add_child(home_button)
-	var go := Ui.cta_button(TranslationServer.translate("PLAY_AGAIN"), GO_H, 44, "arrow-counter-clockwise-bold")
+	var go: JuicyButton
+	if go_on.is_valid() and not won:
+		var again_button := Ui.plate_button("arrow-counter-clockwise-bold", Vector2(118.0, face_h))
+		again_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		again_button.pressed.connect(again)
+		buttons.add_child(again_button)
+		go = Ui.cta_button(TranslationServer.translate("CONTINUE"), GO_H, 44, "play-fill")
+		go.pressed.connect(go_on)
+	else:
+		go = Ui.cta_button(TranslationServer.translate("PLAY_AGAIN"), GO_H, 44, "arrow-counter-clockwise-bold")
+		go.pressed.connect(again)
 	go.custom_minimum_size.x = maxf(go.custom_minimum_size.x, 360.0)
-	go.pressed.connect(again)
 	buttons.add_child(go)
 	var share_button := Ui.plate_button("share-network-fill", Vector2(118.0, face_h))
 	share_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN

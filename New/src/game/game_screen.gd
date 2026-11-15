@@ -209,6 +209,9 @@ func enter(data: Dictionary) -> void:
 	world.fell.connect(_on_fell)
 	world.sprang.connect(func() -> void: _spring_due = true)
 	world.bandit_hit.connect(_on_bandit_hit)
+	world.camp_lit.connect(func(_i: int) -> void:  # (2026-11-15) a camp fire: a run that ends past it goes on from it
+		Audio.play_sfx(&"streak")
+		Haptics.hang())
 	if world.level.moon:  # (world 2's elements: MoonView draws them)
 		world.sprung.connect(func(_c: int, _r: int) -> void:
 			Audio.play_sfx(&"moon_spring")
@@ -1063,7 +1066,8 @@ func _show_results(news: Dictionary) -> void:
 	hud.leave()
 	Services.ads.show_banner(true)
 	_overlay = ResultsPanel.open(self, world, news, _go_home, _play_again,
-			func() -> void: Services.share.share_run(world.bobs, world.stars()), [hud, _fliers, view.fx, _tutorial, _start_card])
+			func() -> void: Services.share.share_run(world.bobs, world.stars()), [hud, _fliers, view.fx, _tutorial, _start_card],
+			_go_on if world.camp_world != null else Callable())
 	_overlay.z_index = OVERLAY_Z
 	(_overlay as GamePanel).hide_when_covered([_clip, _below])  # New (UX): the world is not drawn under its picture
 	Services.push.request_permission_once()
@@ -1071,6 +1075,13 @@ func _show_results(news: Dictionary) -> void:
 
 func _play_again() -> void:
 	_after_interstitial(func() -> void: Nav.go(&"game"))
+
+
+## On from the last camp fire he lit (World.resumed): hearts full, the Red Bobs he had there.
+func _go_on() -> void:
+	Services.analytics.log_event("level_continue", {"camp": world.camp, "continues": world.continues + 1})
+	var next := world.resumed()
+	_after_interstitial(func() -> void: Nav.go(&"game", {"world": next}))
 
 
 func _go_home() -> void:

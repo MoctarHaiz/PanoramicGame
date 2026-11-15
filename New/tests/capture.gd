@@ -25,6 +25,7 @@ extends Node
 ## the stars, the count, the new best), settings, settings_end (scrolled to the bottom).
 ## Not in the default list: share (the 1200 x 630 picture a player shares, ShareCard: the same on
 ## every device), controls (the pause with its Controls open: the five moves), credits (the settings' About).
+## camp (a camp fire flaring up as he runs past it) and continue (caught past it: the panel's CONTINUE), 2026-11-15.
 
 const LevelPack := preload("res://tests/level_pack.gd")
 ## Screen size (landscape) and safe-area margins (left, top, right, bottom) in device pixels.
@@ -40,7 +41,7 @@ const SHOTS := ["boot", "menu", "first_menu", "start", "lesson", "lesson_pause",
 		"gameover", "fell", "win", "settings", "settings_end"]
 ## Shots that start from another one's moment.
 const MOMENT_OF := {"pause": "game", "controls": "game", "resume": "game", "throw": "game", "hurt": "game", "gameover": "climb",
-		"fell": "climb", "win": "home"}
+		"fell": "climb", "win": "home", "continue": "camp"}
 ## Moments of the bot's run used by the level shots: name -> condition on the world.
 const MOMENTS := {
 	# (on the low ground, the camera close: at tick 250 the bot is hanging, as in "hang"; on a ledge under the vine the
@@ -49,6 +50,7 @@ const MOMENTS := {
 	"climb": "scroll > 5200 and y < 260",
 	"hang": "hanging and scroll > 18000 and open",
 	"home": "at_end and x > 330",
+	"camp": "scroll + x > 9440",  # (2026-11-15) a little before the first camp fire (column 300): "camp" shows it flare up
 }
 ## (world 2, the Moon Lake) the same shots at its own moments: "game" swimming under the surface, "climb" a leap out of it,
 ## "hang" the Great Ghost close behind him (staged at the leap's moment), "swim" a shoal or a pike in sight of him under the
@@ -58,6 +60,7 @@ const MOMENTS_MOON := {
 	"climb": "scroll > 3000 and leaping and (wisp or fish)",
 	"swim": "swimming and flaring",
 	"home": "at_end and x > 330",
+	"camp": "scroll + x > 6560",  # (the first camp fire, column 210)
 }
 
 var _out := ""
@@ -313,6 +316,17 @@ func _capture(device: String, shot: String) -> void:
 			await _wait(0.6)
 			Nav.current.resume_game()
 			await _wait(0.2)
+		"camp":  # (2026-11-15, not in the default list) he runs past a camp fire: it flares up, "Camp fire!"
+			await _start_game("camp")
+			await _wait_for(func() -> bool: return Nav.current.world.camp >= 0, 3.0)
+			await _wait(0.35)
+		"continue":  # (not in the default list) a run caught past a camp fire: the panel's CONTINUE
+			await _start_game("camp")
+			var game: Node = Nav.current
+			await _wait_for(func() -> bool: return game.world.camp_world != null, 6.0)
+			game.autopilot = null
+			game.world._die(&"bandit")
+			await _results(game)
 		"gameover", "fell":
 			await _start_game("climb")
 			await _wait(0.4)
