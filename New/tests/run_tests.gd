@@ -831,7 +831,7 @@ func _test_save_round_trip() -> void:
 		var v: Variant = a.get(key)
 		match typeof(v):
 			TYPE_BOOL: a.set(key, not v)
-			TYPE_INT: a.set(key, 2 if key in [&"best_stars", &"best_stars_2", &"best_stars_3"] else (1 if key == &"world" else v + 7))
+			TYPE_INT: a.set(key, 2 if key in [&"best_stars", &"best_stars_2", &"best_stars_3"] else (1 if key == &"world" else (5 if key == &"goals_mask_3" else v + 7)))
 			TYPE_FLOAT: a.set(key, 0.375)
 			TYPE_STRING: a.set(key, "fr")
 	var dir := "user://qa_save_round_trip"
@@ -1482,7 +1482,7 @@ func _test_gameplay() -> void:
 
 
 ## World 3, the Star Weave: its bot weaves the four constellations and lands on the Sun Gate, the three ancestors
-## woken; and the gold path tells the truth: a leap lands where its preview said (OrbitWorld.predict runs the flight
+## woken, meeting the weaver's first goals; and the gold path tells the truth: a leap lands where its preview said (OrbitWorld.predict runs the flight
 ## tick for tick as _step_air will).
 func _gp_star_weave() -> void:
 	var w := OrbitWorld.load_level("res://assets/level/level3.json")
@@ -1496,6 +1496,12 @@ func _gp_star_weave() -> void:
 	_check(w.state == OrbitWorld.State.WON and w.woven.size() >= 4 and w.stars() == 3,
 			"world 3: the bot weaves four loops and reaches the Sun Gate, three stars (%s, %d loops, %d stars, %.1f s)" % [
 			OrbitWorld.State.keys()[w.state], w.woven.size(), w.stars(), w.time])
+	# the weaver's rank: the bot's run meets rank 1's three goals, and a later round asks for more
+	var first := WeaverGoals.set_for(0)
+	var later := WeaverGoals.set_for(WeaverGoals.SETS.size())
+	_check(first.all(func(g: Array) -> bool: return WeaverGoals.met(g, w)) and int(later[0][1]) > int(first[0][1])
+			and not WeaverGoals.text(first[0]).begins_with("W3_"),
+			"world 3: the bot's run meets the first goals (%s), a later round asks more (%s)" % [first, later[0]])
 	var g := OrbitWorld.load_level("res://assets/level/level3.json")
 	g.start()
 	g.lights = 1000000

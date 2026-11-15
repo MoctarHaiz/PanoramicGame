@@ -102,3 +102,16 @@ W3_ASLEEP_N,{0} ancestors still asleep: weave loops round them,{0} ancêtres dor
 W3_BITTEN,A star-eater bit you: a star lost,Un mangeur d’étoiles t’a mordu : une étoile perdue
 W3_FELL,Lost in the night: a star lost,Perdu dans la nuit : une étoile perdue
 W3_BEST_STREAK,best streak x{0},meilleure série x{0}
+W3_GOAL_LOOPS,Weave {0} loops,Tisse {0} boucles
+W3_GOAL_BANISH,Banish {0} star-eaters,Chasse {0} mangeurs d’étoiles
+W3_GOAL_BEADS,Gather {0} star-beads,Ramasse {0} perles d’étoile
+W3_GOAL_STREAK,Reach a streak of x{0},Atteins une série de x{0}
+W3_GOAL_WAKE,Wake {0} ancestors,Réveille {0} ancêtres
+W3_GOAL_SCORE,Score {0},Marque {0} points
+W3_GOAL_GATE,Reach the Sun Gate,Atteins la Porte du Soleil
+W3_GOAL_FAST,Reach the Sun Gate in under {0} s,Atteins la Porte du Soleil en moins de {0} s
+W3_GOAL_FLAWLESS,Reach the Sun Gate without losing a star,Atteins la Porte du Soleil sans perdre d’étoile
+W3_GOAL_DONE,Goal done: {0},Objectif atteint : {0}
+W3_RANK,Weaver rank {0},Rang de tisserand {0}
+W3_RANK_UP,Rank up!,Nouveau rang !
+W3_DIVE_NOW,Swipe down: dive!,Glisse vers le bas : plonge !

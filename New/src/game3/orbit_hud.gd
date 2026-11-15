@@ -28,6 +28,11 @@ var _clock := 0.0
 var _pops: Array = []  # [text, colour, size, born]
 var _chart_ancestors: PackedFloat32Array = []
 var hero_y := 0.5  ## where he is on the screen, a share of its height (the screen sets it): the moments keep off him
+var hero_at := Vector2.ZERO  ## ... and his middle, in this HUD's own units (the dive's prompt is beside him)
+var _goals: Array = []  ## the weaver's three goals (WeaverGoals), and which are met: told the moment they are
+var goal_mask := 0
+var _goal_check := 0.0
+var _dive_shown := 0.0
 var _pop_y := 0.3
 var _hit_at := -10.0
 var _track := StyleBoxFlat.new()
@@ -63,6 +68,8 @@ func setup(w: OrbitWorld) -> void:
 	w.hurt.connect(_on_bitten)
 	w.lost.connect(_on_fell)
 	w.wove.connect(_on_wove)
+	_goals = WeaverGoals.set_for(Save.goals_rank_3)
+	goal_mask = Save.goals_mask_3
 	resized.connect(_layout)
 	_layout()
 
@@ -124,6 +131,18 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_shown_score = move_toward(_shown_score, float(world.score), maxf(40.0, absf(world.score - _shown_score) * 6.0) * delta)
 	_score.text = str(int(round(_shown_score)))
+	# a goal met as it happens: told at once (the ones only a finished run can meet wait for the end)
+	_goal_check -= delta
+	if _goal_check <= 0.0:
+		_goal_check = 0.25
+		for k in _goals.size():
+			if goal_mask & (1 << k) == 0 and not _goals[k][0] in WeaverGoals.AT_END and WeaverGoals.met(_goals[k], world):
+				goal_mask |= 1 << k
+				pop(tr("W3_GOAL_DONE").format([WeaverGoals.text(_goals[k])]), Color("5ff0e4"), 36)
+				Audio.play_tuned(&"star", 2)
+	# out of every stone's pull, falling into the night: the dive, his way back, said beside him
+	var drifting := world.in_air() and not world.diving and world.void_time > 0.2 and world.state == OrbitWorld.State.RUNNING
+	_dive_shown = move_toward(_dive_shown, 1.0 if drifting else 0.0, delta * (7.0 if drifting else 4.0))
 	var i := 0
 	while i < _pops.size():
 		if _clock - float(_pops[i][3]) > 1.6:
@@ -204,6 +223,24 @@ func _draw() -> void:
 	var hit := clampf(1.0 - (_clock - _hit_at) / 0.6, 0.0, 1.0)
 	if hit > 0.0:
 		_edges(Color(Color("ff2a3a"), 0.55 * hit), 140.0)
+	# the dive's prompt: chevrons sliding down beside him and its words
+	if _dive_shown > 0.01:
+		var a := _dive_shown
+		var at := hero_at + Vector2(150.0, -40.0)
+		for j in 3:
+			var slide := fmod(_clock * 2.2 + j / 3.0, 1.0)
+			var p := at + Vector2(0.0, -30.0 + slide * 90.0)
+			var fade := a * sin(slide * PI)
+			var arm := PackedVector2Array([p + Vector2(-30, -18), p, p + Vector2(30, -18)])
+			draw_polyline(arm, Color(INK, fade), 20.0, true)
+			draw_polyline(arm, Color(Color("ff8a5c"), fade), 11.0, true)
+		var t := tr("W3_DIVE_NOW")
+		var f3: Font = Ui.font_slant
+		var tw := f3.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
+		var tp := at + Vector2(-tw * 0.5, 110.0)
+		tp.x = clampf(tp.x, 20.0, get_rect().size.x - tw - 20.0)
+		draw_string_outline(f3, tp, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 14, Color(INK, a))
+		draw_string(f3, tp, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color(CREAM, a))
 	# the moments
 	if _pops.is_empty():
 		_pop_y = 0.7 if hero_y < 0.5 else 0.2

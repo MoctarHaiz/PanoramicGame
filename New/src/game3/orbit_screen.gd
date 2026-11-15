@@ -189,6 +189,7 @@ func _place_camera(delta: float) -> void:
 	_stage.scale = Vector2(k, k)
 	_stage.position = v * 0.5 - _cam * k + jolt
 	hud.hero_y = (_stage.position.y + (feet.y + w.up.y * 60.0) * k) / v.y
+	hud.hero_at = _stage.position + (feet + w.up * 60.0) * k
 	_sky.position = -(v * 0.06) - Vector2(fposmod(_cam.x * SKY_DRIFT * k, v.x * 0.06), _cam.y * SKY_DRIFT * k * 0.3).clamp(Vector2.ZERO, v * 0.06)
 
 
@@ -318,6 +319,8 @@ func _make_start_card() -> Control:
 	hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(hand)
 	var clock := [0.0]
+	var goals := WeaverGoals.set_for(Save.goals_rank_3)
+	var mask := Save.goals_mask_3
 	card.draw.connect(func() -> void:
 		var v := card.get_rect().size
 		var swipe := fmod(clock[0], 1.3) / 1.3
@@ -332,11 +335,11 @@ func _make_start_card() -> Control:
 		var lines := [[tr("WORLD_STARS").to_upper(), 66, Color("ffd36b")],
 				[tr("W3_HINT_LEAP"), 30, Color("fff1d6")],
 				[tr("W3_HINT_WEAVE"), 30, Color("fff1d6")]]
-		var y := v.y * 0.36
+		var y := v.y * 0.27
 		var cx := v.x * 0.64
 		# a soft dark pool under the words (they lie over the home stone and the sky)
-		card.draw_texture_rect_region(BeadArt.texture(), Rect2(Vector2(cx - 480.0, y - 130.0), Vector2(960.0, 420.0)),
-				Rect2(BeadArt.CELL, 0, BeadArt.CELL, BeadArt.CELL), Color(0.03, 0.02, 0.09, 0.5))
+		card.draw_texture_rect_region(BeadArt.texture(), Rect2(Vector2(cx - 520.0, y - 150.0), Vector2(1040.0, 640.0)),
+				Rect2(BeadArt.CELL, 0, BeadArt.CELL, BeadArt.CELL), Color(0.03, 0.02, 0.09, 0.55))
 		for l: Array in lines:
 			var size: int = l[1]
 			var text: String = l[0]
@@ -345,7 +348,27 @@ func _make_start_card() -> Control:
 			card.draw_string_outline(f, Vector2(cx - w * 0.5, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 14, Color(OrbitHud.INK, a))
 			card.draw_string(f, Vector2(cx - w * 0.5, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(l[2], a))
 			y += size * 1.35
-		go.position = Vector2(cx - go.size.x * 0.5, y - 6.0))
+		go.position = Vector2(cx - go.size.x * 0.5, y - 6.0)
+		# the weaver's rank and its three goals (a met one ticked)
+		y += 140.0
+		var head := tr("W3_RANK").format([Save.goals_rank_3 + 1]).to_upper()
+		var hw := f.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+		var hx := cx - (hw + 84.0) * 0.5
+		card.draw_string_outline(f, Vector2(hx, y), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, 12, OrbitHud.INK)
+		card.draw_string(f, Vector2(hx, y), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color("ffd36b"))
+		for k in 3:
+			var b := Vector2(hx + hw + 24.0 + k * 26.0, y - 10.0)
+			if mask & (1 << k):
+				BeadArt.shiny(card, b, 10.0, Color("5ff0e4"))
+			else:
+				BeadArt.bead(card, b, 10.0, Color(0.32, 0.28, 0.5))
+		var widest := 0.0
+		for g: Array in goals:
+			widest = maxf(widest, Ui.font_strong.get_string_size(WeaverGoals.text(g), HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x)
+		var gx := cx - (widest + 40.0) * 0.5
+		for k in 3:
+			y += 38.0
+			WeaverGoals.draw_row(card, Vector2(gx, y), WeaverGoals.text(goals[k]), mask & (1 << k) != 0, 26))
 	card.set_process(true)
 	var t := Timer.new()
 	t.wait_time = 1.0 / 30.0
@@ -445,7 +468,7 @@ func pause_game() -> void:
 		return
 	_paused = true
 	Audio.play_sfx(&"panel_open")
-	_overlay = OrbitPause.open(self, resume_game, _go_home)
+	_overlay = OrbitPause.open(self, resume_game, _go_home, hud.goal_mask)
 	_overlay.z_index = 20
 	hud.visible = false
 

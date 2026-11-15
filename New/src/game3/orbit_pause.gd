@@ -2,7 +2,8 @@ class_name OrbitPause
 extends Control
 ## World 3's pause, its own (not the other worlds' ink-brush panel): over the frozen sky, darkened, PAUSED in gold
 ## over a thread of beads; RESUME, the gold-beaded pill; under it three round bead plates: Home, the music, the
-## sounds (an off one goes dim); under them the moves, one line.
+## sounds (an off one goes dim); under them the moves, one line. On a wide screen, the weaver's rank and its three
+## goals on the right (those met so far this run ticked).
 
 const INK := Color("120a24")
 const GOLD := Color("ffd36b")
@@ -12,10 +13,17 @@ const ROUND := Vector2(88, 88)
 var _clock := 0.0
 var _resume: StarButton
 var _row: HBoxContainer
+var _goal_mask := 0
+var _panel := StyleBoxFlat.new()
 
 
-static func open(host: Control, resume: Callable, home: Callable) -> OrbitPause:
+static func open(host: Control, resume: Callable, home: Callable, goal_mask := 0) -> OrbitPause:
 	var p := OrbitPause.new()
+	p._goal_mask = goal_mask
+	p._panel.bg_color = Color(INK, 0.86)
+	p._panel.set_corner_radius_all(30)
+	p._panel.border_color = Color(0.5, 0.42, 0.85, 0.95)
+	p._panel.set_border_width_all(3)
 	p.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	p.mouse_filter = Control.MOUSE_FILTER_STOP
 	p.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # (BeadArt's beads)
@@ -48,9 +56,15 @@ static func open(host: Control, resume: Callable, home: Callable) -> OrbitPause:
 
 func _layout() -> void:
 	var v := size
-	_resume.position = Vector2((v.x - _resume.size.x) * 0.5, v.y * 0.42)
+	var cx := _middle()
+	_resume.position = Vector2(cx - _resume.size.x * 0.5, v.y * 0.42)
 	_row.size = _row.get_combined_minimum_size()
-	_row.position = Vector2((v.x - _row.size.x) * 0.5, v.y * 0.42 + 104.0 + 34.0)
+	_row.position = Vector2(cx - _row.size.x * 0.5, v.y * 0.42 + 104.0 + 34.0)
+
+
+## The middle of PAUSED and its buttons: left of the goals on a wide screen.
+func _middle() -> float:
+	return size.x * (0.36 if size.x >= OrbitEnd.WIDE else 0.5)
 
 
 func _process(delta: float) -> void:
@@ -65,7 +79,8 @@ func _draw() -> void:
 	var title := TranslationServer.translate("PAUSED")
 	var fs := 72
 	var w := f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var at := Vector2((v.x - w) * 0.5, v.y * 0.27)
+	var cx := _middle()
+	var at := Vector2(cx - w * 0.5, v.y * 0.27)
 	draw_string_outline(f, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 16, INK)
 	draw_string(f, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, GOLD)
 	# the thread of beads under it, a four-point star at each end
@@ -73,10 +88,10 @@ func _draw() -> void:
 	var half := maxf(w * 0.5 + 40.0, 200.0)
 	var n := int(half * 2.0 / 18.0)
 	for k in n + 1:
-		var p := Vector2(v.x * 0.5 - half + k * 18.0, y + sin(k * 0.7 + _clock * 2.0) * 2.0)
+		var p := Vector2(cx - half + k * 18.0, y + sin(k * 0.7 + _clock * 2.0) * 2.0)
 		BeadArt.shiny(self, p, 6.4, OrbitView.BEAD_TONES[k % OrbitView.BEAD_TONES.size()])
 	for side: float in [-1.0, 1.0]:
-		var s := Vector2(v.x * 0.5 + side * (half + 22.0), y)
+		var s := Vector2(cx + side * (half + 22.0), y)
 		OrbitView._star(self, s, 16.0, 5.0, 4, INK, 4.0)
 		OrbitView._star(self, s, 16.0, 5.0, 4, GOLD, 0.0)
 	# the moves
@@ -87,3 +102,26 @@ func _draw() -> void:
 	var hy := _row.position.y + _row.size.y + 46.0
 	draw_string_outline(hf, Vector2((v.x - hw) * 0.5, hy), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, hs, 8, INK)
 	draw_string(hf, Vector2((v.x - hw) * 0.5, hy), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, hs, Color(CREAM, 0.85))
+	# the weaver's rank and its goals
+	if v.x >= OrbitEnd.WIDE:
+		var pw := minf(500.0, v.x * 0.35)
+		var top := Vector2(v.x * 0.765, v.y * 0.2)
+		draw_style_box(_panel, Rect2(top.x - pw * 0.5, top.y, pw, 270.0))
+		var goals := WeaverGoals.set_for(Save.goals_rank_3)
+		var head := TranslationServer.translate("W3_RANK").format([Save.goals_rank_3 + 1]).to_upper()
+		var hw2 := f.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x
+		var hx := top.x - (hw2 + 90.0) * 0.5
+		draw_string_outline(f, Vector2(hx, top.y + 56.0), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, 12, INK)
+		draw_string(f, Vector2(hx, top.y + 56.0), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, GOLD)
+		var size2 := 26
+		for g: Array in goals:
+			while size2 > 16 and hf.get_string_size(WeaverGoals.text(g), HORIZONTAL_ALIGNMENT_LEFT, -1, size2).x > pw - 90.0:
+				size2 -= 1
+		for k in 3:
+			var met := _goal_mask & (1 << k) != 0
+			var bead := Vector2(hx + hw2 + 26.0 + k * 28.0, top.y + 45.0)
+			if met:
+				BeadArt.shiny(self, bead, 11.0, WeaverGoals.MET)
+			else:
+				BeadArt.bead(self, bead, 11.0, Color(0.32, 0.28, 0.5))
+			WeaverGoals.draw_row(self, Vector2(top.x - pw * 0.5 + 34.0, top.y + 112.0 + k * 50.0), WeaverGoals.text(goals[k]), met, size2)

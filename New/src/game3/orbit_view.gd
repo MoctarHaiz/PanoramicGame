@@ -10,8 +10,10 @@ extends Node2D
 ##   bead stone in the sun's disc, an arch of rays over it);
 ## - the thread he is laying: gold beads from stone to stone, and the leap he is in;
 ## - the star-beads and the sleeping ANCESTORS (a great star, dim, breathing; woken, gold and rayed);
-## - the star-eaters, Panoramic, the chakram; the leap's preview: beads along where a leap now would take him, gold
-##   onto another stone, cream back onto his own, red into the void, a ring where he would land;
+## - the star-eaters; the leap's preview: beads along where a leap now would take him, gold onto another stone, cream
+##   back onto his own, red into the void, a ring where he would land;
+## - Panoramic over all of it, the threads fading out round him (the judge: "the thread passes through his body"),
+##   the chakram;
 ## - the effects (fx).
 
 const STONES_TEX := preload("res://assets/art/world3/stones.png")
@@ -35,6 +37,7 @@ const DANGER := Color("ff3b4a")
 const VOID_SHOWN := 9  ## a leap into the void shows this many of its path's points
 const NIGHT_INK := Color("120a24")
 const LIGHT_BEADS := 12
+const CLEAR := 105.0  ## units round his middle the threads and the preview fade out in
 
 var world: OrbitWorld
 var fx := Node2D.new()
@@ -54,6 +57,7 @@ var _clock := 0.0
 var _preview := {}
 var _woke_at: Dictionary = {}  # ancestor -> clock when woken
 var _gate_rays := 0.0
+var _clear_at := Vector2(1e9, 1e9)  ## his middle (the threads keep clear of it)
 
 
 func setup(w: OrbitWorld) -> void:
@@ -90,15 +94,15 @@ func setup(w: OrbitWorld) -> void:
 		sp.centered = false
 		add_child(sp)
 		_beast_sprites.append(sp)
+	_front.draw.connect(_draw_front)
+	_front.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	add_child(_front)
 	add_child(hero)
 	_chakram.texture = SPIN_TEX
 	_chakram.region_enabled = true
 	_chakram.visible = false
 	_chakram.scale = Vector2.ONE * (CHAKRAM / 96.0)
 	add_child(_chakram)
-	_front.draw.connect(_draw_front)
-	_front.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	add_child(_front)
 	fx.z_index = 10
 	add_child(fx)
 	w.wove.connect(_on_wove)
@@ -137,6 +141,7 @@ func update(delta: float) -> void:
 		var f := int(_clock * 24.0) % 8
 		_chakram.region_rect = Rect2(f * 96, 0, 96, 96)
 		_chakram.position = w.chakram_at
+	_clear_at = w.feet + w.up * OrbitWorld.HEAD
 	_preview = {}
 	if phase == &"play" and not w.in_air():
 		_preview = w.predict(w.ang)
@@ -274,14 +279,24 @@ func _draw_front() -> void:
 					c.draw_line(x - d * 15.0, x + d * 15.0, col, 7.0, true)
 		for i in range(1, n if _preview.end != &"void" else 0):
 			var k := float(i) / float(n)
-			BeadArt.bead(c, pts[i], 8.5 * (1.0 - 0.35 * k) + 2.5, Color(col, 1.0 - k * 0.45))
+			var clear := _clearing(pts[i])
+			if clear > 0.02:
+				BeadArt.bead(c, pts[i], 8.5 * (1.0 - 0.35 * k) + 2.5, Color(col, (1.0 - k * 0.45) * clear))
 		if _preview.end == &"stone":
-			# the stone it lands on: a gold ring breathing round it
+			# the stone it lands on: a bold gold ring breathing round it, four arrowheads closing in on it
 			var t := w.stones[int(_preview.stone)]
 			var beat := 0.5 + 0.5 * sin(_clock * 7.0)
-			var rr := t.r + 26.0 + 8.0 * beat
-			c.draw_arc(t.at, rr, 0.0, TAU, 64, Color(NIGHT_INK, 0.55), 13.0, true)
-			c.draw_arc(t.at, rr, 0.0, TAU, 64, Color(PREVIEW_GO, 0.6 + 0.4 * beat), 7.0, true)
+			var rr := t.r + 30.0 + 8.0 * beat
+			c.draw_arc(t.at, rr, 0.0, TAU, 72, Color(NIGHT_INK, 0.7), 20.0, true)
+			c.draw_arc(t.at, rr, 0.0, TAU, 72, Color(PREVIEW_GO, 0.75 + 0.25 * beat), 11.0, true)
+			for j in 4:
+				var a := TAU * j / 4.0 + _clock * 0.6
+				var d := Vector2.from_angle(a)
+				var tip := t.at + d * (rr + 22.0 + 14.0 * (1.0 - beat))
+				var side := d.orthogonal() * 22.0
+				var arrow := PackedVector2Array([tip + d * 34.0 + side, tip, tip + d * 34.0 - side])
+				c.draw_polyline(arrow, Color(NIGHT_INK, 0.8), 18.0, true)
+				c.draw_polyline(arrow, PREVIEW_GO, 9.0, true)
 		if _preview.end != &"void" and n > 0:
 			var end := pts[n - 1]
 			var pulse := 1.0 + 0.15 * sin(_clock * 10.0)
@@ -334,7 +349,17 @@ func _draw_beads_along(c: CanvasItem, path: PackedVector2Array, gap: float, r: f
 		while t < seg:
 			var p := p0.lerp(p1, t / seg)
 			var tone := (THREAD if count % 3 != 2 else Color("3fd0c9")) if woven else (PEARL if count % 3 != 2 else THREAD)
-			BeadArt.bead(c, p, r, Color(tone, a))
+			var clear := _clearing(p)
+			if clear > 0.02:
+				BeadArt.bead(c, p, r, Color(tone, a * clear))
 			count += 1
 			t += gap
 		left = t - seg
+
+
+## 0 at his middle .. 1 from CLEAR units off it: how much of a thread's bead shows there (his body kept clear).
+func _clearing(p: Vector2) -> float:
+	var d := p.distance_squared_to(_clear_at)
+	if d >= CLEAR * CLEAR:
+		return 1.0
+	return smoothstep(CLEAR * 0.5, CLEAR, sqrt(d))
