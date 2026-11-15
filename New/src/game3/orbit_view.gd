@@ -223,23 +223,40 @@ func _draw_back() -> void:
 
 # --- the star-eaters' auras ------------------------------------------------------------------------------------------
 
-## Each live star-eater in a red glow, a ring of red beads turning round it, quicker and brighter when he is on its
-## stone (the judge: "a small dark-red smudge with no telegraph").
+## Each live star-eater in a red glow and its DANGER LANE: a red band on its stone's rim from just behind it to where
+## it is crawling, red arrowheads sliding along it its way round; longer, quicker and brighter when he is on its stone
+## (the judges: "a dark-red sprite ringed by faint red dots ... does not read as a threat"; a ground cue, as the
+## bandits' red ring is).
 func _draw_warn() -> void:
 	var w := world
 	for b in w.beasts:
 		if not b.alive:
 			continue
+		var s := w.stones[b.stone]
 		var at := w.beast_at(b)
-		var up := (at - w.stones[b.stone].at).normalized()
+		var up := (at - s.at).normalized()
 		var body := at + up * 42.0
 		var near := not w.in_air() and w.stone == b.stone
 		var beat := 0.5 + 0.5 * sin(_clock * (9.0 if near else 4.0))
 		BeadArt.glow(_warn, body, 150.0 + 12.0 * beat, Color(HEAT, 0.5 + 0.25 * beat + (0.2 if near else 0.0)))
-		var n := 18
-		for k in n:
-			var a := TAU * k / n + _clock * (1.6 if near else 0.7)
-			BeadArt.bead(_warn, body + Vector2.from_angle(a) * (104.0 + 6.0 * beat), 8.5, Color(DANGER, 0.6 + 0.4 * beat))
+		var way := signf(b.w)
+		var ahead := (OrbitWorld.POUNCE_NEAR + 40.0 if near else 150.0) / s.r
+		var r := s.r + 7.0
+		var a0 := b.ang - way * 0.22
+		var a1 := b.ang + way * ahead
+		var al := 0.75 + 0.25 * beat
+		_warn.draw_arc(s.at, r, a0, a1, 40, Color(NIGHT_INK, 0.85 * al), 17.0, true)
+		_warn.draw_arc(s.at, r, a0, a1, 40, Color(DANGER, al), 9.0, true)
+		for j in 3:
+			var u := fmod(_clock * (1.5 if near else 0.6) + j / 3.0, 1.0)
+			var a := lerpf(b.ang, a1, u)
+			var p := s.at + Vector2.from_angle(a) * r
+			var n := Vector2.from_angle(a)
+			var t := Vector2.from_angle(a + PI / 2.0) * way
+			var fade := sin(u * PI)
+			var chev := PackedVector2Array([p - t * 9.0 + n * 13.0, p + t * 7.0, p - t * 9.0 - n * 13.0])
+			_warn.draw_polyline(chev, Color(NIGHT_INK, fade), 10.0, true)
+			_warn.draw_polyline(chev, Color(Color("ffb3a8"), fade), 5.0, true)
 
 
 # --- over the stones -------------------------------------------------------------------------------------------------

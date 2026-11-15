@@ -435,6 +435,7 @@ func _capture_stars(shot: String) -> void:
 	Save.goals_mask_3 = 0
 	# the long thread: the win strings on its second pattern, the loss falls short of the third
 	Save.string_3 = {"home": 60, "gameover": 150}.get(shot, 0)
+	Save.best_progress_3 = 0.62  # (his best so far: its mark on the star chart)
 	Nav.go(&"orbit", {})
 	await get_tree().process_frame
 	var g: Node = Nav.current

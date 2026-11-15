@@ -99,6 +99,8 @@ W3_NEXT_THREAD,Next thread: {0},Prochain fil : {0}
 W3_TO_GO,{0} star-beads to go,Encore {0} perles d’étoile
 W3_NEW_THREAD,New thread: {0}!,Nouveau fil : {0} !
 W3_ALL_THREADS,Every thread is yours,Tous les fils sont à toi
+W3_BEST_MARK,BEST,RECORD
+W3_PAST_BEST,Past your best!,Record dépassé !
 WOVEN,Woven,Tissé
 ANCESTOR_AWAKE,An ancestor awakes!,Un ancêtre s’éveille !
 W3_GATE_REACHED,The Sun Gate!,La Porte du Soleil !

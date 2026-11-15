@@ -1,10 +1,12 @@
 class_name OrbitHud
 extends Control
 ## World 3's HUD, its own (the owner: "COMPLETELY different ... user interface"): a star chart, not a bar.
-## - top left: his three LIGHTS, three gold four-point stars in an ink line (a lost one goes out to a dark outline,
-##   bursting);
+## - top left: his three LIGHTS, his own: his face in a ring of beads and three gold four-point stars beside it, in one
+##   ink pill (a lost one goes out to a dark outline, bursting, his face flashing red; the judges: "the star-lives
+##   read as score stars");
 ## - top middle: the STAR CHART: the way from the home stone to the Sun Gate, a thread of beads; the three ancestors
-##   on it (hollow until woken, then gold); his bead moving along as he goes;
+##   on it (hollow until woken, then gold); his bead moving along as he goes; his BEST so far, a pale mark (passing it
+##   is told);
 ## - top right: the score in a beadwork disc (an astrolabe's ring of beads round it), and the thread under it: one
 ##   bead for each stone in the thread he is laying (a loop needs three); the pause button;
 ## - in the middle, the moments: WOVEN! with what the loop paid; an ancestor woken.
@@ -17,7 +19,9 @@ const CREAM := Color("fff1d6")
 const TOP := 18.0
 const PAUSE := 80.0
 const DANGER_TEXT := Color("ff6b6b")
-const DISC := 48.0  ## the score's disc
+const DISC := 54.0  ## the score's disc
+const HEAD := preload("res://assets/art/ui/head.png")
+const LIVES_W := 226.0  ## the lights' pill
 
 var world: OrbitWorld
 var _score: Label
@@ -44,6 +48,9 @@ var _track := StyleBoxFlat.new()
 var _wove_at := -10.0
 var _chip := 0  ## the streak's xN shown by the score
 var _chip_at := -10.0
+var _chip_box := StyleBoxFlat.new()
+var best := 0.0  ## his best way to the Sun Gate before this run (Save.best_progress_3)
+var _past_best := false
 
 
 func setup(w: OrbitWorld) -> void:
@@ -52,7 +59,7 @@ func setup(w: OrbitWorld) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # (BeadArt's beads)
-	_score = Ui.label("0", 46, CREAM, Ui.font_slant)
+	_score = Ui.label("0", 52, CREAM, Ui.font_slant)
 	_score.add_theme_color_override(&"font_outline_color", INK)
 	_score.add_theme_constant_override(&"outline_size", 12)
 	_score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -74,6 +81,12 @@ func setup(w: OrbitWorld) -> void:
 	w.hurt.connect(_on_bitten)
 	w.lost.connect(_on_fell)
 	w.wove.connect(_on_wove)
+	_chip_box.bg_color = Color(INK, 0.9)
+	_chip_box.set_corner_radius_all(24)
+	_chip_box.border_color = Color("ffb347")
+	_chip_box.set_border_width_all(3)
+	_chip_box.anti_aliasing = true
+	best = Save.best_progress_3
 	_banner_box.bg_color = Color(INK, 0.92)
 	_banner_box.set_corner_radius_all(30)
 	_banner_box.border_color = WeaverGoals.MET
@@ -88,7 +101,7 @@ func _layout() -> void:
 	var safe := _safe_rect()
 	_pause.position = Vector2(safe.end.x - PAUSE, safe.position.y + TOP - 6.0)
 	_score.size = Vector2(150, 64)
-	_score.position = Vector2(safe.end.x - PAUSE - 22.0 - 150.0 + 14.0, safe.position.y + TOP + 4.0)
+	_score.position = Vector2(safe.end.x - PAUSE - 22.0 - 150.0 + 14.0, safe.position.y + TOP + 8.0)
 
 
 func _safe_rect() -> Rect2:
@@ -154,6 +167,10 @@ func _process(delta: float) -> void:
 		if won > _threads:
 			_threads = won
 			_banners.append([tr("W3_NEW_THREAD").format([WeaverThreads.name(won - 1)]), -1.0])
+	# past his best: told once (a run's own little finish line)
+	if not _past_best and best > 0.05 and best < 0.999 and world.progress() > best + 0.004:
+		_past_best = true
+		pop(tr("W3_PAST_BEST"), Color("dffcf8"), 40)
 	# out of every stone's pull, falling into the night: the dive, his way back, said beside him
 	var drifting := world.in_air() and not world.diving and world.void_time > 0.2 and world.state == OrbitWorld.State.RUNNING
 	_dive_shown = move_toward(_dive_shown, 1.0 if drifting else 0.0, delta * (7.0 if drifting else 4.0))
@@ -169,22 +186,30 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var safe := _safe_rect()
 	var y := safe.position.y + TOP + 32.0
-	# the lights
+	# the lights: his face in a ring of beads, his three stars beside it, one ink pill
+	var lx := safe.position.x + 6.0
+	draw_style_box(_track, Rect2(lx, y - 30.0, LIVES_W, 60.0))
+	var hc := Vector2(lx + 32.0, y)
+	var hurt := clampf(1.0 - (_clock - _hit_at) / 0.5, 0.0, 1.0)
+	draw_texture_rect(HEAD, Rect2(hc - Vector2(27, 27), Vector2(54, 54)), false,
+			Color(1.0, 1.0 - 0.6 * hurt, 1.0 - 0.6 * hurt).lerp(Color(0.55, 0.5, 0.75), 0.0 if world.lights > 0 else 0.6))
+	for k in 20:
+		BeadArt.bead(self, hc + Vector2.from_angle(TAU * k / 20.0) * 29.0, 4.0, _bead_tone(k))
 	for k in OrbitWorld.LIGHTS:
-		var at := Vector2(safe.position.x + 34.0 + k * 62.0, y)
+		var at := Vector2(lx + 94.0 + k * 50.0, y)
 		var on := k < world.lights
 		var since := _clock - float(_lost_at[k])
 		var pop := 1.0 + (0.5 * exp(-since * 6.0) if since < 1.0 else 0.0)
 		var breath := 1.0 + 0.05 * sin(_clock * 3.0 + k)
-		OrbitView._star(self, at, 27.0 * pop * breath, 10.0 * pop, 4, INK, 5.0)
+		OrbitView._star(self, at, 24.0 * pop * breath, 9.0 * pop, 4, INK, 5.0)
 		if on:
-			OrbitView._star(self, at, 27.0 * breath, 10.0, 4, GOLD, 0.0)
-			OrbitView._star(self, at + Vector2(-2, -3), 12.0, 4.5, 4, Color(1, 1, 0.9), 0.0)
+			OrbitView._star(self, at, 24.0 * breath, 9.0, 4, GOLD, 0.0)
+			OrbitView._star(self, at + Vector2(-2, -3), 11.0, 4.0, 4, Color(1, 1, 0.9), 0.0)
 		else:
-			OrbitView._star(self, at, 22.0, 7.5, 4, Color(0.25, 0.2, 0.4), 0.0)
+			OrbitView._star(self, at, 19.0, 6.5, 4, Color(0.25, 0.2, 0.4), 0.0)
 	# the star chart
-	var x0 := safe.position.x + 230.0
-	var x1 := safe.end.x - 350.0
+	var x0 := safe.position.x + LIVES_W + 54.0
+	var x1 := safe.end.x - 360.0
 	if x1 - x0 > 160.0:
 		var cy := y
 		draw_style_box(_track, Rect2(x0 - 34.0, cy - 26.0, x1 - x0 + 70.0, 52.0))
@@ -206,18 +231,22 @@ func _draw() -> void:
 			var awake := world.ancestor_awake[k] != 0
 			OrbitView._star(self, p, 17.0, 6.5, 8, INK, 4.0)
 			OrbitView._star(self, p, 17.0, 6.5, 8, Color("ffc94a") if awake else Color(0.36, 0.3, 0.58), 0.0)
+		# his best: a pale mark through the chart, BEST under it while no moment is told there (gone once he is past)
+		if best > 0.05 and best < 0.999 and not _past_best:
+			var bx := lerpf(x0, x1, best)
+			draw_line(Vector2(bx, cy - 22.0), Vector2(bx, cy + 22.0), Color(INK, 0.9), 9.0, true)
+			draw_line(Vector2(bx, cy - 20.0), Vector2(bx, cy + 20.0), Color("dffcf8"), 4.0, true)
+		if best > 0.05 and best < 0.999 and not _past_best and (_pops.is_empty() or _pop_y > 0.5):
+			var bx := lerpf(x0, x1, best)
+			var fb0: Font = Ui.font_slant
+			var bt := tr("W3_BEST_MARK")
+			var bw := fb0.get_string_size(bt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
+			draw_string_outline(fb0, Vector2(bx - bw * 0.5, cy + 46.0), bt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 8, INK)
+			draw_string(fb0, Vector2(bx - bw * 0.5, cy + 46.0), bt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("dffcf8"))
 		var me := Vector2(lerpf(x0, x1, got), cy)
 		BeadArt.shiny(self, me, 12.0, CREAM)
-	# the score's disc and the thread's beads
+	# the score's disc and the thread's beads (the streak's pill first: the disc over its right end)
 	var disc := _score.position + _score.size * 0.5
-	BeadArt.dot(self, disc, DISC, Color(INK, 0.9))
-	for k in 28:
-		var a := TAU * k / 28.0 + _clock * 0.2
-		BeadArt.bead(self, disc + Vector2.from_angle(a) * DISC, 5.2, _bead_tone(k))
-	var chain := world.chain.size()
-	for k in mini(chain, 8):
-		var p := disc + Vector2(-((mini(chain, 8) - 1) * 9.0) + k * 18.0, DISC + 18.0)
-		BeadArt.shiny(self, p, 8.0, GOLD if chain >= 3 else CREAM)
 	# the streak: xN in amber beside the disc, what the next loop pays while loops come in a row; while a loop's
 	# popup is up it says what that loop paid (the popup's own xN), then pops up to the next
 	var chip := world.streak + 1 if world.streak >= 1 else 0
@@ -226,13 +255,26 @@ func _draw() -> void:
 	if chip != _chip:
 		_chip = chip
 		_chip_at = _clock
-	if _chip >= 2:
+	if _chip >= 2:  # (in its own amber pill, tucked under the disc's left: "the x2 floats loose")
 		var f2: Font = Ui.font_slant
 		var t := "x%d" % _chip
-		var fs := int(36.0 * (1.0 + 0.5 * exp(-(_clock - _chip_at) * 7.0)))
-		var at := disc + Vector2(-DISC - 26.0 - f2.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, 13.0 + (fs - 36) * 0.35)
-		draw_string_outline(f2, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 10, INK)
+		var pop3 := 1.0 + 0.35 * exp(-(_clock - _chip_at) * 7.0)
+		var tw2 := f2.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
+		var box := Rect2(disc.x - DISC - tw2 - 30.0, disc.y - 25.0, tw2 + 44.0, 50.0)
+		var cbox := Rect2(box.get_center() - box.size * 0.5 * pop3, box.size * pop3)
+		draw_style_box(_chip_box, cbox)
+		var fs := int(34.0 * pop3)
+		var at := Vector2(cbox.position.x + 14.0 * pop3, disc.y + 12.0 * pop3)
+		draw_string_outline(f2, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, INK)
 		draw_string(f2, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("ffb347"))
+	BeadArt.dot(self, disc, DISC, Color(INK, 0.9))
+	for k in 28:
+		var a := TAU * k / 28.0 + _clock * 0.2
+		BeadArt.bead(self, disc + Vector2.from_angle(a) * DISC, 5.2, _bead_tone(k))
+	var chain := world.chain.size()
+	for k in mini(chain, 8):
+		var p := disc + Vector2(-((mini(chain, 8) - 1) * 9.0) + k * 18.0, DISC + 18.0)
+		BeadArt.shiny(self, p, 8.0, GOLD if chain >= 3 else CREAM)
 	# a star lost: the screen's edges pulse red
 	var hit := clampf(1.0 - (_clock - _hit_at) / 0.6, 0.0, 1.0)
 	if hit > 0.0:
