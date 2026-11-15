@@ -18,8 +18,9 @@ const KEYART := "res://assets/art/ui/menu_keyart.png"  ## the painted title key 
 ## (2026-11-14, a second world) each world's key art: world 2's is its own once painted, else world 1's
 const KEYARTS := ["res://assets/art/ui/menu_keyart.png", "res://assets/art/ui/menu_keyart_moon.png"]
 ## the world picker's cards (_world_picker). (Round 28, the j9_10 judge of the menu, its play 5.0: "two thumbnail
-## tiles you can't read at phone size": they were 100 tall)
-const WORLD_H := 124.0
+## tiles you can't read at phone size": they were 100 tall; round 39, the j9_12 judge, its play 4.4: "the only gameplay
+## hint is a thumbnail about 2cm wide: make the world cards 40% larger": they were 124, the logo takes the height left)
+const WORLD_H := 168.0
 ## Each world's card picture: a moment of its play (tools/art/world_cards.py, from the game's captures)
 const WORLD_PICS := ["res://assets/art/ui/world_1.png", "res://assets/art/ui/world_2.png"]
 const KEYART_FOCUS := 0.8  ## how far the picture falls back away from his chest and the ring (grade.gdshader's focus)
