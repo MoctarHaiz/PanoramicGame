@@ -33,6 +33,9 @@ var _goals: Array = []  ## the weaver's three goals (WeaverGoals), and which are
 var goal_mask := 0
 var _goal_check := 0.0
 var _dive_shown := 0.0
+var _banners: Array = []  # goals met, waiting their turn: [text, the time it showed (-1 while waiting)]
+var _banner_box := StyleBoxFlat.new()
+const BANNER_TIME := 2.6
 var _pop_y := 0.3
 var _hit_at := -10.0
 var _track := StyleBoxFlat.new()
@@ -68,6 +71,10 @@ func setup(w: OrbitWorld) -> void:
 	w.hurt.connect(_on_bitten)
 	w.lost.connect(_on_fell)
 	w.wove.connect(_on_wove)
+	_banner_box.bg_color = Color(INK, 0.92)
+	_banner_box.set_corner_radius_all(30)
+	_banner_box.border_color = WeaverGoals.MET
+	_banner_box.set_border_width_all(3)
 	_goals = WeaverGoals.set_for(Save.goals_rank_3)
 	goal_mask = Save.goals_mask_3
 	resized.connect(_layout)
@@ -138,8 +145,7 @@ func _process(delta: float) -> void:
 		for k in _goals.size():
 			if goal_mask & (1 << k) == 0 and not _goals[k][0] in WeaverGoals.AT_END and WeaverGoals.met(_goals[k], world):
 				goal_mask |= 1 << k
-				pop(tr("W3_GOAL_DONE").format([WeaverGoals.text(_goals[k])]), Color("5ff0e4"), 36)
-				Audio.play_tuned(&"star", 2)
+				_banners.append([tr("W3_GOAL_DONE").format([WeaverGoals.text(_goals[k])]), -1.0])
 	# out of every stone's pull, falling into the night: the dive, his way back, said beside him
 	var drifting := world.in_air() and not world.diving and world.void_time > 0.2 and world.state == OrbitWorld.State.RUNNING
 	_dive_shown = move_toward(_dive_shown, 1.0 if drifting else 0.0, delta * (7.0 if drifting else 4.0))
@@ -216,13 +222,39 @@ func _draw() -> void:
 		var f2: Font = Ui.font_slant
 		var t := "x%d" % _chip
 		var fs := int(36.0 * (1.0 + 0.5 * exp(-(_clock - _chip_at) * 7.0)))
-		var at := disc + Vector2(-DISC - 12.0 - f2.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, 13.0 + (fs - 36) * 0.35)
+		var at := disc + Vector2(-DISC - 26.0 - f2.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, 13.0 + (fs - 36) * 0.35)
 		draw_string_outline(f2, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 10, INK)
 		draw_string(f2, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("ffb347"))
 	# a star lost: the screen's edges pulse red
 	var hit := clampf(1.0 - (_clock - _hit_at) / 0.6, 0.0, 1.0)
 	if hit > 0.0:
 		_edges(Color(Color("ff2a3a"), 0.55 * hit), 140.0)
+	# a goal met: its own banner sliding up at the bottom, one at a time (not a third line of the moments, clear of them)
+	if not _banners.is_empty():
+		var B: Array = _banners[0]
+		if float(B[1]) < 0.0:
+			B[1] = _clock
+			Audio.play_tuned(&"star", 2)
+		var age := _clock - float(B[1])
+		if age > BANNER_TIME:
+			_banners.pop_front()
+		else:
+			var drop := smoothstep(0.0, 0.25, age) * (1.0 - smoothstep(BANNER_TIME - 0.3, BANNER_TIME, age))
+			var fb: Font = Ui.font_slant
+			var text: String = B[0]
+			var tw := fb.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
+			var box := Rect2(get_rect().size.x * 0.5 - (tw + 100.0) * 0.5, safe.end.y - 96.0 + 110.0 * (1.0 - drop), tw + 100.0, 64.0)
+			_banner_box.bg_color = Color(INK, 0.92 * drop)
+			_banner_box.border_color = Color(WeaverGoals.MET, drop)
+			draw_style_box(_banner_box, box)
+			var pop2 := 1.0 + 0.5 * exp(-age * 6.0)
+			var b := box.position + Vector2(38.0, 32.0)
+			BeadArt.shiny(self, b, 16.0 * pop2, Color(WeaverGoals.MET, drop))
+			draw_polyline(PackedVector2Array([b + Vector2(-7, 0) * pop2, b + Vector2(-1, 6) * pop2, b + Vector2(8, -7) * pop2]),
+					Color(INK, drop), 4.5, true)
+			var tp := box.position + Vector2(68.0, 44.0)
+			draw_string_outline(fb, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, 10, Color(INK, drop))
+			draw_string(fb, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(Color("dffcf8"), drop))
 	# the dive's prompt: chevrons sliding down beside him and its words
 	if _dive_shown > 0.01:
 		var a := _dive_shown

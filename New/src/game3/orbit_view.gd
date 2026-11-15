@@ -21,7 +21,7 @@ const BEASTS_TEX := preload("res://assets/art/world3/beasts.png")
 const SPIN_TEX := preload("res://assets/art/fx/ring_spin.png")
 const STONES_JSON := "res://assets/art/world3/stones.json"
 const BEASTS_JSON := "res://assets/art/world3/beasts.json"
-const BEAST_LONG := 190.0  ## units nose to tail
+const BEAST_LONG := 235.0  ## units nose to tail (the judges: "the threats are tiny")
 const CHAKRAM := 64.0  ## units across
 const BEAD_TONES: Array[Color] = [Color("ffd36b"), Color("fff4dc"), Color("3fd0c9"), Color("ff7a5c"), Color("ffd36b"),
 		Color("6c8cff")]
@@ -34,6 +34,9 @@ const LOOP_FILL := Color(1.0, 0.86, 0.5)
 const PICKUP := Color("4fe6dc")  ## the star-beads to gather: one colour, glowing (the judge: "loose beads look like decoration")
 const PEARL := Color("fff4dc")  ## the thread being laid
 const DANGER := Color("ff3b4a")
+const HEAT := Color("ff7a2a")  ## a star-eater's glow: hot, not the beads' red
+const MOON := Color(0.86, 0.92, 1.0)  ## a stone's light (gold is the path's and the thread's)
+const NET_TIME := 0.55  ## seconds a loop's netted star-beads take to be drawn in to its middle
 const VOID_SHOWN := 9  ## a leap into the void shows this many of its path's points
 const NIGHT_INK := Color("120a24")
 const LIGHT_BEADS := 12
@@ -58,6 +61,7 @@ var _preview := {}
 var _woke_at: Dictionary = {}  # ancestor -> clock when woken
 var _gate_rays := 0.0
 var _clear_at := Vector2(1e9, 1e9)  ## his middle (the threads keep clear of it)
+var _nets: Array = []  # per loop that netted star-beads: [their places, the loop's middle, the time]
 
 
 func setup(w: OrbitWorld) -> void:
@@ -115,6 +119,11 @@ func _on_wove(loop: PackedVector2Array, _n: int, _gain: int, woke: Array) -> voi
 		if Geometry2D.triangulate_polygon(p).size() > 0:
 			fills.append(p)
 	_loops.append([fills, loop, _clock])
+	if not world.netted.is_empty():
+		var mid := Vector2.ZERO
+		for p in loop:
+			mid += p
+		_nets.append([world.netted.duplicate(), mid / maxf(loop.size(), 1.0), _clock])
 	for k: int in woke:
 		_woke_at[k] = _clock
 
@@ -163,6 +172,7 @@ func _place_beast(b: OrbitWorld.Beast, sp: Sprite2D) -> void:
 	var face := 1.0 if b.w > 0.0 else -1.0
 	sp.scale = Vector2(k * face, k)
 	sp.position = world.beast_at(b)
+	sp.modulate = Color(1.3, 1.18, 1.1)  # (lifted off the night: "dark red on dark purple")
 	sp.rotation = b.ang + PI / 2.0
 
 
@@ -204,7 +214,7 @@ func _draw_back() -> void:
 			var on := s.light * LIGHT_BEADS > float(k) and s.dark <= 0.0
 			var p := s.at + Vector2.from_angle(a) * rr
 			if on:
-				BeadArt.shiny(c, p, 8.5, Color(1.0, 0.84, 0.42))
+				BeadArt.shiny(c, p, 8.5, MOON)
 			else:
 				BeadArt.bead(c, p, 8.5, Color(0.3, 0.26, 0.45))
 
@@ -223,11 +233,11 @@ func _draw_warn() -> void:
 		var body := at + up * 42.0
 		var near := not w.in_air() and w.stone == b.stone
 		var beat := 0.5 + 0.5 * sin(_clock * (9.0 if near else 4.0))
-		BeadArt.glow(_warn, body, 120.0 + 10.0 * beat, Color(DANGER, 0.45 + 0.25 * beat + (0.2 if near else 0.0)))
-		var n := 16
+		BeadArt.glow(_warn, body, 150.0 + 12.0 * beat, Color(HEAT, 0.5 + 0.25 * beat + (0.2 if near else 0.0)))
+		var n := 18
 		for k in n:
 			var a := TAU * k / n + _clock * (1.6 if near else 0.7)
-			BeadArt.bead(_warn, body + Vector2.from_angle(a) * (84.0 + 6.0 * beat), 7.0, Color(DANGER, 0.55 + 0.45 * beat))
+			BeadArt.bead(_warn, body + Vector2.from_angle(a) * (104.0 + 6.0 * beat), 8.5, Color(DANGER, 0.6 + 0.4 * beat))
 
 
 # --- over the stones -------------------------------------------------------------------------------------------------
@@ -261,6 +271,44 @@ func _draw_front() -> void:
 	# the ancestors
 	for k in w.ancestors.size():
 		_draw_ancestor(c, w.ancestors[k], w.ancestor_awake[k] != 0, _clock - float(_woke_at.get(k, _clock)))
+	# a star-eater about to pounce: the bandits' red "!" over it
+	for b in w.beasts:
+		if b.alive and b.pounce:
+			var at := w.beast_at(b)
+			var up := (at - w.stones[b.stone].at).normalized()
+			BanditView.draw_alert(c, at + up * 150.0, 3.2 * (1.0 + 0.12 * sin(_clock * 18.0)), 1.0)
+	# a loop's netted star-beads, drawn in to its middle, then their count bursting out of it
+	var ni := 0
+	while ni < _nets.size():
+		var N: Array = _nets[ni]
+		var age := _clock - float(N[2])
+		if age > NET_TIME + 0.9:
+			_nets.remove_at(ni)
+			continue
+		ni += 1
+		var mid: Vector2 = N[1]
+		var pts0: PackedVector2Array = N[0]
+		if age < NET_TIME:
+			var k := age / NET_TIME
+			var e := k * k * k
+			for p in pts0:
+				var q := p.lerp(mid, e)
+				c.draw_line(p.lerp(mid, e * 0.6), q, Color(PICKUP, 0.35 * (1.0 - k)), 9.0, true)
+				BeadArt.glow(c, q, 36.0, Color(PICKUP, 0.45))
+				BeadArt.shiny(c, q, 14.0 * (1.0 - 0.3 * k), PICKUP, 0.95)
+		else:
+			var k := (age - NET_TIME) / 0.9
+			var r := 40.0 + 160.0 * sqrt(k)
+			c.draw_arc(mid, r, 0.0, TAU, 48, Color(PICKUP, 0.7 * (1.0 - k)), 10.0 * (1.0 - k) + 2.0, true)
+			var t := "+%d" % pts0.size()
+			var f: Font = Ui.font_slant
+			var fs := int(84.0 * (1.0 + 0.35 * exp(-k * 9.0)))
+			var tw := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			var at := mid + Vector2(-tw * 0.5 + 26.0, 28.0 - 60.0 * k)
+			var a := clampf((1.0 - k) * 2.0, 0.0, 1.0)
+			BeadArt.shiny(c, at + Vector2(-34.0, -fs * 0.33), 24.0, Color(PICKUP, a))
+			c.draw_string_outline(f, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 22, Color(NIGHT_INK, a))
+			c.draw_string(f, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(PICKUP, a))
 	# the preview
 	if not _preview.is_empty():
 		var col: Color = PREVIEW_GO if _preview.end == &"stone" else (PREVIEW_SAME if _preview.end == &"same" else PREVIEW_VOID)
@@ -277,11 +325,31 @@ func _draw_front() -> void:
 				for d: Vector2 in [Vector2(1, 1), Vector2(1, -1)]:
 					c.draw_line(x - d * 15.0, x + d * 15.0, Color(NIGHT_INK, 0.9), 13.0, true)
 					c.draw_line(x - d * 15.0, x + d * 15.0, col, 7.0, true)
-		for i in range(1, n if _preview.end != &"void" else 0):
-			var k := float(i) / float(n)
-			var clear := _clearing(pts[i])
-			if clear > 0.02:
-				BeadArt.bead(c, pts[i], 8.5 * (1.0 - 0.35 * k) + 2.5, Color(col, (1.0 - k * 0.45) * clear))
+		if _preview.end != &"void" and n > 1:
+			# a thick gold ribbon, beads flowing along it to where he lands (unlike the bead rings, unlike the threads)
+			var ink := PackedColorArray()
+			var gold := PackedColorArray()
+			var along := PackedFloat32Array([0.0])
+			for j in n:
+				var a := _clearing(pts[j]) * (1.0 - 0.3 * float(j) / n)
+				ink.append(Color(NIGHT_INK, 0.75 * a))
+				gold.append(Color(col, a))
+				if j > 0:
+					along.append(along[j - 1] + pts[j].distance_to(pts[j - 1]))
+			c.draw_polyline_colors(pts, ink, 22.0, true)
+			c.draw_polyline_colors(pts, gold, 11.0, true)
+			var total := along[n - 1]
+			var d := fmod(_clock * 260.0, 70.0)
+			var j := 1
+			while d < total:
+				while j < n - 1 and along[j] < d:
+					j += 1
+				var k := clampf((d - along[j - 1]) / maxf(along[j] - along[j - 1], 0.001), 0.0, 1.0)
+				var p := pts[j - 1].lerp(pts[j], k)
+				var a := _clearing(p)
+				if a > 0.05:
+					BeadArt.shiny(c, p, 8.0, Color(1.0, 0.98, 0.9, a))
+				d += 70.0
 		if _preview.end == &"stone":
 			# the stone it lands on: a bold gold ring breathing round it, four arrowheads closing in on it
 			var t := w.stones[int(_preview.stone)]

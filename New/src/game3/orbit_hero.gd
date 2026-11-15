@@ -3,7 +3,8 @@ extends Node2D
 ## World 3: Panoramic on the sky-stones, drawn from his own frames (HeroView's atlas and its shader, his light and
 ## ink as in the other worlds), turned so his feet are on the stone he runs round: his run, his leap's poses (push,
 ## rise, the tuck at the top, the fall, the brace before a stone), his throw, the blow, the start's idle, the Sun
-## Gate's cheer and his fall. In the air he turns smoothly to stand on the stone pulling him.
+## Gate's cheer and his fall. In the air he turns smoothly to stand on the stone pulling him; far from every stone he
+## FLIES: the arm thrown forward, upright, leaning the way he goes (the judge: "a tangled ball tumbling in space").
 
 const THROW_TIME := 0.3
 const AIR_THROW := 0.25
@@ -14,6 +15,9 @@ const SQUASH_IN := 12.0
 const UPRIGHT_NEAR := 80.0  ## in the air he is turned to the stone under him this near it ...
 const UPRIGHT_FAR := 260.0  ## ... and upright (the screen's up) this far from any (the judge: "tumbling upside down")
 const SIZE := 1.4  ## drawn this much bigger than in worlds 1 and 2 (the blind judge: "lost against the galaxy")
+const FLY_FROM := 0.55  ## how upright (far from every stone) before he takes the flying pose
+const LEAN := 0.5  ## his lean: this share of the angle he climbs or falls at ...
+const LEAN_MAX := 0.6  ## ... at most (radians)
 
 var world: OrbitWorld
 var _sprite := Sprite2D.new()
@@ -28,6 +32,7 @@ var _turn := -PI / 2.0  # the angle of his up, drawn
 var _face := 1
 var _squash := Vector2.ONE
 var _end := 0.0
+var _lean := 0.0
 
 
 func _init() -> void:
@@ -78,6 +83,7 @@ func show_state(alpha: float, delta: float, phase: StringName) -> void:
 	var anim := &"run"
 	var index := 0
 	var upright := 0.0  # in the air: how far he rights himself to the screen's up (far from any stone)
+	var lean_want := 0.0
 	if phase == &"won":
 		_end += delta
 		anim = &"win"
@@ -111,7 +117,7 @@ func show_state(alpha: float, delta: float, phase: StringName) -> void:
 		elif out > 450.0:
 			index = HeroView.JUMP_RISE
 		elif out > -250.0:
-			index = HeroView.JUMP_TUCK if absf(out) < 160.0 else HeroView.JUMP_OPEN
+			index = HeroView.JUMP_OPEN  # (not the tuck: a ball in the night sky reads as tumbling)
 		elif gap < 70.0:
 			index = HeroView.JUMP_BRACE
 		else:
@@ -121,6 +127,12 @@ func show_state(alpha: float, delta: float, phase: StringName) -> void:
 			var k := w.vel.dot(OrbitWorld._tangent((feet - w.stones[near].at).angle()))
 			if absf(k) > 60.0:
 				_face = 1 if k > 0.0 else -1
+		if upright > FLY_FROM and index != HeroView.JUMP_PUSH and phase == &"play":
+			# far from every stone: flying, the arm thrown forward, facing the way he goes, leaning into it
+			index = HeroView.JUMP_THROW
+			if absf(w.vel.x) > 80.0:
+				_face = 1 if w.vel.x > 0.0 else -1
+			lean_want = -_face * clampf(atan2(-w.vel.y, absf(w.vel.x)) * LEAN, -LEAN_MAX, LEAN_MAX) * upright
 	else:
 		_face = w.dir
 		var pace := w.run_speed(w.stone) / OrbitWorld.RUN
@@ -137,8 +149,9 @@ func show_state(alpha: float, delta: float, phase: StringName) -> void:
 		_turn = lerp_angle(_turn, want, 1.0 - exp(-delta * TURN_IN))
 	else:
 		_turn = want
+	_lean = lerp_angle(_lean, lean_want, 1.0 - exp(-delta * 8.0))
 	position = feet
-	rotation = _turn + PI / 2.0
+	rotation = _turn + PI / 2.0 + _lean
 	_draw_frame(anim, index)
 
 

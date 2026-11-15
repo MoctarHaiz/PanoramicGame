@@ -139,6 +139,7 @@ var checkpoint := 0
 var chain: Array[Dictionary] = []  # {stone: int, path: PackedVector2Array}
 var flight: PackedVector2Array = []
 var woven: Array[PackedVector2Array] = []
+var netted: PackedVector2Array = []  ## the star-beads the last loop closed round (gathered with it: the view shows them drawn in)
 
 ## the chakram
 var chakram_on := false
@@ -387,11 +388,13 @@ func _thread(i: int) -> void:
 
 func _weave(loop: PackedVector2Array, ids: Array[int]) -> void:
 	var gain := PAY_STONE * ids.size()
+	netted = PackedVector2Array()
 	for k in beads.size():
 		if bead_taken_mask[k] == 0 and Geometry2D.is_point_in_polygon(beads[k], loop):
 			bead_taken_mask[k] = 1
 			beads_got += 1
 			gain += PAY_HELD
+			netted.append(beads[k])
 	var woke := []
 	for k in ancestors.size():
 		if ancestor_awake[k] == 0 and Geometry2D.is_point_in_polygon(ancestors[k], loop):
