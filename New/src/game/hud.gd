@@ -312,6 +312,47 @@ func _camp_lit(i: int) -> void:
 	t.tween_callback(pill.queue_free)
 
 
+## A streak of `n` Red Bobs in a row: "×N" under the counter on a small quiet plate, swelling as it grows (the tier's
+## colour on its rim), gone once the streak rests. Fx.STREAK_TIERS.
+var _streak_plate: PanelContainer
+var _streak_word: Label
+var _streak_tween: Tween
+
+
+func streak(n: int) -> void:
+	var colour: Color = Fx.STREAK_TIERS[clampi((n - 2) / 2, 0, Fx.STREAK_TIERS.size() - 1)]
+	if not is_instance_valid(_streak_plate):
+		_streak_plate = PanelContainer.new()
+		var plate := Ui.plate_style(false, 36.0)
+		plate.drop = DROP
+		plate.content_margin_left = 14.0
+		plate.content_margin_right = 16.0
+		plate.content_margin_top = 0.0
+		plate.content_margin_bottom = 2.0
+		_streak_plate.add_theme_stylebox_override(&"panel", plate)
+		_streak_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_streak_word = Ui.label("×2", 26, Ui.BONE, Ui.font_slant)
+		_streak_word.add_theme_color_override(&"font_outline_color", INK)
+		_streak_word.add_theme_constant_override(&"outline_size", 7)
+		_streak_plate.add_child(_streak_word)
+		add_child(_streak_plate)
+	_streak_word.text = "×%d" % n
+	_streak_word.add_theme_color_override(&"font_color", Ui.BONE if n < 4 else colour)
+	_streak_plate.reset_size()
+	var box := _count_box.get_global_rect()
+	var origin := get_global_rect().position
+	_streak_plate.position = Vector2(box.position.x + 6.0, box.end.y + 2.0) - origin
+	_streak_plate.pivot_offset = Vector2(0.0, _streak_plate.size.y / 2.0)
+	_streak_plate.modulate.a = 1.0
+	if _streak_tween:
+		_streak_tween.kill()
+	_streak_tween = _streak_plate.create_tween()
+	_streak_tween.tween_property(_streak_plate, "scale", Vector2.ONE * 1.22, 0.06).from(Vector2.ONE * 0.8)
+	_streak_tween.tween_property(_streak_plate, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_streak_tween.tween_interval(0.7)
+	_streak_tween.tween_property(_streak_plate, "modulate:a", 0.0, 0.25)
+
+
 ## A burst of added light over `r` (screen units): a flash on the counter, a lost heart; `behind`: under
 ## the plates.
 func _glow_at(r: Rect2, colour: Color, grow: float, behind := false) -> void:

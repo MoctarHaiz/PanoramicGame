@@ -553,6 +553,7 @@ func _lay_cast(lift: float, seen: float) -> void:
 ## A soft shadow on the ground under him (only while he stands on it; vaulting over Panoramic, smaller and
 ## lighter the higher he is): the hero's (HeroView.contact_shadow), so all of them stand on the same ground.
 func _draw_shadow() -> void:
+	_draw_danger()
 	if not _grounded:
 		# (blind round 19, of its leap over a ring: "he has no cast shadow": in the air its shadow lies on the grass
 		# under it, smaller and lighter the higher it is, as his does)
@@ -573,6 +574,53 @@ func _draw_shadow() -> void:
 	HeroView.contact_shadow(_ground_shadow, Vector2(_jolt * 0.5 + SHADOW_SHIFT, -1.0), SHADOW_WIDTH * (1.15 if bandit.strong else 1.0), k,
 			seen * HeroView.CAST_PLAY, HeroView.SHADOW_LONG)  # (round 24: its cast shadow is its shadow now)
 	_draw_soles(seen * (1.0 - clampf(_lift / 30.0, 0.0, 1.0)))
+
+
+## (blind rounds j9_2 and j9_3, of every charge: "the bandit shows no wind-up or attack warning", "give him a red attack
+## flash": "no danger tell to dodge") a charging bandit closing on him marks the ground it runs on: a red ring under its
+## feet, beating, brighter as it comes (DANGER_FROM units off), full as its fist is drawn back (World.strike).
+const DANGER_FROM := 560.0
+const DANGER_FULL := 260.0
+const DANGER := Color(1.0, 0.16, 0.1)
+
+
+func _danger() -> float:
+	if _ko or bandit.hurt or bandit.health <= 0 or bandit.touched_hero or not bandit.active or not _grounded:
+		return 0.0
+	if world.state != World.State.RUNNING:
+		return 0.0
+	var off := bandit.x - (world.scroll + world.x)
+	if off < -40.0:
+		return 0.0
+	if world.strike(bandit) >= 0.0:
+		return 1.0
+	return 1.0 - smoothstep(DANGER_FULL, DANGER_FROM, off)
+
+
+## (j9_4: "a flat, thin ellipse with no fill or pulse reads as a selection marker, not a danger warning: fill it with a
+## pulsing red that shrinks toward impact") a red pool under it, beating, and a ring closing in on it as it comes.
+func _draw_danger() -> void:
+	var k := _danger()
+	if k <= 0.01:
+		return
+	var now := (world.ticks + world.alpha) * World.TICK
+	var beat := 0.5 + 0.5 * sin(now * TAU * 3.0)
+	var rx := SHADOW_WIDTH * (0.8 if bandit.strong else 0.7)
+	var c := Vector2(SHADOW_SHIFT * 0.4, -2.0)
+	var pool := _ellipse(c, rx, rx * 0.24)
+	_ground_shadow.draw_colored_polygon(pool, Color(DANGER, (0.3 + 0.25 * beat) * k))
+	var closing := _ellipse(c, rx * lerpf(2.0, 1.05, k), rx * lerpf(2.0, 1.05, k) * 0.24)
+	closing.append(closing[0])
+	_ground_shadow.draw_polyline(closing, Color(DANGER.darkened(0.4), 0.7 * k), 7.0, true)
+	_ground_shadow.draw_polyline(closing, Color(DANGER.lightened(0.15), 0.95 * k), 4.0, true)
+
+
+func _ellipse(c: Vector2, rx: float, ry: float) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in 32:
+		var a := i * TAU / 32.0
+		pts.append(c + Vector2(cos(a) * rx, sin(a) * ry))
+	return pts
 
 
 ## (blind rounds 28 and 29: "the bandit has no ground shadow or contact dust", "he feels pasted onto the path"; its one

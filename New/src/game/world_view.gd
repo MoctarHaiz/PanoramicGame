@@ -782,7 +782,7 @@ func _on_bob(col: int, row: int) -> void:
 	bob_popped.emit(at)
 	var p := _fx(at)
 	Fx.glow(fx, p, Color(1, 0.55, 0.35, 0.75), 0.25, 1.1, 0.22)
-	Fx.ring(fx, p, 10.0, 52.0, 0.24, Color(1, 0.86, 0.6, 0.85), 6.0)
+	Fx.ring(fx, p, 10.0, 40.0, 0.18, Color(1, 0.86, 0.6, 0.85), 5.0)  # (j9_3: a run of them "hides his pose": smaller, quicker)
 	Confetti.make(fx, p).sparkle(6, Fx.BOB_BITS, Vector2(120, 320), 0.7, Vector2(0.3, 0.5))
 	bob.queue_free()
 

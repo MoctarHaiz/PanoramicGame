@@ -563,14 +563,17 @@ static func bob_flight(parent: Node, from: Vector2, to: Vector2, start_size: flo
 	var c1 := from + Vector2(-30.0, -minf(110.0, 50.0 + from.distance_to(to) * 0.12))  # up first
 	var c2 := to + Vector2(-minf(220.0, from.distance_to(to) * 0.35), 70.0)  # comes in from below-left
 	var t := s.create_tween()
-	t.tween_property(s, "scale", Vector2.ONE * k0 * 1.2, 0.05).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	# (blind round j9_3: "coin bubbles stack directly on the hero's body at the peak of his jump and hide his pose ... pop
+	# them on contact faster": a run of them lingered on him, slow for their first third) it leaves him at once, and
+	# still speeds up into the counter
+	t.tween_property(s, "scale", Vector2.ONE * k0 * 1.1, 0.04).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	t.tween_callback(func() -> void: s.texture = BobView.texture(BobView.Face.JOY))
 	t.tween_method(func(u: float) -> void:
-		var e := pow(u, 1.7)  # slow for the first third, then fast into the counter
+		var e := 0.3 * u + 0.7 * pow(u, 1.8)  # off him at once, then fast into the counter
 		s.position = from.bezier_interpolate(c1, c2, to, e)
 		light.follow(s.position)  # the streak's head moves with the ball, in the same step
 		s.rotation = -0.6 * u
-		s.scale = Vector2.ONE * lerpf(k0 * 1.15, k1, e), 0.0, 1.0, 0.5)
+		s.scale = Vector2.ONE * lerpf(k0 * 1.05, k1, e), 0.0, 1.0, 0.44)
 	t.tween_callback(func() -> void:
 		s.set_meta(&"landed", true)
 		arrived.call()

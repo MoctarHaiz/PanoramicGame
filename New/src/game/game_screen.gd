@@ -848,8 +848,11 @@ func _on_bob_popped(at: Vector2) -> void:
 	Fx.bob_flight(_fliers, from, hud.bob_target(), BobView.SIZE * _stage.scale.x, hud.BOB_ICON, hud.bob_arrived)
 	var streak := _streak()  # (this runs before _on_bob counts it)
 	Fx.bob_pop(view.fx, at * 2.0, streak)
-	if streak >= 1:  # "×2", "×3"... at the pickup, beside him, where the eye is
-		Fx.streak_pop(view.fx, at * 2.0, streak + 1, world.swimming)
+	# "×2", "×3"... (blind rounds j9_1 to j9_4, in every fight: "the ×6 floats in empty sky far from the hit point", "a
+	# pickup counter upstages the fight: shrink it and fly it to the gem counter": at the pickup it read as a blow's combo)
+	# under the HUD's counter, where the Red Bobs land
+	if streak >= 1:
+		hud.streak(streak + 1)
 
 
 ## A ring on a bandit: the small impact (3 frames held, a light shake, the bandit knocked back the

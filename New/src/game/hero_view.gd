@@ -245,6 +245,10 @@ var _shadow_k := 0.0  # 0..1: his height above it (1: on it)
 var _shadow_w := 1.0  # the shadow's width (lying down: longer)
 var _world: World
 var _visible := 1.0
+var _deep := 0.0  # (world 2) how deep under the lake's surface he is drawn (0..1, eased)
+## (world 2, blind round j9_3: "under the water the hero is lit like he's on the surface, with no blue tint ... he looks
+## pasted onto the underwater plate") deep in the lake the water's blue lies on him, as on what swims there
+const DEEP_TINT := Color(0.74, 0.88, 1.0)
 var _vine_ink := 0.0  # 0..1: the extra ink while the camera frames the vine
 var _home := 0.0  # 0..1: at home (his shadow there a soft occlusion under his stride: SHADOW_HOME)
 var _lift := 0.0  # (round 23) 0..1: his feet lifted HOME_LIFT of the sink (at home, on his marks): his shadow with them
@@ -719,7 +723,14 @@ func show_state(w: World, p: Vector2, delta: float) -> void:
 	# pool's surface he fades
 	var visible_k := 1.0 - sink
 	_visible = visible_k
-	_sprite.modulate.a = visible_k
+	var under := 0.0
+	if w.swimming:
+		var top := w.lake_top(w.scroll + w.x)
+		if top < INF:
+			under = clampf((w.y - top - 10.0) / 60.0, 0.0, 1.0)
+	_deep = move_toward(_deep, under, delta * 3.0)
+	var water := Color.WHITE.lerp(DEEP_TINT, _deep)
+	_sprite.modulate = Color(water.r, water.g, water.b, visible_k)
 	var flicker := _hurt_left > 0.0 and _knock <= 0.0 and w.state == World.State.RUNNING and fmod(_hurt_left, 8.0 / 60.0) < 4.0 / 60.0
 	if _flash > 0.0:
 		_material.set_shader_parameter(&"amount", 0.85)
