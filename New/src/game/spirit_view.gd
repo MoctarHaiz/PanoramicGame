@@ -13,6 +13,11 @@ const DIR := "res://assets/art/world2/"
 const PX := 2.6  ## px a unit in their pictures
 const GLOW := Color(0.92, 0.3, 1.0)  ## the threats' magenta (lake_art.py hostile(): the runes keep the cyan)
 const FADE := 0.24  ## seconds an ended spirit takes to fade out
+## (blind round j9_1: "the skull-ghost is small and the same purple and cyan as the wraith's runes and the rune pillar, so
+## the target doesn't pop: a hot warning colour and about 1.5x size") drawn 1.3 times their size (their boxes in the rules
+## stay as they were: a near miss stays a miss), a hot core under their magenta: the only hot colour in the night
+const SIZE := 1.3
+const HEAT := Color(1.0, 0.36, 0.14)
 
 var world: World
 var view_from := 0.0  ## level x of the view's left and right (WorldView, each frame)
@@ -64,6 +69,8 @@ func update(scroll: float, delta: float) -> void:
 		var t := _time + sp.phase
 		var body: Sprite2D = node.get_node(^"Body")
 		var glow: Sprite2D = node.get_node(^"Glow")
+		var heat: Sprite2D = node.get_node(^"Heat")
+		heat.modulate.a = (0.44 + 0.14 * sin(t * 9.0)) if sp.kind != Level.PIKE else 0.2 + glow.modulate.a * 0.6
 		match sp.kind:
 			Level.WISP:
 				var dy := sp.y - sp.prev_y
@@ -132,6 +139,13 @@ func _make(sp: World.Spirit) -> Node2D:
 	glow.modulate = Color(GLOW, glow_alpha)
 	glow.scale = Vector2(1.0, 0.6 if sp.kind != Level.WISP else 1.0) * glow_units / glow.texture.get_width()
 	node.add_child(glow)
+	var heat := Sprite2D.new()
+	heat.name = &"Heat"
+	heat.texture = MoonView.soft()
+	heat.material = add
+	heat.modulate = Color(HEAT, 0.5 if sp.kind != Level.PIKE else 0.3)
+	heat.scale = Vector2(1.0, 0.55 if sp.kind != Level.WISP else 1.0) * glow_units * 0.5 / heat.texture.get_width()
+	node.add_child(heat)
 	var body := Sprite2D.new()
 	body.name = &"Body"
 	body.texture = tex(pic)
@@ -147,6 +161,7 @@ func _make(sp: World.Spirit) -> Node2D:
 		eye.modulate = Color(GLOW, 0.3)
 		eye.scale = Vector2.ONE * 0.22
 		node.add_child(eye)
+	node.scale = Vector2.ONE * SIZE
 	add_child(node)
 	_nodes[sp.id] = node
 	return node
@@ -158,6 +173,6 @@ func _fade(node: Node2D) -> void:
 	if not node.visible:
 		return
 	var t := node.create_tween().set_parallel()
-	t.tween_property(node, ^"scale", Vector2.ONE * 1.5, FADE).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	t.tween_property(node, ^"scale", Vector2.ONE * SIZE * 1.5, FADE).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	t.tween_property(node, ^"modulate:a", 0.0, FADE)
 	t.chain().tween_callback(node.hide)

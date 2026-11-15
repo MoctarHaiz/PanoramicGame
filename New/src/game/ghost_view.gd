@@ -18,6 +18,10 @@ const EYES_LOW := 300.0
 const ARM_DROP := 110.0  ## units its arm comes out of its shroud under its eyes
 const ARM_SHOW := 170.0  ## units of its arm at least out in the open, its face held back that far from its fingertips
 ## (close upon him its face stayed in and its hand was lost behind its own shroud)
+## The gap drawn, a share of World.ghost_gap (a clock, no hit box: its hand still reaches him as the rules' gap closes).
+## Blind round j9_2: "the chaser is parked at the left edge with about 40% of the screen between it and the hero, so it
+## doesn't feel like it is closing in": its hand is always on his heels, nearer as it gains.
+const DRAWN_GAP := 0.6
 const WAKE_TIME := 1.6  ## seconds it takes to rise into sight once awake
 const GLOW := Color(0.92, 0.3, 1.0)  ## the threats' magenta (lake_art.py hostile())
 const FLASH_FULL := 40.0  ## units of push that flash it fully (a Red Bob's 3 only flickers it: it stays its dark shroud)
@@ -121,7 +125,7 @@ func update(delta: float) -> void:
 	_snap = maxf(_snap - dt * 2.5, 0.0)
 	var near := clampf(1.0 - _gap / World.GHOST_MAX, 0.0, 1.0)
 	var left := -view_left
-	var lead := p.x - _gap  # its fingertips
+	var lead := p.x - _gap * DRAWN_GAP  # its fingertips
 	var reach := _arm_tex.get_width() * _arm.scale.x * 0.9
 	var face_x := clampf(lead - reach, left + lerpf(PEEK, LOOM, near), left + LOOM + 40.0)
 	face_x = minf(face_x, maxf(lead - ARM_SHOW, left + PEEK))

@@ -1,8 +1,8 @@
 class_name CampView
 extends Node2D
 ## The camp fires along the way (World.camps(); the owner, 2026-11-15: "allow a way to let users be able to win. it
-## is too hard"): each a hearth of embers until he runs past it; then it flares up and burns, "Camp fire!" rises from
-## it, and a run that ends after it goes on from there (CONTINUE). The home's own fire and its art (HomeView.Fire),
+## is too hard"): each a hearth of embers until he runs past it; then it flares up and burns, its flame on the way home lights
+## (Hud), and a run that ends after it goes on from there (CONTINUE). The home's own fire and its art (HomeView.Fire),
 ## which both worlds load already: no new picture.
 
 const SCALE := 1.7  # (the home's fire is 2.0: this one stands on the lane behind him)
@@ -47,17 +47,5 @@ func _on_lit(i: int) -> void:
 	f.flare_up()
 	var t := f.create_tween()
 	t.tween_property(f, "flare", 0.0, 1.6)
-	# the word, rising off the flames and gone
-	var word := Ui.label(tr("CAMP"), 30, Color(1.0, 0.93, 0.78), Ui.font_strong)
-	word.add_theme_color_override(&"font_outline_color", Color(0.16, 0.08, 0.05))
-	word.add_theme_constant_override(&"outline_size", 10)
-	word.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	add_child(word)
-	word.reset_size()
-	word.position = f.position + Vector2(-word.size.x / 2.0, -150.0)
-	word.modulate.a = 0.0
-	var w := word.create_tween()
-	w.tween_property(word, "modulate:a", 1.0, 0.18)
-	w.parallel().tween_property(word, "position:y", word.position.y - 46.0, 1.5).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
-	w.tween_property(word, "modulate:a", 0.0, 0.4)
-	w.tween_callback(word.queue_free)
+	# (blind round j9_1 asked for the notice by the flames, j9_2 for it under the HUD: it shows under the way home's
+	# bar, where the camp fire's flame is lit too: Hud._camp_lit)

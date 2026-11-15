@@ -319,7 +319,8 @@ func _capture(device: String, shot: String) -> void:
 		"camp":  # (2026-11-15, not in the default list) he runs past a camp fire: it flares up, "Camp fire!"
 			await _start_game("camp")
 			await _wait_for(func() -> bool: return Nav.current.world.camp >= 0, 3.0)
-			await _wait(0.35)
+			# (j9_2: at 0.35 s "the only threat is cut off at the right edge": its notice still shows at 0.8 s)
+			await _wait(0.8)
 		"continue":  # (not in the default list) a run caught past a camp fire: the panel's CONTINUE
 			await _start_game("camp")
 			var game: Node = Nav.current

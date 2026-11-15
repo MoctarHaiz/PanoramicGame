@@ -105,6 +105,14 @@ func setup(w: World) -> void:
 	_track = _Track.new()
 	_track.name = "HudTrack"
 	middle.add_child(_track)
+	# (2026-11-15, the camp fires, and blind round j9_2: "CAMP FIRE! sits mid-screen beside the hero's head: move it
+	# under the top HUD at half the size") each camp fire is a flame on the way home, where his face reaches it as he
+	# lights it; the notice shows under the bar
+	for c: int in w.camps():
+		_track.camps.append(clampf(((c + 0.5) * Level.TILE - World.MAX_X) / World.SCROLL_END, 0.0, 1.0))
+	_track.lit = w.camp
+	_track._lit_clock = 9.0  # (a run gone on from a camp: its flame burns, it doesn't flare)
+	w.camp_lit.connect(_camp_lit)
 
 	_count_box = _counter()
 	_count_box.name = "HudCount"
@@ -269,6 +277,41 @@ func _lose_heart(h: Control) -> void:
 			f.chain().tween_callback(half.queue_free))
 
 
+## He lit camp fire `i`: its flame on the bar flares, and "Camp fire!" shows under the bar on a quiet plate (a checkpoint
+## in the HUD's band, not a callout in the fight), then goes.
+func _camp_lit(i: int) -> void:
+	_track.lit = i
+	var origin := get_global_rect().position
+	var at := _track.get_global_rect().position + _track.camp_point(i)
+	_glow_at(Rect2(at - Vector2(26, 30), Vector2(52, 52)), Color(1.0, 0.55, 0.15, 0.9), 2.4)
+	var pill := PanelContainer.new()
+	var plate := Ui.plate_style(false, 40.0)
+	plate.drop = DROP
+	plate.content_margin_left = 20.0
+	plate.content_margin_right = 22.0
+	plate.content_margin_top = 4.0
+	plate.content_margin_bottom = 6.0
+	pill.add_theme_stylebox_override(&"panel", plate)
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var word := Ui.label(tr("CAMP"), 22, Ui.BONE, Ui.font_strong)
+	word.add_theme_color_override(&"font_outline_color", INK)
+	word.add_theme_constant_override(&"outline_size", 6)
+	pill.add_child(word)
+	add_child(pill)
+	pill.reset_size()
+	var bar := _track.get_global_rect()
+	var top := bar.end.y + 4.0 - origin.y
+	pill.position = Vector2(bar.get_center().x - origin.x - pill.size.x / 2.0, top - 10.0)
+	pill.pivot_offset = pill.size / 2.0
+	pill.modulate.a = 0.0
+	var t := pill.create_tween()
+	t.tween_property(pill, "modulate:a", 1.0, 0.12)
+	t.parallel().tween_property(pill, "position:y", top, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_interval(1.1)
+	t.tween_property(pill, "modulate:a", 0.0, 0.3)
+	t.tween_callback(pill.queue_free)
+
+
 ## A burst of added light over `r` (screen units): a flash on the counter, a lost heart; `behind`: under
 ## the plates.
 func _glow_at(r: Rect2, colour: Color, grow: float, behind := false) -> void:
@@ -342,6 +385,20 @@ class _Track extends Control:
 			if not is_equal_approx(value, progress):
 				progress = value
 				queue_redraw()
+	## The camp fires' flames along the bar: each one's share of the way (World.camps(), where his face is as he lights it).
+	const FLAME := [Vector2(0.05, -1.0), Vector2(0.2, -0.72), Vector2(0.33, -0.46), Vector2(0.36, -0.24),
+			Vector2(0.3, -0.08), Vector2(0.16, 0.0), Vector2(-0.16, 0.0), Vector2(-0.3, -0.08), Vector2(-0.36, -0.24),
+			Vector2(-0.3, -0.46), Vector2(-0.16, -0.62), Vector2(-0.12, -0.42), Vector2(-0.02, -0.56)]
+	const FLAME_H := 30.0
+	const FLAME_HOT := Color("ff7a1a")
+	const FLAME_CORE := Color("ffd84a")
+	var camps: Array[float] = []
+	var lit := -1:  ## the last camp fire he lit
+		set(value):
+			if value != lit:
+				lit = value
+				_lit_clock = 0.0
+	var _lit_clock := 9.0
 	var _clock := 0.0
 	var _house: BoldIcon
 	var _face: TextureRect  # his portrait, lifted (lift.gdshader): bright in its ring
@@ -381,7 +438,42 @@ class _Track extends Control:
 
 	func _process(delta: float) -> void:
 		_clock += delta
+		_lit_clock += delta
 		queue_redraw()
+
+	## Where the foot of camp fire `i`'s flame is (local units).
+	func camp_point(i: int) -> Vector2:
+		var r := bar(size.y)
+		return Vector2(r.position.x + 2.0 + camps[i] * (r.size.x - BAR * SLANT - LEAD), size.y / 2 + BAR / 2 + 3.0)
+
+	## A flame (FLAME) standing on `foot`, `h` tall, grown by `g` about its middle.
+	static func flame(foot: Vector2, h: float, g := 0.0) -> PackedVector2Array:
+		var mid := foot + Vector2(0.0, -0.45 * h)
+		var k := (h + g * 2.0) / h
+		var pts := PackedVector2Array()
+		for p: Vector2 in FLAME:
+			pts.append(mid + (foot + p * h - mid) * k)
+		return pts
+
+	## Camp fire `i`'s flame: out, a dark flame in a thin gold line (as a lost heart); lit, hot orange round a gold core,
+	## swelling as he lights it; both in an ink line on the HUD's hard ink drop.
+	func _draw_camp(i: int) -> void:
+		var foot := camp_point(i)
+		var on := i <= lit
+		var h := FLAME_H
+		if on and i == lit:
+			h *= 1.0 + 0.55 * (1.0 - smoothstep(0.0, 0.45, _lit_clock))
+		if on:
+			h *= 1.0 + 0.04 * sin(_clock * 14.0 + i)  # a lit flame flickers
+		var drop := flame(foot + Hud.DROP, h, 2.5)
+		draw_colored_polygon(drop, Hud.INK)
+		draw_colored_polygon(flame(foot, h, 2.5), Hud.INK)
+		if on:
+			draw_colored_polygon(flame(foot, h), FLAME_HOT)
+			draw_colored_polygon(flame(foot + Vector2(0.0, -1.0), h * 0.56), FLAME_CORE)
+		else:
+			draw_colored_polygon(flame(foot, h), GOLD_SHADE.darkened(0.15))
+			draw_colored_polygon(flame(foot, h, -2.0), Hud.DARK)
 
 	func _draw() -> void:  # the fill and his ring in one triangle array: one draw call
 		var ci := get_canvas_item()
@@ -396,6 +488,11 @@ class _Track extends Control:
 		var k := (r.end.y - step) / BAR
 		GlossStyle._batch.add_fan(PackedVector2Array([Vector2(r.position.x + BAR * SLANT * k, step), Vector2(tip + BAR * SLANT * k, step),
 				Vector2(tip, r.end.y), Vector2(r.position.x, r.end.y)]), PackedColorArray([GOLD_SHADE, GOLD_SHADE, GOLD_SHADE, GOLD_SHADE]))
+		GlossStyle.end_batch(ci)
+		draw_line(done[1], done[2], Hud.INK, 2.0, true)  # the tip's edge, inked
+		for i in camps.size():  # over the fill, under his ring
+			_draw_camp(i)
+		GlossStyle.begin_batch()
 		# his face in a flat gold ring just behind the tip, bobbing a little as it runs
 		var bob := absf(sin(_clock * 8.0)) * 2.0
 		var c := Vector2(tip - LEAD + 2.0, y - bob)
@@ -404,7 +501,6 @@ class _Track extends Control:
 		GlossStyle.fill_disc(ci, c, ring + 3.0, Hud.INK)
 		GlossStyle.fill_disc(ci, c, ring, GOLD)
 		GlossStyle.end_batch(ci)
-		draw_line(done[1], done[2], Hud.INK, 2.0, true)  # the tip's edge, inked
 		_face.position = c - _face.size / 2
 		_house.position = Vector2(r.end.x + 6.0, y - _house.size.y / 2 + 1.0)
 
