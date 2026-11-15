@@ -316,7 +316,9 @@ func _camp_lit(i: int) -> void:
 	t.tween_callback(pill.queue_free)
 
 
-## A streak of `n` Red Bobs in a row: "×N" under the counter on a small quiet plate, swelling as it grows (the tier's
+const STREAK_GAP := 10.0  ## units between the streak's plate and the counter's
+
+## A streak of `n` Red Bobs in a row: "×N" beside the counter on a small quiet plate, swelling as it grows (the tier's
 ## colour on its rim), gone once the streak rests. Fx.STREAK_TIERS.
 var _streak_plate: PanelContainer
 var _streak_word: Label
@@ -345,14 +347,20 @@ func streak(n: int) -> void:
 	_streak_plate.reset_size()
 	var box := _count_box.get_global_rect()
 	var origin := get_global_rect().position
-	_streak_plate.position = Vector2(box.position.x + 6.0, box.end.y + 2.0) - origin
-	_streak_plate.pivot_offset = Vector2(0.0, _streak_plate.size.y / 2.0)
+	# (round 36, j9_12: "the ×4 tile overlaps the gems: dock the multiplier next to the counter": it was under it, in
+	# the play) in the HUD's row, just left of the counter, swelling from its right edge
+	# (between the way home's house and the counter: where that is narrower than the plate, as on a tablet, smaller)
+	var room := box.position.x - _track.get_global_rect().end.x - STREAK_GAP * 2.0
+	var fit := clampf(room / _streak_plate.size.x, 0.6, 1.0)
+	_streak_plate.position = Vector2(box.position.x - _streak_plate.size.x - STREAK_GAP,
+			box.get_center().y - _streak_plate.size.y / 2.0) - origin
+	_streak_plate.pivot_offset = Vector2(_streak_plate.size.x, _streak_plate.size.y / 2.0)
 	_streak_plate.modulate.a = 1.0
 	if _streak_tween:
 		_streak_tween.kill()
 	_streak_tween = _streak_plate.create_tween()
-	_streak_tween.tween_property(_streak_plate, "scale", Vector2.ONE * 1.22, 0.06).from(Vector2.ONE * 0.8)
-	_streak_tween.tween_property(_streak_plate, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_streak_tween.tween_property(_streak_plate, "scale", Vector2.ONE * 1.22 * fit, 0.06).from(Vector2.ONE * 0.8 * fit)
+	_streak_tween.tween_property(_streak_plate, "scale", Vector2.ONE * fit, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_streak_tween.tween_interval(0.7)
 	_streak_tween.tween_property(_streak_plate, "modulate:a", 0.0, 0.25)
 
