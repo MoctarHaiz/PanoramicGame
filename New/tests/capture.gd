@@ -40,7 +40,7 @@ const DEVICES := {
 const SHOTS := ["boot", "menu", "first_menu", "start", "lesson", "lesson_pause", "game", "throw", "hurt", "climb", "hang", "home", "pause", "resume",
 		"gameover", "fell", "win", "settings", "settings_end"]
 ## Shots that start from another one's moment.
-const MOMENT_OF := {"pause": "game", "controls": "game", "resume": "game", "throw": "game", "struck": "game", "hurt": "game", "gameover": "climb",
+const MOMENT_OF := {"pause": "game", "controls": "game", "resume": "game", "throw": "game", "struck": "game", "stomp": "game", "hurt": "game", "gameover": "climb",
 		"fell": "climb", "win": "home", "continue": "camp"}
 ## Moments of the bot's run used by the level shots: name -> condition on the world.
 const MOMENTS := {
@@ -291,6 +291,20 @@ func _capture(device: String, shot: String) -> void:
 			game.view._bandits[b.id]._spot = 0.0
 			game.world.throw()
 			await _wait_for(func() -> bool: return b.health < World.BANDIT_HEALTH, 2.0)
+			await _wait(0.1)
+		"stomp":  # (round 13, not in the default list) he comes down on a bandit's head: just after the bounce
+			await _start_game("game")
+			await _wait(0.3)
+			var game: Node = Nav.current
+			game.autopilot = null
+			await _clear_stage(game)
+			var b := _bandit_ahead(game.world, 460.0)
+			# (a jump from 355 units or a little nearer comes down on its head: 335 is two ticks into that; on the rules
+			# before round 13 the same jump landed him on it, a heart lost: the old side of its blind check)
+			await _wait_for(func() -> bool: return b.x - game.world.scroll - game.world.x <= 335.0, 3.0)
+			game.world.jump()
+			var lives: int = game.world.lives
+			await _wait_for(func() -> bool: return ("stomped" in b and b.stomped) or game.world.lives < lives, 2.0)
 			await _wait(0.1)
 		"hurt":  # a bandit runs into him: the instant after the blow
 			await _start_game("game")

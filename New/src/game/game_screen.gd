@@ -209,6 +209,7 @@ func enter(data: Dictionary) -> void:
 	world.fell.connect(_on_fell)
 	world.sprang.connect(func() -> void: _spring_due = true)
 	world.bandit_hit.connect(_on_bandit_hit)
+	world.stomped.connect(_on_bandit_hit)  # (round 13) his feet on its head: a blow as a ring's
 	world.camp_lit.connect(func(_i: int) -> void:  # (2026-11-15) a camp fire: a run that ends past it goes on from it
 		Audio.play_sfx(&"streak")
 		Haptics.hang())

@@ -23,6 +23,7 @@ signal crouched
 signal stepped
 signal thrown(ring: Ring)
 signal bandit_hit(bandit: Bandit, knocked_out: bool)
+signal stomped(bandit: Bandit, knocked_out: bool)  ## he came down on its head: it took a blow and he bounced off it
 signal bob_collected(col: int, row: int)
 signal hurt(bandit: Bandit, lives_left: int)
 signal fell(lives_left: int)  ## a fall that cost a life (not the last): he springs back up next
@@ -151,6 +152,12 @@ const LAND_CLEAR := 8.0 * TILE
 const LAND_ABOVE := 3.0 * TILE
 const LAND_UNDER := 5.0 * TILE  ## (higher than that over it, on the vine or a ledge, he is out of its way)
 const STAGGER_TICKS := 10  ## 0.25 s
+## (2026-11-15, round 13) Onto a bandit's head: coming down on it (his body's bottom over the top of its body a tick
+## ago) is no blow to him but one to it, a ring's, and he bounces off it (STOMP_BOUNCE: about two thirds of a jump's
+## height). A jump over a bandit taken a little early used to land him on it, a heart lost: 8 of the 22 ticks around
+## a good take-off (tests: the leap over it). It can't hurt him from then on (Bandit.stomped).
+const STOMP_BOUNCE := JUMP_SPEED * 0.8
+const STOMP_GRACE := 6.0  ## units his body's bottom may already be into its head a tick ago
 ## New (collision pass, 2026-11-07): rings and blows meet the bodies as they are drawn now. The 2017 box sat on the
 ## back half of a bandit's picture (it leans into its run: its head, chest and fists are drawn up to 50 units
 ## ahead of its centre, the strong one's hair 55 units over the box), so rings flew into its face before they
@@ -374,6 +381,7 @@ class Bandit:
 	var landed_tick := -99  ## for views: the tick its last leap or drop ended on the ground
 	var hurt := false  ## hit once: drawn hurt
 	var touched_hero := false  ## each bandit can take only one life
+	var stomped := false  ## he bounced off its head: it can't hurt him from then on
 	var blinker := false  ## (world 2) a Moon Mask: it blinks forward once (BLINK_*)
 	var flare := 0  ## ticks left of its eyes' flare before the blink
 	var blinked := false
@@ -390,7 +398,7 @@ class Bandit:
 		b.strong = strong; b.jumper = jumper; b.dodges = dodges; b.leap = leap; b.leaping = leaping
 		b.holding = holding; b.stagger = stagger; b.arc = arc; b.arc_n = arc_n; b.arc_from = arc_from
 		b.arc_to = arc_to; b.arc_v = arc_v; b.arc_g = arc_g; b.arc_late = arc_late; b.landed_tick = landed_tick
-		b.touched_hero = touched_hero; b.gone = gone; b.active = active; b.id = id
+		b.touched_hero = touched_hero; b.stomped = stomped; b.gone = gone; b.active = active; b.id = id
 		b.wait_x = wait_x; b.wait_y = wait_y
 		b.blinker = blinker; b.flare = flare; b.blinked = blinked
 		return b
@@ -805,23 +813,7 @@ func _update_rings() -> void:
 			if b.gone or not b.active or not _hits(box, bandit_hit_rect(b)):
 				continue
 			rings.erase(r)
-			b.hurt = true
-			b.health -= 1
-			if b.flare > 0:  # (world 2) struck while its eyes flare: out at once
-				b.health = 0
-				b.flare = 0
-			if b.health <= 0:
-				b.gone = true
-				knocked_out += 1
-				bobs += drop_of(b)
-				if level.moon:
-					_push_ghost(GHOST_FOE)
-			else:  # New: the blow stops it a moment, and knocks it out of a leap (it drops where it is)
-				b.stagger = STAGGER_TICKS
-				if b.arc > 0:
-					b.arc = 0
-					b.vy = maxf(b.vy, 0.0)
-					b.leaping = false
+			_blow(b)
 			bandit_hit.emit(b, b.gone)
 			break
 		if level.moon and rings.has(r):
@@ -996,7 +988,10 @@ func _update_bandits() -> void:
 			continue
 		# New (collision pass): its drawn body or fist meets his drawn body (old isCollidingWith: its box and club
 		# met his chest, or his feet when he was behind and below its centre)
-		var touches := _blow_hits(b, hero)
+		var touches := _blow_hits(b, hero) and not b.stomped
+		if touches and not b.touched_hero and _on_its_head(b, hero):
+			_stomp(b)
+			continue
 		if touches and not b.touched_hero:
 			b.touched_hero = true
 			if mercy > 0:
@@ -1009,6 +1004,47 @@ func _update_bandits() -> void:
 			if lives <= 0:
 				_die(&"bandit")
 				return
+
+
+## A blow on a bandit (a ring's, or his feet on its head): a pip of its health; the last one knocks it out (its
+## drop is his at once), another stops it a moment.
+func _blow(b: Bandit) -> void:
+	b.hurt = true
+	b.health -= 1
+	if b.flare > 0:  # (world 2) struck while its eyes flare: out at once
+		b.health = 0
+		b.flare = 0
+	if b.health <= 0:
+		b.gone = true
+		knocked_out += 1
+		bobs += drop_of(b)
+		if level.moon:
+			_push_ghost(GHOST_FOE)
+	else:  # New: the blow stops it a moment, and knocks it out of a leap (it drops where it is)
+		b.stagger = STAGGER_TICKS
+		if b.arc > 0:
+			b.arc = 0
+			b.vy = maxf(b.vy, 0.0)
+			b.leaping = false
+
+
+## (round 13) Coming down on its head: falling, the bottom of his body over the top of its body a tick ago.
+func _on_its_head(b: Bandit, hero: Rect2) -> bool:
+	if vy <= 0.0 or swimming or hanging or climbing:
+		return false
+	var top := bandit_hit_rect(b).position.y
+	return hero.end.y - vy <= top - b.vy + STOMP_GRACE
+
+
+func _stomp(b: Bandit) -> void:
+	b.stomped = true
+	_blow(b)
+	vy = -STOMP_BOUNCE
+	jumping = true
+	crouching = false
+	on_ground = false
+	_jump_tick = ticks
+	stomped.emit(b, b.gone)
 
 
 ## One tick of a bandit's run (old Enemy.update): onto the grass, off a wall with a hop, then left
@@ -2176,7 +2212,7 @@ func _ground_ahead() -> float:
 ## the speed they close in now (club drawn back from 0, the blow at 1), or -1 when none is coming
 ## (behind him, above or below him, it hit him already, knocked out, or the run is over).
 func strike(b: Bandit) -> float:
-	if b.gone or not b.active or b.touched_hero or b.health <= 0 or state != State.RUNNING:
+	if b.gone or not b.active or b.touched_hero or b.stomped or b.health <= 0 or state != State.RUNNING:
 		return -1.0
 	var r := bandit_hit_rect(b)
 	var body := hurt_rect()

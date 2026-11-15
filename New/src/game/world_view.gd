@@ -152,6 +152,7 @@ func setup(w: World) -> void:
 
 	w.bob_collected.connect(_on_bob)
 	w.bandit_hit.connect(_on_bandit_hit)
+	w.stomped.connect(_on_stomped)
 	w.hurt.connect(_on_hurt)
 	w.landed.connect(func() -> void: _dust(int(lerpf(6.0, 22.0, clampf(w.land_speed / 50.0, 0.0, 1.0))), Vector2(70, 190)))
 	w.jumped.connect(func() -> void: _dust(8, Vector2(40, 120)))
@@ -587,6 +588,23 @@ func _on_bandit_hit(b: World.Bandit, knocked_out: bool) -> void:
 		bobs_burst.emit(Vector2(b.x - world.scroll, b.y - World.BANDIT_SIZE.y * 0.62), World.drop_of(b))
 	else:
 		Fx.ring_hit(_blows, struck)
+
+
+## (round 13) He came down on its head: the blow on its crown (its flash, its pips), a puff of dust off his feet as he
+## bounces, and a knock-out's burst and drop as a ring's.
+func _on_stomped(b: World.Bandit, knocked_out: bool) -> void:
+	var body := world.bandit_hit_rect(b)
+	var at := Vector2(b.x - world.scroll, body.position.y + 10.0)
+	var v: BanditView = _bandits.get(b.id)
+	if v:
+		v.hit(knocked_out, at)
+	_dust(10, Vector2(60, 110))
+	if knocked_out:
+		_hero.cheer()
+		Fx.knock_out(_blows, _fx(at), _fx(Vector2(b.x - world.scroll, b.y + World.BANDIT_SIZE.y / 2 + GameArt.FEET_SINK)))
+		bobs_burst.emit(Vector2(b.x - world.scroll, b.y - World.BANDIT_SIZE.y * 0.62), World.drop_of(b))
+	else:
+		Fx.ring_hit(_blows, _fx(at))
 
 
 ## The chakram comes back (RingView.rebound): the ring that just struck a bandit at `at` flies back to his hand; a
