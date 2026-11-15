@@ -112,7 +112,7 @@ func _test_speeds() -> void:
 func _test_level() -> void:
 	var l := Level.load_default()
 	_check(l.ids.size() == Level.COLS * Level.ROWS, "the map is 800 x 20 tiles")
-	_check(l.bobs_total == 95, "95 Red Bobs (found %d)" % l.bobs_total)
+	_check(l.bobs_total == 197, "197 Red Bobs (found %d)" % l.bobs_total)  # (round 10: arcs over the pools, prizes behind the bandits: tools/level1_bobs.py)
 	_check(l.kind_at(0, 18) == Level.Kind.TOP, "the level starts on grass at row 18")
 	_check(l.kind_at(76, 18) == Level.Kind.WATER, "water at column 76")
 	_check(l.kind_at(33, 8) == Level.Kind.TOP and l.kind_at(33, 12) == Level.Kind.SIDE, "a 10-tile wall at column 33")
@@ -585,9 +585,9 @@ func _test_stars() -> void:
 	w.state = World.State.WON
 	w.bobs = 30
 	_check(w.stars() == 1, "home with few Red Bobs: 1 star")
-	w.bobs = 60
+	w.bobs = 100
 	_check(w.stars() == 2, "half the Red Bobs: 2 stars")
-	w.bobs = 90
+	w.bobs = 150
 	_check(w.stars() == 3, "80 % of them without losing a life: 3 stars")
 	w.lives = 2
 	_check(w.stars() == 2, "80 % but hurt: 2 stars")
@@ -1793,10 +1793,10 @@ func _gp_level_fixes() -> void:
 	_check(hops.is_empty() and n.rings.is_empty(), "by the doorway he only goes in: no hop, no ring at the hut")
 	var st := World.new()
 	st.state = World.State.WON
-	st.bobs = 64
-	_check(st.stars() == 3, "3 stars for 80 %% of the %d Red Bobs that can be taken alive (64), not all of them" % World.BOBS_REACHABLE)
-	st.bobs = 63
-	_check(st.stars() == 2, "and 2 for 63")
+	st.bobs = ceili(World.BOBS_REACHABLE * 0.8)
+	_check(st.stars() == 3, "3 stars for 80 %% of the %d Red Bobs that can be taken alive (%d), not all of them" % [World.BOBS_REACHABLE, st.bobs])
+	st.bobs -= 1
+	_check(st.stars() == 2, "and 2 for one fewer")
 	# (2026-11-13: the level says where its bandits start now, each at the end of a long flat run: they meet no pool.
 	# What bandits do at pools and walls is checked on the level without its bandit cells: the 2017 rule, one every
 	# 16 columns)

@@ -2204,10 +2204,12 @@ func progress() -> float:
 	return clampf(scroll / SCROLL_END, 0.0, 1.0)
 
 
-## New: of the 95 Red Bobs only 79 can be taken alive (tests/probes.gd --probe=bobs): 16 hang over
-## the river after the pillars (row 12, cols 596-628: the drop is fatal). 80 % of all 95 asked for
-## 76 of the 79, without a hit: nearly no player's 3 stars. (84 of 104 until the level of 2026-11-13.)
-const BOBS_REACHABLE := 79
+## New: of the 197 Red Bobs only 181 can be taken alive (tests/probes.gd --probe=bobs): 16 hang over
+## the river after the pillars (row 12, cols 596-628: the drop is fatal). 80 % of all of them asked for
+## nearly all the takeable ones, without a hit: nearly no player's 3 stars. (79 of 95 until round 10 of 2026-11-15
+## added the arcs over the pools and the prizes behind the bandits, tools/level1_bobs.py; 84 of 104 until the level
+## of 2026-11-13.)
+const BOBS_REACHABLE := 181
 ## World 2's (the Moon Kingdom, tools/level2.py): 390 of its 406, what one run can take: at each of the two bridges with a
 ## dive line under them (cols 163-177, 692-706) he takes the line along the bridge or, the rune left unlit, the 8 under
 ## it, not both (2026-11-15, tests/probes.gd --probe=bobs --world=2: 395 taken, the 14 left are those under the bridges,

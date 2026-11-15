@@ -51,6 +51,7 @@ const MOMENTS := {
 	"hang": "hanging and scroll > 18000 and open",
 	"home": "at_end and x > 330",
 	"camp": "scroll + x > 9440",  # (2026-11-15) a little before the first camp fire (column 300): "camp" shows it flare up
+	"pools": "scroll + x > 21560 and on_ground",  # (round 10, not in the default list) the strong bandit of column 675 ahead, the pools' arcs past it
 }
 ## (world 2, the Moon Lake) the same shots at its own moments: "game" swimming under the surface, "climb" a leap out of it,
 ## "hang" the Great Ghost close behind him (staged at the leap's moment), "swim" a shoal or a pike in sight of him under the
@@ -114,7 +115,7 @@ func _collect_moments(needed: Dictionary) -> void:
 		for name: String in needed:
 			if not _moments.has(name) and _check(w, needed[name]):
 				_moments[name] = BotReplay.snapshot(w)
-				print("  moment %s at %.1f s" % [name, w.ticks * World.TICK])
+				print("  moment %s at %.1f s, column %d" % [name, w.ticks * World.TICK, int((w.scroll + w.x) / World.TILE)])
 	print("  moments found in %d ms" % (Time.get_ticks_msec() - t0))
 
 
@@ -225,6 +226,9 @@ func _capture(device: String, shot: String) -> void:
 		"climb":
 			await _start_game(shot)
 			await _wait(1.0)
+		"pools":
+			await _start_game(shot)
+			await _wait(0.6)
 		"hang":  # on the vine between two stacks (not over one's top: "does he hang or stand?")
 			await _start_game(shot)
 			await _wait(0.8)
