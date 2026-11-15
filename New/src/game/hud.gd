@@ -281,23 +281,27 @@ func _lose_heart(h: Control) -> void:
 			f.chain().tween_callback(half.queue_free))
 
 
-## He lit camp fire `i`: its flame on the bar flares, and "Camp fire!" shows under the bar on a quiet plate (a checkpoint
-## in the HUD's band, not a callout in the fight), then goes.
+const CAMP_HOLD := 0.8  ## seconds the camp fire's notice stays, once in
+
+## He lit camp fire `i`: its flame on the bar flares, and "Camp fire!" shows under the bar on a small quiet plate (a
+## checkpoint in the HUD's band, not a callout in the fight), then soon goes (round 37, j9_12: "the CAMP FIRE! banner
+## pops up top-centre while the hero is mid-jump"; "make it smaller and have it fade out within about a second": it was
+## at 56 and 34 for 1.5 s; under the hearts it lost, "clutter by the hearts").
 func _camp_lit(i: int) -> void:
 	_track.lit = i
 	var origin := get_global_rect().position
 	var at := _track.get_global_rect().position + _track.camp_point(i)
 	_glow_at(Rect2(at - Vector2(26, 30), Vector2(52, 52)), Color(1.0, 0.55, 0.15, 0.9), 2.4)
 	var pill := PanelContainer.new()
-	var plate := Ui.plate_style(false, 56.0)  # (j9_7: "the CAMP FIRE! banner is tiny under the progress bar")
+	var plate := Ui.plate_style(false, 46.0)
 	plate.drop = DROP
-	plate.content_margin_left = 28.0
-	plate.content_margin_right = 30.0
+	plate.content_margin_left = 22.0
+	plate.content_margin_right = 24.0
 	plate.content_margin_top = 5.0
 	plate.content_margin_bottom = 8.0
 	pill.add_theme_stylebox_override(&"panel", plate)
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var word := Ui.label(tr("CAMP"), 34, Ui.BONE, Ui.font_strong)
+	var word := Ui.label(tr("CAMP"), 28, Ui.BONE, Ui.font_strong)
 	word.add_theme_color_override(&"font_outline_color", INK)
 	word.add_theme_constant_override(&"outline_size", 8)
 	pill.add_child(word)
@@ -311,7 +315,7 @@ func _camp_lit(i: int) -> void:
 	var t := pill.create_tween()
 	t.tween_property(pill, "modulate:a", 1.0, 0.12)
 	t.parallel().tween_property(pill, "position:y", top, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.tween_interval(1.5)
+	t.tween_interval(CAMP_HOLD)
 	t.tween_property(pill, "modulate:a", 0.0, 0.3)
 	t.tween_callback(pill.queue_free)
 
