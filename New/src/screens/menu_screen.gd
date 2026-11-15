@@ -17,7 +17,9 @@ const LOGO := "res://assets/art/ui/logo.png"  ## loaded with the menu (a preload
 const KEYART := "res://assets/art/ui/menu_keyart.png"  ## the painted title key art (hero + scene in one picture)
 ## (2026-11-14, a second world) each world's key art: world 2's is its own once painted, else world 1's
 const KEYARTS := ["res://assets/art/ui/menu_keyart.png", "res://assets/art/ui/menu_keyart_moon.png"]
-const WORLD_H := 64.0  ## the world picker's plates (_world_picker)
+const WORLD_H := 100.0  ## the world picker's cards (_world_picker)
+## Each world's card picture: a moment of its play (tools/art/world_cards.py, from the game's captures)
+const WORLD_PICS := ["res://assets/art/ui/world_1.png", "res://assets/art/ui/world_2.png"]
 const KEYART_FOCUS := 0.8  ## how far the picture falls back away from his chest and the ring (grade.gdshader's focus)
 ## Where things are in the key art, as shares of its size: the tip of his gauntleted hand (the title
 ## column keeps clear of it), the left edge of his ring (never pushed off the screen: a tablet shifts the
@@ -158,8 +160,12 @@ func enter(_data: Dictionary) -> void:
 
 
 ## The world picker (the owner, 2026-11-14: "let me choose if I want to play the first world I already have now or the
-## second from the start of the game"): one plate a world over PLAY, as wide as it between them; the chosen one gold
-## (the kit's rule: gold is what is on), the other a dark quiet plate. A tap chooses it: its key art, its best run.
+## second from the start of the game"): one card a world over PLAY, as wide as it between them. (Blind rounds j9_1 to
+## j9_5, every one: "the world tabs are plain text plates with no preview of each world's hazards, so nothing hooks a
+## tap: turn them into thumbnail cards showing the crocodile or reaper moments ... it is unclear which tab is
+## selected") each card is a moment of its world's play in the kit's leaning plate, its name on an ink band along its
+## foot; the chosen one framed in gold (the kit's rule: gold is what is on) with a check, the other a little dimmer in a
+## dark quiet frame. A tap chooses it: its key art, its best run.
 func _world_picker() -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -167,7 +173,15 @@ func _world_picker() -> HBoxContainer:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var each := Vector2((PLATE_W - 14.0) / Worlds.LIST.size(), WORLD_H)
 	for i in Worlds.LIST.size():
-		var b := Ui.plate_button("", each, tr(Worlds.LIST[i].title), 28)
+		var b := JuicyButton.new()
+		b.custom_minimum_size = each
+		var card := _WorldCard.new()
+		card.picture = load(WORLD_PICS[i]) if i < WORLD_PICS.size() and ResourceLoader.exists(WORLD_PICS[i]) else null
+		card.title = tr(Worlds.LIST[i].title).to_upper()
+		card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(card)
+		b.content = card
 		b.pressed.connect(_pick_world.bind(i))
 		row.add_child(b)
 		_world_buttons.append(b)
@@ -181,8 +195,59 @@ func _show_world() -> void:
 		var on := i == Worlds.current
 		for state in [&"normal", &"hover", &"pressed"]:
 			b.add_theme_stylebox_override(state, Ui.on_style(WORLD_H) if on else Ui.plate_style(state == &"pressed", WORLD_H))
-		for l in b.content.find_children("*", "Label", true, false):
-			(l as Label).add_theme_color_override(&"font_color", Ui.ON_INK if on else Ui.BONE)
+		(b.content as _WorldCard).on = on
+
+
+## A world's card over its plate (the button's style: the frame): its picture in the plate's leaning face, inside the
+## frame, an ink band along its foot with its name, and when chosen a gold check on its top right corner.
+class _WorldCard extends Control:
+	const INSET := 10.0  ## the picture this far inside the plate's edge (the ink and the frame round it)
+	const BAND := 26.0  ## the name's band
+	var picture: Texture2D
+	var title := ""
+	var on := false:
+		set(value):
+			on = value
+			queue_redraw()
+
+	func _draw() -> void:
+		var st := Ui.plate_style(false, size.y)
+		var s := size.y * st.slant
+		var outer := PackedVector2Array([Vector2(s, 0.0), Vector2(size.x, 0.0), Vector2(size.x - s, size.y), Vector2(0.0, size.y)])
+		var parts := Geometry2D.offset_polygon(outer, -INSET, Geometry2D.JOIN_MITER)
+		if parts.is_empty():
+			return
+		var face: PackedVector2Array = parts[0]
+		if picture:
+			var uvs := PackedVector2Array()
+			for p in face:
+				uvs.append(Vector2(p.x / size.x, p.y / size.y))
+			# (the blind check of the cards: "so dark they read as locked or disabled": the gold frame and its check say
+			# which is chosen)
+			var tone := Color.WHITE if on else Color(0.8, 0.8, 0.84)
+			draw_polygon(face, PackedColorArray([tone, tone, tone, tone]), uvs, picture)
+		var band := PackedVector2Array([Vector2(-10.0, size.y - INSET - BAND), Vector2(size.x + 10.0, size.y - INSET - BAND),
+				Vector2(size.x + 10.0, size.y + 10.0), Vector2(-10.0, size.y + 10.0)])
+		for part: PackedVector2Array in Geometry2D.intersect_polygons(face, band):
+			draw_colored_polygon(part, Color(0.06, 0.03, 0.03, 0.8))
+		var edge := face.duplicate()
+		edge.append(face[0])
+		draw_polyline(edge, Color("140607"), 2.0, true)
+		var font := Ui.font_slant
+		var fs := 21
+		var room := size.x - s - INSET * 2.0 - 6.0
+		while fs > 14 and font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+			fs -= 1
+		var y := size.y - INSET - BAND * 0.5 + fs * 0.36
+		var colour := Ui.BONE
+		draw_string_outline(font, Vector2(0.0, y), title, HORIZONTAL_ALIGNMENT_CENTER, size.x - s * 0.5, fs, 6, Color("140607"))
+		draw_string(font, Vector2(0.0, y), title, HORIZONTAL_ALIGNMENT_CENTER, size.x - s * 0.5, fs, colour)
+		if on:  # the gold check: what is on
+			var c := Vector2(size.x - 16.0, 12.0)
+			draw_circle(c + Vector2(1.5, 3.0), 17.0, Color("140607"))
+			draw_circle(c, 17.0, Color("140607"))
+			draw_circle(c, 14.0, Ui.ON_GOLD)
+			draw_texture_rect(Ui.icon_texture("check-bold"), Rect2(c - Vector2(9, 9), Vector2(18, 18)), false, Ui.ON_INK)
 
 
 func _pick_world(i: int) -> void:
