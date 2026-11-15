@@ -1013,14 +1013,19 @@ func _update_bandits() -> void:
 ## of an arc over it, the A/B lost: "a flat lane and one enemy, so there is nothing to choose": the rest stays.)
 const LOOSE_UP := 3  ## cells over its box
 const LOOSE_BACK := 2  ## cells behind it (the side it is thrown to)
+const LOOSE_FRONT := 3  ## (round 44) cells in front of it at its body's height: the low route it ran over (tools/level1_bobs.py)
 
 
 func _loosen(b: Bandit) -> void:
 	var box := bandit_rect(b)
 	var left := box.position.x + scroll
 	var cells: Array[Vector2i] = []
-	for c in range(maxi(floori(left / TILE), 0), mini(floori((box.end.x + scroll) / TILE) + LOOSE_BACK, Level.COLS - 1) + 1):
-		for r in range(maxi(floori(box.position.y / TILE) - LOOSE_UP, 0), mini(floori(box.end.y / TILE), Level.ROWS - 1) + 1):
+	var c0 := floori(left / TILE)
+	var r0 := floori(box.position.y / TILE)
+	for c in range(maxi(c0 - LOOSE_FRONT, 0), mini(floori((box.end.x + scroll) / TILE) + LOOSE_BACK, Level.COLS - 1) + 1):
+		for r in range(maxi(r0 - LOOSE_UP, 0), mini(floori(box.end.y / TILE), Level.ROWS - 1) + 1):
+			if c < c0 and r < r0:  # (in front of it: its body's height only, the arc over him stays his to leap for)
+				continue
 			if level.kind_at(c, r) == Level.Kind.BOB:
 				cells.append(Vector2i(c, r))
 	for cell in cells:

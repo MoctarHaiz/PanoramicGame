@@ -116,6 +116,7 @@ for c in range(W):
 # counter (the blind judge: "the top two gems sit just under the ×4 badge and look out of reach and part of the UI");
 # row 11 is still his at the top of the leap (his middle rises to 9.5).
 TAKE_OFF = 10.7
+LOW_RUN = 3  ## Red Bobs in the low route along the ground
 FIGHT_ARC = [14, 12, 11, 11, 12, 14]
 first = min(c for c in range(W) if 96 <= at(c, 17) <= 98)
 for c in range(W):
@@ -130,6 +131,14 @@ for c in range(W):
         if any(at(nc, nr) in (84, 85) and (nc, nr) not in own for nc, nr in near):
             continue
         added += put(cc, r)
+    # (round 44, the A/B judges of the throw and the camp: "add a second route, a low gem line along the ground, so the
+    # player chooses between the high arc over the enemy and a riskier low path") under the arc's rise, on the ground
+    # where it comes: leaping it he passes over them; ringing it first he runs on through them (a knock-out on them
+    # shakes them loose: World._loosen)
+    low = [(p0 - 1 + k, 17) for k in range(LOW_RUN)]
+    if all(at(cc, r) in EMPTY or at(cc, r) == BOB for cc, r in low):
+        for cc, r in low:
+            added += put(cc, r)
 
 for i, row in zip(grid_rows, cells):
     lines[i] = ",".join(row)
