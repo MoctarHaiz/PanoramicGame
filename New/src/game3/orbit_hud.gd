@@ -9,7 +9,8 @@ extends Control
 ##   (passing it is told); his three LIGHTS on a tab out of the ring's opening on the dial's right, three of his own
 ##   faces, an arcade's lives (gold stars "read as score stars", and beside the dial "nothing shows lives"): a lost
 ##   one pops, flashes red and goes grey and small;
-## - top right, the score in a beadwork disc, the streak's xN in an amber pill tucked under its left, one bead under
+## - top right, the score in a beadwork disc (its ring of beads the streak's FUSE while one burns: amber beads going
+##   out from the top, a spark where it burns), the streak's xN in an amber pill tucked under its left, one bead under
 ##   it for each stone in the thread he is laying (a loop needs three), and the pause button (the A/B judge: a score
 ##   in the middle "collides with the LOOP burst");
 ## - in the middle, the moments: WOVEN! with what the loop paid; an ancestor woken.
@@ -55,6 +56,9 @@ var _wove_at := -10.0
 var _chip := 0  ## the streak's xN shown by the score
 var _chip_at := -10.0
 var _chip_box := StyleBoxFlat.new()
+var _fuse_out_at := -10.0  ## the fuse burnt out: the pill drops away, its xN crossed
+var _fuse_out_n := 0
+var _fuse_tick := 0  ## the fuse's last whole second ticked (its last three tick)
 var best := 0.0  ## his best way to the Sun Gate before this run (Save.best_progress_3)
 var _past_best := false
 var _coach := false  ## a new weaver (his long thread still short): one line at the bottom says what to do next
@@ -90,6 +94,7 @@ func setup(w: OrbitWorld) -> void:
 	w.hurt.connect(_on_bitten)
 	w.lost.connect(_on_fell)
 	w.wove.connect(_on_wove)
+	w.fuse_out.connect(_on_fuse_out)
 	_chip_box.bg_color = Color(INK, 0.9)
 	_chip_box.set_corner_radius_all(24)
 	_chip_box.border_color = Color("ffb347")
@@ -161,6 +166,12 @@ func _on_wove(_loop: PackedVector2Array, _n: int, gain: int, woke: Array) -> voi
 		pop(tr("ANCESTOR_AWAKE"), Color("3fd0c9"), 34)
 
 
+func _on_fuse_out(was: int) -> void:
+	_fuse_out_at = _clock
+	_fuse_out_n = was + 1
+	Audio.play_sfx(&"toggle_off")
+
+
 func pop(text: String, colour: Color, size: int) -> void:
 	_pops.append([text, colour, size, _clock])
 
@@ -194,6 +205,14 @@ func _process(delta: float) -> void:
 	# out of every stone's pull, falling into the night: the dive, his way back, said beside him
 	var drifting := world.in_air() and not world.diving and world.void_time > 0.2 and world.state == OrbitWorld.State.RUNNING
 	_dive_shown = move_toward(_dive_shown, 1.0 if drifting else 0.0, delta * (7.0 if drifting else 4.0))
+	# the streak's fuse: its last three seconds tick
+	if world.streak > 0 and world.state == OrbitWorld.State.RUNNING:
+		var sec := ceili(world.fuse)
+		if sec <= 3 and sec != _fuse_tick:
+			_fuse_tick = sec
+			Audio.play_sfx(&"tick")
+	else:
+		_fuse_tick = 0
 	# the new weaver's line: what to do next, from where his thread is (gone while a goal is told, or the dive)
 	var key := _coach_line()
 	if key != "":
@@ -221,13 +240,28 @@ func _draw() -> void:
 	if chip != _chip:
 		_chip = chip
 		_chip_at = _clock
+	var f2: Font = Ui.font_slant
+	var gone := (_clock - _fuse_out_at) / 0.7
+	if _chip < 2 and gone < 1.0:  # the fuse burnt out: the pill drops away, red, its xN crossed out
+		var t := "x%d" % _fuse_out_n
+		var tw2 := f2.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
+		var box := Rect2(disc.x - DISC - tw2 - 30.0, disc.y - 25.0 + 90.0 * gone * gone, tw2 + 44.0, 50.0)
+		var a := 1.0 - gone * gone
+		_chip_box.border_color = Color(DANGER_TEXT, a)
+		_chip_box.bg_color = Color(INK, 0.9 * a)
+		draw_style_box(_chip_box, box)
+		var at := Vector2(box.position.x + 14.0, box.position.y + 37.0)
+		draw_string_outline(f2, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, 8, Color(INK, a))
+		draw_string(f2, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(0.6, 0.56, 0.68, a))
+		draw_line(Vector2(at.x - 4.0, at.y - 10.0), Vector2(at.x + tw2 + 4.0, at.y - 18.0), Color(DANGER_TEXT, a), 5.0, true)
 	if _chip >= 2:  # (in its own amber pill, tucked under the disc's left: "the x2 floats loose")
-		var f2: Font = Ui.font_slant
 		var t := "x%d" % _chip
 		var pop3 := 1.0 + 0.35 * exp(-(_clock - _chip_at) * 7.0)
 		var tw2 := f2.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
 		var box := Rect2(disc.x - DISC - tw2 - 30.0, disc.y - 25.0, tw2 + 44.0, 50.0)
 		var cbox := Rect2(box.get_center() - box.size * 0.5 * pop3, box.size * pop3)
+		_chip_box.bg_color = Color(INK, 0.9)
+		_chip_box.border_color = _fuse_tone()
 		draw_style_box(_chip_box, cbox)
 		var fs := int(34.0 * pop3)
 		var at := Vector2(cbox.position.x + 14.0 * pop3, disc.y + 12.0 * pop3)
@@ -276,6 +310,8 @@ func _draw() -> void:
 		var a := _coach_shown
 		var fc: Font = Ui.font_slant
 		var text := tr(_coach_key)
+		if _coach_key == "W3_COACH_5":
+			text = text.format([maxi(world.streak + 1, 2)])
 		var tw := fc.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
 		var box := Rect2(get_rect().size.x * 0.5 - (tw + 84.0) * 0.5, safe.end.y - 74.0 + 20.0 * (1.0 - a), tw + 84.0, 54.0)
 		_coach_rect = box
@@ -326,11 +362,40 @@ func _draw() -> void:
 
 
 ## The score's disc: a ring of beads round it, and under it one bead for each stone in the thread he is laying.
+## The streak's amber (the xN's pill, the fuse), throbbing red its fuse's last three seconds.
+func _fuse_tone() -> Color:
+	if world.streak > 0 and world.fuse < 3.0:
+		return Color("ffb347").lerp(DANGER_TEXT, 0.5 + 0.5 * sin(_clock * 18.0))
+	return Color("ffb347")
+
+
 func _draw_disc(disc: Vector2) -> void:
 	BeadArt.dot(self, disc, DISC, Color(INK, 0.9))
-	for k in 28:
-		var a := TAU * k / 28.0 + _clock * 0.2
-		BeadArt.bead(self, disc + Vector2.from_angle(a) * DISC, 5.2, _bead_tone(k))
+	var f := clampf(world.fuse / OrbitWorld.FUSE, 0.0, 1.0) if world.streak > 0 else 0.0
+	if f <= 0.0:
+		for k in 28:
+			var a := TAU * k / 28.0 + _clock * 0.2
+			BeadArt.bead(self, disc + Vector2.from_angle(a) * DISC, 5.2, _bead_tone(k))
+	else:
+		# the streak's FUSE, lit by each loop: the disc's ring of beads burning down from the top, a cord of amber
+		# through the lit ones and a spark where it burns (the next loop before it is out pays the xN beside it)
+		var a0 := -PI / 2.0
+		var hot := _fuse_tone()
+		draw_arc(disc, DISC, a0, a0 + TAU * f, 48, INK, 17.0, true)
+		draw_arc(disc, DISC, a0, a0 + TAU * f, 48, hot, 9.0, true)
+		for k in 28:
+			var u := (k + 0.5) / 28.0
+			var p := disc + Vector2.from_angle(a0 + TAU * u) * DISC
+			if u < f:
+				BeadArt.shiny(self, p, 6.4, hot)
+			else:
+				BeadArt.bead(self, p, 4.2, Color(0.32, 0.29, 0.44))
+		var spark := disc + Vector2.from_angle(a0 + TAU * f) * DISC
+		for k in 7:
+			var ra := TAU * k / 7.0 + _clock * 6.0
+			var l := 13.0 + 8.0 * absf(sin(_clock * 31.0 + k * 1.7))
+			draw_line(spark + Vector2.from_angle(ra) * 5.0, spark + Vector2.from_angle(ra) * l, Color("ffd36b"), 3.5, true)
+		BeadArt.dot(self, spark, 7.0 + 1.5 * sin(_clock * 40.0), Color("fff6d8"))
 	var chain := world.chain.size()
 	for k in mini(chain, 8):
 		var p := disc + Vector2(-((mini(chain, 8) - 1) * 9.0) + k * 18.0, DISC + 18.0)
@@ -460,6 +525,8 @@ func _coach_line() -> String:
 		return "W3_COACH_3"
 	if n == 2:
 		return "W3_COACH_2"
+	if w.streak > 0:
+		return "W3_COACH_5"
 	if w.woven.is_empty():
 		return "W3_COACH_1"
 	return "W3_COACH_4" if w.stars() < w.ancestors.size() else ""

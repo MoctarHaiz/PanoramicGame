@@ -270,28 +270,47 @@ func _draw_lit() -> void:
 	# his thread as a rope of light under its beads, light flowing along it to him (the judges: "the thread is a thin
 	# dotted line that vanishes into the background dots", "one thick, glowing, animated rope")
 	var tone: Color = _thread[2]
+	# ... burning hot while the streak's fuse is lit (the next loop pays one x more): warmer, brighter, quicker,
+	# cooling over its last third, flickering its last three seconds
+	var heat := 0.0
+	if world.streak > 0:
+		heat = clampf(world.fuse / OrbitWorld.FUSE * 1.5, 0.0, 1.0)
+		if world.fuse < 3.0:
+			heat *= 0.55 + 0.45 * sin(_clock * 22.0)
+	tone = tone.lerp(Color("ffb347"), 0.65 * heat)
 	var ropes: Array = []
 	for k in range(1, world.chain.size()):
 		ropes.append(world.chain[k].path)
 	if world.in_air() and world.flight.size() > 1:
+		# (the live one stops 80 units short of his feet: in his flying poses they are drawn behind that point, and a
+		# glowing band poked out past him, "a dark smudge")
 		var live := world.flight.duplicate()
-		live.append(world.feet)
+		var cut := 80.0
+		while live.size() > 1 and cut > 0.0:
+			var a := live[live.size() - 2]
+			var b := live[live.size() - 1]
+			var seg := a.distance_to(b)
+			if seg > cut:
+				live[live.size() - 1] = b.move_toward(a, cut)
+				break
+			cut -= seg
+			live.remove_at(live.size() - 1)
 		ropes.append(live)
 	var run := 0.0
 	for path: PackedVector2Array in ropes:
 		if path.size() < 2:
 			continue
-		c.draw_polyline(path, tone * 0.16, 46.0, true)
-		c.draw_polyline(path, tone * 0.26, 18.0, true)
+		c.draw_polyline(path, tone * (0.16 + 0.1 * heat), 46.0 + 12.0 * heat, true)
+		c.draw_polyline(path, tone * (0.26 + 0.22 * heat), 18.0 + 4.0 * heat, true)
 		# the flow: soft lights every 150 units, moving along it
-		var d := fposmod(_clock * 220.0 - run, 150.0)
+		var d := fposmod(_clock * (220.0 + 330.0 * heat) - run, 150.0)
 		var along := 0.0
 		for i in range(1, path.size()):
 			var seg := path[i - 1].distance_to(path[i])
 			while d < along + seg:
 				var q := path[i - 1].lerp(path[i], (d - along) / maxf(seg, 0.001))
-				c.draw_circle(q, 22.0, tone * 0.22)
-				c.draw_circle(q, 11.0, tone * 0.3)
+				c.draw_circle(q, 22.0 + 6.0 * heat, tone * (0.22 + 0.1 * heat))
+				c.draw_circle(q, 11.0, tone * (0.3 + 0.2 * heat))
 				d += 150.0
 			along += seg
 		run += along

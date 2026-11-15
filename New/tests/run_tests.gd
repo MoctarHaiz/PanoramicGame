@@ -1499,9 +1499,18 @@ func _gp_star_weave() -> void:
 	# the weaver's rank: the bot's run meets rank 1's three goals, and a later round asks for more
 	var first := WeaverGoals.set_for(0)
 	var later := WeaverGoals.set_for(WeaverGoals.SETS.size())
+	# (and the streak's fuse: burnt out, the streak is gone, and told)
+	var fz := OrbitWorld.load_level("res://assets/level/level3.json")
+	fz.start()
+	fz.streak = 2
+	fz.fuse = 0.05
+	var out := [0]
+	fz.fuse_out.connect(func(n: int) -> void: out[0] = n)
+	for k in 5:
+		fz.step()
 	_check(first.all(func(g: Array) -> bool: return WeaverGoals.met(g, w)) and int(later[0][1]) > int(first[0][1])
-			and not WeaverGoals.text(first[0]).begins_with("W3_"),
-			"world 3: the bot's run meets the first goals (%s), a later round asks more (%s)" % [first, later[0]])
+			and not WeaverGoals.text(first[0]).begins_with("W3_") and fz.streak == 0 and out[0] == 2,
+			"world 3: the bot's run meets the first goals (%s), a later round asks more (%s), a fuse burns out" % [first, later[0]])
 	# the long thread: the first pattern from the start, the next won at its length, each costing more
 	var t1 := WeaverThreads.at(1)
 	var costs_more := WeaverThreads.at(2) - t1 > t1 and WeaverThreads.at(3) - WeaverThreads.at(2) > WeaverThreads.at(2) - t1

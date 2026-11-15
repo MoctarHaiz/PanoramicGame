@@ -420,6 +420,8 @@ func _on_beast_hit(at: Vector2, by_weave: bool) -> void:
 
 func _on_wove(loop: PackedVector2Array, n: int, _gain: int, woke: Array) -> void:
 	Audio.play_sfx(&"streak")
+	if world.streak >= 2:  # a loop in a row, before the fuse burnt out: a chime a step higher each time
+		Audio.play_tuned(&"star", world.streak - 2)
 	Haptics.success()
 	_shake = maxf(_shake, 0.35)
 	var mid := Vector2.ZERO

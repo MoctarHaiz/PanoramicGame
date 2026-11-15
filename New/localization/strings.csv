@@ -106,6 +106,7 @@ W3_COACH_1,Leap to a stone: your thread follows you,Saute sur une pierre : ton 
 W3_COACH_2,"One more stone, then back onto your thread","Encore une pierre, puis reviens sur ton fil"
 W3_COACH_3,Land on a stone of your thread: a loop!,Pose-toi sur une pierre de ton fil : une boucle !
 W3_COACH_4,Loop round the sleeping stars to wake them,Fais une boucle autour des étoiles endormies
+W3_COACH_5,Loop again before the fuse burns out: x{0}!,Reboucle avant la fin de la mèche : x{0} !
 WOVEN,Woven,Tissé
 ANCESTOR_AWAKE,An ancestor awakes!,Un ancêtre s’éveille !
 W3_GATE_REACHED,The Sun Gate!,La Porte du Soleil !

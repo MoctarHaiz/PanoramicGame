@@ -11,7 +11,9 @@ extends RefCounted
 ## Every leap lays a thread of gold beads behind him from stone to stone. Landing on a stone already in the thread
 ## closes it into a loop: the loop is WOVEN. All it holds is his (the star-beads inside it, the sleeping ANCESTOR
 ## stars: the run's three stars), the star-eaters on its stones are banished, its stones are lit for good (no longer
-## fading, and the place he comes back to after a fall). The bigger the loop, the more it pays.
+## fading, and the place he comes back to after a fall). The bigger the loop, the more it pays. Each loop lights the
+## streak's FUSE: the next loop woven before it burns out pays one x more (x2, x3, ...); burnt out, or a light lost,
+## the streak is gone.
 ## While he stands on a stone it fades (HOLD seconds: a ring of beads round it going out); faded, it shrugs him off.
 ## Star-eaters crawl round the stones: touching one costs a light (of LIGHTS); a tap throws the chakram, which skims
 ## round his stone (or flies on ahead of him in the air) and knocks them off. Drifting in the void costs a light too,
@@ -31,6 +33,7 @@ signal lost(lights: int)  ## gone into the void
 signal respawned
 signal shrugged(stone: int)  ## a stone faded under him
 signal dived
+signal fuse_out(streak: int)  ## the streak's fuse burnt out before the next loop: the streak is gone
 signal won
 signal died
 
@@ -79,6 +82,7 @@ const PAY_STONE := 5
 const PAY_BEAST := 3
 const PAY_BANISH := 5
 const PAY_ANCESTOR := 25
+const FUSE := 12.0  ## seconds the streak's fuse burns after a loop: the next loop woven before it is out pays one x more
 
 class Stone:
 	var at: Vector2
@@ -128,7 +132,8 @@ var lights := LIGHTS
 var mercy := 0.0
 var time := 0.0
 var score := 0
-var streak := 0  ## loops woven in a row without a star lost: each loop's pay is multiplied by it
+var streak := 0  ## loops woven in a row, each before the last one's fuse burnt out and no star lost: a loop's pay x it
+var fuse := 0.0  ## seconds left on the streak's fuse (lit by each loop)
 var best_streak := 0
 var beads_got := 0
 var knocked := 0
@@ -289,6 +294,13 @@ func step() -> void:
 	_tick += 1
 	time += TICK
 	mercy = maxf(mercy - TICK, 0.0)
+	if streak > 0:
+		fuse -= TICK
+		if fuse <= 0.0:
+			var was := streak
+			streak = 0
+			fuse = 0.0
+			fuse_out.emit(was)
 	for s in stones:
 		if s.dark > 0.0:
 			s.dark -= TICK
@@ -432,6 +444,7 @@ func _weave(loop: PackedVector2Array, ids: Array[int]) -> void:
 		stones[i].dark = 0.0
 	checkpoint = ids.back() if stone < 0 else stone
 	streak += 1
+	fuse = FUSE
 	best_streak = maxi(best_streak, streak)
 	gain *= streak
 	score += gain
@@ -442,6 +455,7 @@ func _weave(loop: PackedVector2Array, ids: Array[int]) -> void:
 func _lose() -> void:
 	lights -= 1
 	streak = 0
+	fuse = 0.0
 	lost.emit(lights)
 	if lights <= 0:
 		state = State.DEAD
@@ -494,6 +508,7 @@ func _touch_beasts() -> void:
 func _hurt() -> void:
 	lights -= 1
 	streak = 0
+	fuse = 0.0
 	mercy = MERCY
 	hurt.emit(lights)
 	if lights <= 0:
