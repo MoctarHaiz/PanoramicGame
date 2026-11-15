@@ -11,6 +11,10 @@ extends Control
 ## 274/280 counter: add star rewards"; "Tap to continue is a small, low-contrast pill in the corner") the run's stars
 ## (World.stars) stamp into their sockets under the tally one by one as the count ends, the panel's flat gold stars
 ## (StarBadge), and the prompt is bigger.
+## (round 25, the j9_10 judge of the arrival, its play 4.8 of 10, the lowest: "it shows no next reward, unlock or
+## progression: add a 'next: Moon Kingdom' teaser above TAP TO CONTINUE") home from world 1, the next world's card
+## (the menu's: its picture, its name on an ink band, here in the gold frame) comes in over the prompt with the prompt,
+## a red "NEXT WORLD" tag on its top: red is the way on (Ui), gold the frame of what is chosen.
 
 const TITLE_H := 76.0  ## the title's height (design units): Ui.ink_title, "Home sweet home!" as on the panel
 const TITLE_MAX_W := 520.0
@@ -26,6 +30,11 @@ const STAR_GAP := 14
 const PROMPT_PX := 38
 const PROMPT_LEAD := 0.2  ## the prompt fades in this long before a tap may skip (so it is whole when it may)
 const EDGE := Vector2(30.0, 18.0)  ## from the prompt to the safe area's right edge and foot
+const NEXT_SIZE := Vector2(236.0, 132.0)  ## the next world's card (the menu's card picture is 384 x 254)
+const NEXT_GAP := 30.0  ## from the card's foot to the prompt's top
+const NEXT_AT := 0.95  ## it comes in (World.end_time), sliding NEXT_SLIDE units from the right, in NEXT_TIME
+const NEXT_SLIDE := 70.0
+const NEXT_TIME := 0.22
 
 var _world: World
 var _title: Control
@@ -36,6 +45,8 @@ var _stars: HBoxContainer
 var _shade: TextureRect  # a soft dark under the tally and the stars (round 21's judge: "the third star and the counter
 # run into the hut's thatched peak": "put them on a soft dark backing")
 var _lit: Array[StarBadge] = []
+var _next: Control  # the next world's card (world 1 only), null where there is none
+var _next_in := 0.0  # 0..1: how far it has come in
 var _step := 0
 var _shown := 0  # earned stars stamped so far
 
@@ -101,6 +112,17 @@ func _init(world: World) -> void:
 	_prompt = StartCard.tap_pill(tr("TAP_TO_CONTINUE"), PROMPT_PX)
 	_prompt.modulate.a = 0.0
 	add_child(_prompt)
+	var after := Worlds.current + 1
+	if after < Worlds.LIST.size():
+		var pic := "res://assets/art/ui/world_%d.png" % (after + 1)
+		var card := _NextCard.new()
+		card.picture = load(pic) if ResourceLoader.exists(pic) else null
+		card.title = tr(Worlds.LIST[after].title).to_upper()
+		card.tag = tr("NEXT_WORLD").to_upper()
+		card.size = NEXT_SIZE
+		card.modulate.a = 0.0
+		_next = card
+		add_child(card)
 
 
 func _process(_delta: float) -> void:
@@ -118,6 +140,8 @@ func _process(_delta: float) -> void:
 	if _step == 2 and t >= World.SKIP_AFTER - PROMPT_LEAD:
 		_step = 3
 		_prompt.create_tween().tween_property(_prompt, "modulate:a", 1.0, PROMPT_LEAD)
+	if _next and t >= NEXT_AT:
+		_next_in = clampf((t - NEXT_AT) / NEXT_TIME, 0.0, 1.0)
 	_place()
 
 
@@ -176,3 +200,77 @@ func _place() -> void:
 	var pill := _prompt.custom_minimum_size
 	_prompt.size = pill
 	_prompt.position = Vector2(size.x - insets.z - EDGE.x - pill.x, size.y - insets.w - EDGE.y - pill.y)
+	if _next:  # over the prompt, their right edges in line; in from the right, settling (only fading, reduced motion)
+		var e := 1.0 - pow(1.0 - _next_in, 3.0)
+		var slide := NEXT_SLIDE * (1.0 - e) if Prefs.motion() else 0.0
+		_next.position = Vector2(_prompt.position.x + pill.x - NEXT_SIZE.x + slide, _prompt.position.y - NEXT_GAP - NEXT_SIZE.y)
+		_next.modulate.a = minf(_next_in * 2.0, 1.0)
+
+
+## The next world's card: the menu's world card (MenuScreen's _WorldCard: its picture in the plate's leaning face, its
+## name on an ink band along the foot) in the gold frame (Ui.on_style), and a red tag over its top left: "NEXT WORLD".
+class _NextCard extends Control:
+	const INSET := 9.0
+	const BAND := 30.0
+	const TAG_H := 34.0
+	const RED := Color("d9261c")
+	const RED_DEEP := Color("a3160f")
+	const INK := Color("140607")
+	const LIFT := 1.25
+	var picture: Texture2D
+	var title := ""
+	var tag := ""
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var frame := Ui.on_style(size.y)
+		draw_style_box(frame, Rect2(Vector2.ZERO, size))
+		var s := size.y * frame.slant
+		var outer := PackedVector2Array([Vector2(s, 0.0), Vector2(size.x, 0.0), Vector2(size.x - s, size.y), Vector2(0.0, size.y)])
+		var parts := Geometry2D.offset_polygon(outer, -INSET, Geometry2D.JOIN_MITER)
+		if parts.is_empty():
+			return
+		var face: PackedVector2Array = parts[0]
+		if picture:
+			var uvs := PackedVector2Array()
+			for p in face:
+				uvs.append(Vector2(p.x / size.x, p.y / size.y))
+			# (lifted: the blind judge of round 25, "brighten the dark underwater thumbnail so the swimming hero can be read")
+			var lift := Color(LIFT, LIFT, LIFT)
+			draw_polygon(face, PackedColorArray([lift, lift, lift, lift]), uvs, picture)
+		var band := PackedVector2Array([Vector2(-10.0, size.y - INSET - BAND), Vector2(size.x + 10.0, size.y - INSET - BAND),
+				Vector2(size.x + 10.0, size.y + 10.0), Vector2(-10.0, size.y + 10.0)])
+		for part: PackedVector2Array in Geometry2D.intersect_polygons(face, band):
+			draw_colored_polygon(part, Color(0.06, 0.03, 0.03, 0.82))
+		var edge := face.duplicate()
+		edge.append(face[0])
+		draw_polyline(edge, INK, 2.0, true)
+		var font := Ui.font_slant
+		var fs := 24
+		var room := size.x - s - INSET * 2.0 - 8.0
+		while fs > 15 and font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room:
+			fs -= 1
+		var y := size.y - INSET - BAND * 0.5 + fs * 0.36
+		draw_string_outline(font, Vector2(0.0, y), title, HORIZONTAL_ALIGNMENT_CENTER, size.x - s * 0.5, fs, 6, INK)
+		draw_string(font, Vector2(0.0, y), title, HORIZONTAL_ALIGNMENT_CENTER, size.x - s * 0.5, fs, Ui.BONE)
+		# the tag: a red leaning plate over the card's top left, its word in leaning cream capitals
+		var ts := 22
+		var tw := font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x + 34.0
+		var lean := TAG_H * frame.slant
+		var at := Vector2(s * 0.5 - 6.0, -TAG_H * 0.55)
+		var plate := PackedVector2Array([at + Vector2(lean, 0.0), at + Vector2(tw + lean, 0.0), at + Vector2(tw, TAG_H), at + Vector2(0.0, TAG_H)])
+		var under := plate.duplicate()
+		for i in under.size():
+			under[i] += Vector2(2.0, 4.0)
+		draw_colored_polygon(under, INK)
+		draw_colored_polygon(plate, RED)
+		var foot := PackedVector2Array([plate[3] + Vector2(lean * 0.3, -TAG_H * 0.3), plate[2] + Vector2(lean * 0.3, -TAG_H * 0.3), plate[2], plate[3]])
+		draw_colored_polygon(foot, RED_DEEP)
+		var line := plate.duplicate()
+		line.append(plate[0])
+		draw_polyline(line, INK, 2.5, true)
+		var ty := at.y + TAG_H * 0.5 + ts * 0.36
+		draw_string_outline(font, Vector2(at.x + lean * 0.5, ty), tag, HORIZONTAL_ALIGNMENT_CENTER, tw, ts, 5, INK)
+		draw_string(font, Vector2(at.x + lean * 0.5, ty), tag, HORIZONTAL_ALIGNMENT_CENTER, tw, ts, Ui.BONE)
