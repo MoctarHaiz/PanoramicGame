@@ -6,6 +6,7 @@ extends Node2D
 ## between two ticks of the rules so motion is smooth at any refresh rate.
 
 signal bob_popped(at: Vector2)  ## where a Red Bob was collected, in this node's units
+signal bobs_burst(at: Vector2, n: int)  ## a bandit knocked out where its Red Bobs burst from (World.drop_of), this node's units
 signal bandit_leapt(strong: bool)  ## (2026-11-10) a bandit left the ground on a leap, and came down (for the sounds)
 signal bandit_landed(strong: bool, hard: float)
 
@@ -582,6 +583,8 @@ func _on_bandit_hit(b: World.Bandit, knocked_out: bool) -> void:
 	var struck := _fx(at - Vector2(0.0, RingView.LIFT))  # (where the ring is drawn: over its lane)
 	if knocked_out:
 		Fx.knock_out(_blows, struck, _fx(Vector2(b.x - world.scroll, b.y + World.BANDIT_SIZE.y / 2 + GameArt.FEET_SINK)))
+		# (from its shoulders, over the blow: from the ring's contact they hid the hit)
+		bobs_burst.emit(Vector2(b.x - world.scroll, b.y - World.BANDIT_SIZE.y * 0.62), World.drop_of(b))
 	else:
 		Fx.ring_hit(_blows, struck)
 

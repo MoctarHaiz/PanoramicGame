@@ -245,6 +245,7 @@ func enter(data: Dictionary) -> void:
 				Audio.play_sfx(&"ghost_push"))
 	world.bob_collected.connect(_on_bob)
 	view.bob_popped.connect(_on_bob_popped)
+	view.bobs_burst.connect(_on_bobs_burst)
 	# (2026-11-10) the bandits' leaps are heard: a lighter, higher take-off than his, a thud as they land
 	view.bandit_leapt.connect(func(strong: bool) -> void: Audio.play_sfx(&"jump", 0.78 if strong else 0.9, 0.4))
 	view.bandit_landed.connect(func(strong: bool, hard: float) -> void: Audio.play_sfx(&"land", 0.95 if strong else 1.2, 0.35 * hard))
@@ -853,6 +854,18 @@ func _on_bob_popped(at: Vector2) -> void:
 	# under the HUD's counter, where the Red Bobs land
 	if streak >= 1:
 		hud.streak(streak + 1)
+
+
+## (round 11) a knocked-out bandit's Red Bobs (World.drop_of): they burst from where the ring struck it in a fan over
+## it, hang a moment, then fly to the counter one after another (no streak: they are the fight's, not the run's).
+func _on_bobs_burst(at: Vector2, n: int) -> void:
+	var from := _stage.get_global_transform() * at
+	var size := BobView.SIZE * _stage.scale.x
+	for i in n:
+		var a := lerpf(-2.3, -0.85, (i + 0.5) / n) + randf_range(-0.1, 0.1)  # up and back over it to up and ahead
+		var to := from + Vector2.from_angle(a) * size * randf_range(3.4, 4.2)
+		Fx.bob_burst(_fliers, from, to, size, i * 0.03, func(p: Vector2) -> void:
+			Fx.bob_flight(_fliers, p, hud.bob_target(), size, hud.BOB_ICON, hud.bob_arrived))
 
 
 ## A ring on a bandit: the small impact (3 frames held, a light shake, the bandit knocked back the

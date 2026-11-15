@@ -813,6 +813,7 @@ func _update_rings() -> void:
 			if b.health <= 0:
 				b.gone = true
 				knocked_out += 1
+				bobs += drop_of(b)
 				if level.moon:
 					_push_ghost(GHOST_FOE)
 			else:  # New: the blow stops it a moment, and knocks it out of a leap (it drops where it is)
@@ -1068,6 +1069,7 @@ func _move_bandit(b: Bandit) -> bool:
 			b.health = 0
 			b.gone = true
 			knocked_out += 1
+			bobs += drop_of(b)
 			bandit_hit.emit(b, true)
 			return false
 	return true
@@ -2217,9 +2219,22 @@ const BOBS_REACHABLE := 181
 const BOBS_REACHABLE_MOON := 390
 
 
-## The Red Bobs of this level a run can take alive (the results' "/ N").
+## (round 11, the blind judge of round 10: "have the enemy drop a burst of coins when hit") a bandit knocked out gives
+## Red Bobs, a strong one more: they burst from it and fly to the counter (WorldView.bobs_burst), counted at once.
+const BANDIT_DROP := 3
+const STRONG_DROP := 5
+
+
+static func drop_of(b: Bandit) -> int:
+	return STRONG_DROP if b.strong else BANDIT_DROP
+
+
+## The Red Bobs of this level a run can take alive (the results' "/ N"): its own and every bandit's.
 func bobs_reachable() -> int:
-	return mini(BOBS_REACHABLE_MOON if level.moon else BOBS_REACHABLE, level.bobs_total)
+	var drops := 0
+	for b in bandits:
+		drops += drop_of(b)
+	return mini(BOBS_REACHABLE_MOON if level.moon else BOBS_REACHABLE, level.bobs_total) + drops
 
 
 ## Stars for a finished level: 1 for getting home, 1 for half the Red Bobs he can take, 1 for 80 %

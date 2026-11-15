@@ -585,6 +585,31 @@ static func bob_flight(parent: Node, from: Vector2, to: Vector2, start_size: flo
 	s.tree_exiting.connect(_flier_gone.bind(s))  # landed, or the screen left with it in the air
 
 
+## (round 11) a Red Bob bursting out of a knocked-out bandit (screen units): after `delay` it springs from `from` to `to`,
+## growing to its size, turning a little, hangs there a moment, and `then` is called with where it is (it flies on).
+static func bob_burst(parent: Node, from: Vector2, to: Vector2, size: float, delay: float, then: Callable) -> void:
+	var s := Sprite2D.new()
+	s.texture = BobView.texture(BobView.Face.JOY)
+	var k := BobView.scale_for(size)
+	s.position = from
+	s.scale = Vector2.ONE * k * 0.4
+	s.visible = delay <= 0.0
+	parent.add_child(s)
+	var t := s.create_tween()
+	if delay > 0.0:
+		t.tween_interval(delay)
+		t.tween_callback(func() -> void: s.visible = true)
+	t.tween_method(func(u: float) -> void:
+		var e := 1.0 - pow(1.0 - u, 3.0)
+		s.position = from.lerp(to, e)
+		s.scale = Vector2.ONE * k * lerpf(0.4, 1.12, e)
+		s.rotation = 0.5 * (1.0 - e), 0.0, 1.0, 0.2)
+	t.tween_property(s, "scale", Vector2.ONE * k, 0.08)
+	t.tween_callback(func() -> void:
+		then.call(s.position)
+		s.queue_free())
+
+
 static func _flier_gone(ball: Node) -> void:
 	_fliers = maxi(_fliers - 1, 0)
 

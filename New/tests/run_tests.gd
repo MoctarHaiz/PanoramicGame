@@ -585,9 +585,9 @@ func _test_stars() -> void:
 	w.state = World.State.WON
 	w.bobs = 30
 	_check(w.stars() == 1, "home with few Red Bobs: 1 star")
-	w.bobs = 100
+	w.bobs = ceili(w.bobs_reachable() * 0.5)
 	_check(w.stars() == 2, "half the Red Bobs: 2 stars")
-	w.bobs = 150
+	w.bobs = ceili(w.bobs_reachable() * 0.8)
 	_check(w.stars() == 3, "80 % of them without losing a life: 3 stars")
 	w.lives = 2
 	_check(w.stars() == 2, "80 % but hurt: 2 stars")
@@ -1793,8 +1793,8 @@ func _gp_level_fixes() -> void:
 	_check(hops.is_empty() and n.rings.is_empty(), "by the doorway he only goes in: no hop, no ring at the hut")
 	var st := World.new()
 	st.state = World.State.WON
-	st.bobs = ceili(World.BOBS_REACHABLE * 0.8)
-	_check(st.stars() == 3, "3 stars for 80 %% of the %d Red Bobs that can be taken alive (%d), not all of them" % [World.BOBS_REACHABLE, st.bobs])
+	st.bobs = ceili(st.bobs_reachable() * 0.8)
+	_check(st.stars() == 3, "3 stars for 80 %% of the %d Red Bobs that can be taken alive (%d), not all of them" % [st.bobs_reachable(), st.bobs])
 	st.bobs -= 1
 	_check(st.stars() == 2, "and 2 for one fewer")
 	# (2026-11-13: the level says where its bandits start now, each at the end of a long flat run: they meet no pool.
