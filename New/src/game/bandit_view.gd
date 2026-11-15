@@ -187,7 +187,8 @@ const TURN_PAST := 26.0  ## units he is past its middle before it turns to watch
 ## takes flashes white and swells away, and as it is knocked out the last one bursts.
 ## units over the middle of its hair (just over the dazed stars' ring; round 15, the blind judges twice: "its HP bar
 ## floats far above it": "attach the HP bar right over its head": 47 with the stars at 30)
-const PIP_RISE := 28.0
+const PIP_RISE := 28.0  ## while dazed: over the stars' ring
+const PIP_NEAR := 19.0  ## (round 35, j9_11: "the 2-pip health bar floats far above its head: anchor it just above the head") otherwise
 const PIP_W := 17.0
 const PIP_H := 8.0
 const PIP_GAP := 3.0
@@ -738,7 +739,8 @@ func _draw_pips() -> void:
 	if _pips <= 0.01:
 		return
 	if not _ko:
-		_pip_at = _head.rotated(_sprite.rotation) + Vector2(_jolt * 0.6, -PIP_RISE)  # (with its head as it reels)
+		var rise := PIP_RISE if _daze > 0.0 else PIP_NEAR
+		_pip_at = _head.rotated(_sprite.rotation) + Vector2(_jolt * 0.6, -rise)  # (with its head as it reels)
 	var left := clampi(bandit.health, 0, _pip_max)
 	var a := _pips
 	var span := _pip_max * PIP_W + (_pip_max - 1) * PIP_GAP
