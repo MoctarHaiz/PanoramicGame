@@ -155,18 +155,24 @@ func _ready() -> void:
 	_note_loads(-1.0)  # what the menu and the preload brought in
 	# The run: loading is timed apart (a screen change, not play).
 	_phase = "load"
-	var bests := [Save.best_bobs, Save.best_stars, Save.best_score_3, Save.best_stars_3, Save.best_progress_3]
+	var bests := [Save.best_bobs, Save.best_stars, Save.best_score_3, Save.best_stars_3, Save.best_progress_3,
+			Save.best_score_4, Save.best_stars_4, Save.best_progress_4]
 	var stars := Worlds.is_stars()  # (world 3, the Star Weave: its own screen and rules)
-	var screen_name := &"orbit" if stars else &"game"
+	var sky := Worlds.is_sky()  # (world 4, Sky Pilot: its own too)
+	var screen_name := &"orbit" if stars else (&"flight" if sky else &"game")
 	if stars:
 		Nav.go(&"orbit", {})
+	elif sky:
+		Nav.go(&"flight", {})
 	else:
 		Nav.go(&"game", {"world": World.new()})
 	while Nav.is_busy() or Nav.current_name != screen_name:
 		await get_tree().process_frame
 	var game: Node = Nav.current
-	game.autopilot = OrbitBot.new(1) if stars else replay
+	game.autopilot = OrbitBot.new(1) if stars else (FlightBot.new(1) if sky else replay)
 	var running := func() -> bool:
+		if sky:
+			return game.world.state in [FlightWorld.State.READY, FlightWorld.State.RUNNING]
 		return game.world.state == (OrbitWorld.State.RUNNING if stars else World.State.RUNNING)
 	for name: String in String(a.get("hide", "")).split(",", false):  # A/B: what a layer costs
 		for n: Node in game.find_children(name, "CanvasItem", true, false):
@@ -205,6 +211,8 @@ func _ready() -> void:
 		await _sample("results", 2.0)
 	if stars:
 		print("  the run: %s after %.1f s of play, score %d" % [OrbitWorld.State.keys()[game.world.state], game.world.time, game.world.score])
+	elif sky:
+		print("  the run: %s after %.1f s of play, score %d" % [FlightWorld.State.keys()[game.world.state], game.world.time, game.world.score])
 	else:
 		print("  the run: %s after %.1f s of play, %d Red Bobs" % [World.State.keys()[game.world.state], game.world.ticks * World.TICK, game.world.bobs])
 	# Back on the menu: nothing of the run may stay behind. (The records go back as they were: a new
@@ -214,6 +222,9 @@ func _ready() -> void:
 	Save.best_score_3 = bests[2]
 	Save.best_stars_3 = bests[3]
 	Save.best_progress_3 = bests[4]
+	Save.best_score_4 = bests[5]
+	Save.best_stars_4 = bests[6]
+	Save.best_progress_4 = bests[7]
 	Nav.go(&"menu")
 	await _settle()
 	await _wait(1.0)

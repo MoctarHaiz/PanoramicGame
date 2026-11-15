@@ -1,0 +1,422 @@
+extends Screen
+## World 4, Sky Pilot: the rules (FlightWorld), their picture (FlightView), its cockpit HUD (FlightHud), the sky
+## behind, the controls, pause (FlightPause) and its own end: the pilot's logbook (FlightEnd).
+##
+## One control: HOLD (a finger anywhere, space or up) to pull the nose up, LET GO to ease it down. On a runway a press
+## takes off; a stuck gear is shaken down by taps. P or Esc pauses.
+## The camera runs with him, him a third of the way in from the left (what comes is on the right), the land kept in
+## the frame's lower part while he is low, closer on the way in and on the runway.
+
+const SKY := preload("res://assets/art/world4/sky.png")
+const CAM_EASE := 5.0  ## 1/s
+const ZOOM_EASE := 1.6
+const FRAME_H := 860.0  ## units the screen is tall in the air ...
+const FRAME_H_IN := 760.0  ## ... on the way in, low
+const FRAME_H_ROLL := 700.0  ## ... on a runway
+const AHEAD := 0.24  ## of the frame's width: how far ahead of him its middle is
+const END_WIN := 2.2
+const END_LOSE := 1.4
+
+var world: FlightWorld
+var view: FlightView
+var hud: FlightHud
+var autopilot: Object  ## plays instead of the player (captures, tests): any object with act(world, screen)
+var phase := &"ready"
+var _sky := TextureRect.new()
+var _stage := Node2D.new()
+var _clip := Control.new()
+var _overlay: Control
+var _start_card: Control
+var _acc := 0.0
+var _clock := 0.0
+var _end_time := 0.0
+var _paused := false
+var _cam := Vector2.ZERO
+var _height := FRAME_H
+var _cam_placed := false
+var _shake := 0.0
+var _results := false
+var _touches := {}
+
+
+func enter(data: Dictionary) -> void:
+	world = data.get("world", null)
+	if not world:
+		world = FlightWorld.load_level(Worlds.level_path())
+	_sky.texture = SKY
+	_sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_sky.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_sky)
+	_clip.clip_contents = true
+	_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_clip)
+	_clip.add_child(_stage)
+	view = FlightView.new()
+	_stage.add_child(view)
+	view.setup(world)
+	hud = FlightHud.new()
+	add_child(hud)
+	hud.setup(world, view)
+	world.took_off.connect(func() -> void:
+		Audio.play_sfx(&"leap")
+		view.touchdown(world.pos + Vector2(0, FlightWorld.WHEELS), false))
+	world.gear_moved.connect(func(_down: bool) -> void: Audio.play_sfx(&"tick", 0.6, 0.6))
+	world.touched.connect(_on_touched)
+	world.bounced.connect(func() -> void:
+		Audio.play_sfx(&"bump")
+		_shake = maxf(_shake, 0.4))
+	world.crashed.connect(_on_crashed)
+	world.respawned.connect(func() -> void:
+		Audio.play_sfx(&"spring")
+		_cam_placed = false)
+	world.bob_taken.connect(func(at: Vector2, chain: int) -> void:
+		Audio.play_tuned(&"bob", mini(chain, 7))
+		Haptics.pickup()
+		Fx.glow(view.fx, at, Color(1.0, 0.5, 0.4, 0.8), 0.15, 0.6, 0.25)
+		hud.pop("+%d" % FlightWorld.BOB_PAY, at + Vector2(0, -40), Color("ff8a6a"), 30))
+	world.near_miss.connect(func(at: Vector2, points: int) -> void:
+		Audio.play_sfx(&"ghost_push")
+		_shake = maxf(_shake, 0.35)
+		hud.pop(tr("W4_NEAR").format([points]), view.plane_at() + Vector2(0, -120), Color("ffb02e"), 40))
+	world.low_pass.connect(func(_i: int, points: int) -> void:
+		Audio.play_sfx(&"star")
+		hud.pop(tr("W4_LOW_PASS").format([points]), view.plane_at() + Vector2(0, -120), Color("7fe07a"), 40))
+	world.fire_started.connect(func(_why: StringName) -> void:
+		Audio.play_sfx(&"flare")
+		Haptics.hurt()
+		_shake = maxf(_shake, 0.5))
+	world.fire_out.connect(func(points: int) -> void:
+		Audio.play_sfx(&"splash")
+		hud.pop(tr("W4_FIRE_OUT").format([points]), view.plane_at() + Vector2(0, -120), Color("7fe07a"), 40))
+	world.problem.connect(func(_k: StringName) -> void:
+		Audio.play_sfx(&"ghost_near")
+		Haptics.hurt())
+	world.gear_freed.connect(func(points: int) -> void:
+		Audio.play_sfx(&"door")
+		hud.pop(tr("W4_GEAR_FREE").format([points]), view.plane_at() + Vector2(0, -120), Color("7fe07a"), 40))
+	world.fuel_out.connect(func() -> void: Audio.play_sfx(&"fell"))
+	world.traffic.connect(func(_j: FlightWorld.Jet, _climb: bool) -> void: Audio.play_sfx(&"blink"))
+	world.lightning.connect(func(s: FlightWorld.Storm, at_him: bool) -> void:
+		view.bolt(s, at_him)
+		if at_him or absf(s.at.x - _cam.x) < 1600.0:
+			hud.flash()
+			Audio.play_sfx(&"ghost_strike", 1.0, 1.0 if at_him else 0.5))
+	world.go_around.connect(func() -> void:
+		Audio.play_sfx(&"wipe")
+		_cam_placed = false)
+	world.won.connect(_on_won)
+	world.died.connect(func() -> void:
+		phase = &"dead"
+		_end_time = 0.0
+		Audio.play_sfx(&"death")
+		Haptics.death())
+	_start_card = _make_start_card()
+	_start_card.z_index = 20
+	add_child(_start_card)
+	resized.connect(_layout)
+	_layout()
+	Audio.play_music(&"game")
+
+
+func _layout() -> void:
+	var v := get_viewport_rect().size
+	_sky.size = v * 1.1
+
+
+# --- the clock -------------------------------------------------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	_clock += delta
+	if autopilot and phase == &"ready":
+		_start()
+	if not _paused:
+		if phase == &"play":
+			if autopilot:
+				autopilot.call(&"act", world, self)
+			_acc += delta
+			var n := 0
+			while _acc >= FlightWorld.TICK and n < 6:
+				world.step()
+				_acc -= FlightWorld.TICK
+				n += 1
+			view.alpha = clampf(_acc / FlightWorld.TICK, 0.0, 1.0)
+		elif phase == &"won" or phase == &"dead":
+			_end_time += delta
+			view.alpha = 1.0
+			if world.state == FlightWorld.State.RUNNING:  # (rolling to a stop at home)
+				world.step()
+			if not _results and _end_time > (END_WIN if phase == &"won" else END_LOSE):
+				_show_end()
+		view.phase = phase
+		_place_camera(delta)
+		view.update(delta)
+	else:
+		_place_camera(0.0)
+
+
+func _place_camera(delta: float) -> void:
+	var v := get_viewport_rect().size
+	var p := view.plane_at()
+	if world.mode == FlightWorld.Mode.CHUTE:
+		p = world.prev_chute.lerp(world.chute, view.alpha)
+	var want_h := FRAME_H
+	var nxt := world.next_airport()
+	var g := world.ground_y(p.x)
+	if world.mode == FlightWorld.Mode.ROLL or phase == &"won":
+		want_h = FRAME_H_ROLL
+	elif nxt >= 0 and world.airports[nxt].x0 - p.x < 1800.0 and g - p.y < 520.0:
+		want_h = FRAME_H_IN
+	var aspect := v.x / v.y
+	var width := want_h * aspect
+	var ahead := p.x + width * AHEAD
+	if phase == &"ready":
+		ahead = p.x + width * 0.28  # (the start card's words on the right)
+	# the land kept low in the frame while he is low; him between 30% and 65% of the way down
+	var land := minf(world.ground_y(ahead), g)
+	var cy := clampf(land - want_h * 0.36, p.y - want_h * 0.15, p.y + want_h * 0.2)
+	var want := Vector2(ahead, cy)
+	if not _cam_placed or _cam.distance_to(want) > 4000.0:
+		_cam = want
+		_height = want_h
+		_cam_placed = true
+	_cam = _cam.lerp(want, 1.0 - exp(-delta * CAM_EASE))
+	_height = lerpf(_height, want_h, 1.0 - exp(-delta * ZOOM_EASE))
+	_shake = maxf(_shake - delta * 2.5, 0.0)
+	var k := v.y / _height
+	var jolt := Vector2(sin(_clock * 53.0), cos(_clock * 47.0)) * 18.0 * _shake * _shake * Prefs.shake()
+	_stage.scale = Vector2(k, k)
+	_stage.position = v * 0.5 - _cam * k + jolt
+	view.cam = _cam
+	view.view_rect = Rect2(_cam - v / k * 0.5, v / k)
+	hud.stage_at = _stage.position
+	hud.stage_k = k
+	var drift := Vector2(fposmod(_cam.x * 0.02 * k, v.x * 0.1), clampf((_cam.y + 600.0) * 0.03 * k, -v.y * 0.05, v.y * 0.05))
+	_sky.position = -(v * 0.05) - Vector2(drift.x * 0.5, drift.y)
+
+
+# --- the controls ----------------------------------------------------------------------------------------------------
+
+func _input(event: InputEvent) -> void:
+	if _paused or _results:
+		return
+	if phase == &"won" or phase == &"dead":
+		var tap := event as InputEventScreenTouch
+		if tap and tap.pressed:
+			_show_end()
+		return
+	var touch := event as InputEventScreenTouch
+	if not touch:
+		return
+	if touch.pressed:
+		if hud.pause_hit(touch.position):
+			pause_game()
+			return
+		_touches[touch.index] = true
+		if phase == &"ready":
+			_start()
+		world.press()
+	else:
+		_touches.erase(touch.index)
+		if _touches.is_empty():
+			world.release()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if not key or key.echo:
+		return
+	if _paused:
+		if key.pressed and key.keycode in [KEY_P, KEY_ESCAPE]:
+			resume_game()
+		return
+	if phase == &"won" or phase == &"dead":
+		if key.pressed:
+			_show_end()
+		return
+	match key.keycode:
+		KEY_SPACE, KEY_UP, KEY_W:
+			if key.pressed:
+				if phase == &"ready":
+					_start()
+				world.press()
+			else:
+				world.release()
+		KEY_P, KEY_ESCAPE:
+			if key.pressed:
+				pause_game()
+
+
+func _start() -> void:
+	if phase != &"ready":
+		return
+	phase = &"play"
+	world.start()
+	if _start_card:
+		var card := _start_card
+		_start_card = null
+		var t := card.create_tween()
+		t.tween_property(card, "modulate:a", 0.0, 0.3)
+		t.tween_callback(card.queue_free)
+
+
+## Before the first touch: SKY PILOT, the one control (a finger pressing and lifting, the racer's nose rising and
+## falling beside it), HOLD TO TAKE OFF.
+func _make_start_card() -> Control:
+	var card := Control.new()
+	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var hand := Ui.bold_icon("hand-pointing-fill", 84, Color("fff1d6"), FlightHud.INK)
+	hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(hand)
+	var clock := [0.0]
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(FlightHud.PLATE, 0.86)
+	plate.set_corner_radius_all(26)
+	plate.border_color = Color(FlightHud.BEZEL, 0.9)
+	plate.set_border_width_all(3)
+	plate.anti_aliasing = true
+	var pill := StyleBoxFlat.new()
+	pill.bg_color = FlightHud.AMBER
+	pill.set_corner_radius_all(40)
+	pill.border_color = FlightHud.INK
+	pill.set_border_width_all(5)
+	pill.anti_aliasing = true
+	card.draw.connect(func() -> void:
+		var v := card.get_rect().size
+		var f: Font = Ui.font_slant
+		var cx := v.x * 0.66
+		var y := v.y * 0.5 - 140.0
+		var title := tr("WORLD_SKY").to_upper()
+		var tw := f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 72).x
+		var box := Rect2(cx - maxf(tw, 520.0) * 0.5 - 40.0, y - 78.0, maxf(tw, 520.0) + 80.0, 408.0)
+		card.draw_style_box(plate, box)
+		card.draw_string_outline(f, Vector2(cx - tw * 0.5, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 72, 16, FlightHud.INK)
+		card.draw_string(f, Vector2(cx - tw * 0.5, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 72, FlightHud.AMBER)
+		# the one control: a finger down, the nose up; lifted, the nose down
+		var u := fposmod(clock[0], 2.4) / 2.4
+		var down := u < 0.5
+		var demo := Vector2(cx - 120.0, y + 92.0)
+		hand.position = demo + Vector2(-56.0, -38.0 + (12.0 if down else -6.0))
+		var ring := 0.5 + 0.5 * sin(clock[0] * 9.0)
+		if down:
+			card.draw_arc(demo + Vector2(-12.0, -4.0), 22.0 + 8.0 * ring, 0.0, TAU, 24, Color(FlightHud.AMBER, 0.8), 4.0)
+		var r: Array = view._reg[&"fly"]
+		var ps := view.size_of(&"fly") * 0.42
+		var tilt := lerpf(0.22, -0.3, smoothstep(0.0, 0.18, u)) if down else lerpf(-0.3, 0.22, smoothstep(0.5, 0.68, u))
+		var pc := demo + Vector2(220.0, 0.0 - 30.0 * sin(u * TAU))
+		card.draw_set_transform(pc, tilt, Vector2.ONE)
+		card.draw_texture_rect_region(view._tex[r[0]], Rect2(-ps * 0.5, ps), r[1])
+		card.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var how := tr("W4_HOW")
+		var hf: Font = Ui.font_strong
+		var hw := hf.get_string_size(how, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+		card.draw_string(hf, Vector2(cx - hw * 0.5, y + 214.0), how, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, FlightHud.CREAM)
+		var go := tr("W4_HOLD")
+		var gw := f.get_string_size(go, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
+		var pulse := 1.0 + 0.04 * sin(clock[0] * 5.0)
+		var gb := Rect2(cx - (gw + 80.0) * 0.5 * pulse, y + 240.0, (gw + 80.0) * pulse, 74.0)
+		card.draw_style_box(pill, gb)
+		card.draw_string(f, Vector2(cx - gw * 0.5, y + 293.0), go, HORIZONTAL_ALIGNMENT_LEFT, -1, 44, FlightHud.INK))
+	var t := Timer.new()
+	t.wait_time = 1.0 / 30.0
+	t.autostart = true
+	t.timeout.connect(func() -> void:
+		clock[0] += t.wait_time
+		card.queue_redraw())
+	card.add_child(t)
+	return card
+
+
+# --- what happens ----------------------------------------------------------------------------------------------------
+
+func _on_touched(grade: StringName, points: int, i: int) -> void:
+	var a := world.airports[i]
+	view.touchdown(world.pos + Vector2(0, FlightWorld.WHEELS), grade in [&"hard", &"belly"])
+	hud.stamp(grade, points, a.marks)
+	Audio.play_sfx(&"land")
+	Haptics.land()
+	match grade:
+		&"butter":
+			Audio.play_tuned(&"star", 2)
+			Haptics.success()
+		&"smooth":
+			Audio.play_tuned(&"star", 1)
+		&"hard", &"belly":
+			_shake = maxf(_shake, 0.6)
+
+
+func _on_crashed(at: Vector2, _why: StringName) -> void:
+	view.boom(at)
+	Audio.play_sfx(&"knock_out")
+	Audio.play_sfx(&"heart_break")
+	Haptics.death()
+	_shake = maxf(_shake, 1.0)
+	Fx.rays(view.fx, at, Color(1.0, 0.7, 0.3, 0.9), 14, 360.0, 0.7)
+	if world.planes == 1:
+		Audio.play_sfx(&"last_heart")
+
+
+func _on_won() -> void:
+	phase = &"won"
+	_end_time = 0.0
+	Audio.play_sfx(&"door")
+	Haptics.success()
+	Fx.rays(view.fx, world.pos + Vector2(0, -60), Color(1.0, 0.85, 0.45, 0.9), 16, 420.0, 1.6)
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT] \
+			and phase == &"play" and (not Config.is_debug or Config.is_mobile):
+		pause_game.call_deferred()
+
+
+# --- pause and the end -----------------------------------------------------------------------------------------------
+
+func pause_game() -> void:
+	if _paused or phase != &"play":
+		return
+	_paused = true
+	_touches.clear()
+	world.release()
+	Audio.play_sfx(&"panel_open")
+	_overlay = FlightPause.open(self, resume_game, _go_home)
+	_overlay.z_index = 20
+	hud.visible = false
+
+
+func resume_game() -> void:
+	if not _paused:
+		return
+	_paused = false
+	Audio.play_sfx(&"panel_close")
+	if is_instance_valid(_overlay):
+		_overlay.queue_free()
+	_overlay = null
+	hud.visible = true
+	_acc = 0.0
+
+
+func _show_end() -> void:
+	if _results:
+		return
+	_results = true
+	hud.leave()
+	var news := Save.record_flight_run(world)
+	_overlay = FlightEnd.open(self, world, view, news, _go_home, func() -> void: Nav.go(&"flight"))
+	_overlay.z_index = 20
+
+
+func _go_home() -> void:
+	Nav.go(&"menu")
+
+
+func back() -> void:
+	if _results:
+		_go_home()
+	elif _paused:
+		resume_game()
+	else:
+		pause_game()

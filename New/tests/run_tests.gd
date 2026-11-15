@@ -831,7 +831,7 @@ func _test_save_round_trip() -> void:
 		var v: Variant = a.get(key)
 		match typeof(v):
 			TYPE_BOOL: a.set(key, not v)
-			TYPE_INT: a.set(key, 2 if key in [&"best_stars", &"best_stars_2", &"best_stars_3"] else (1 if key == &"world" else (5 if key == &"goals_mask_3" else v + 7)))
+			TYPE_INT: a.set(key, 2 if key in [&"best_stars", &"best_stars_2", &"best_stars_3", &"best_stars_4"] else (1 if key == &"world" else (5 if key == &"goals_mask_3" else v + 7)))
 			TYPE_FLOAT: a.set(key, 0.375)
 			TYPE_STRING: a.set(key, "fr")
 	var dir := "user://qa_save_round_trip"
@@ -1477,6 +1477,7 @@ func _test_gameplay() -> void:
 	await _folded("what the views read: phases, the landing foreseen, progress in the air", _gp_view_hooks)
 	await _folded("the game screen: dying, home, pausing at any moment", _gp_flow)
 	await _folded("world 3: the bot reaches the Sun Gate, three stars; every leap lands where the gold path said", _gp_star_weave)
+	await _folded("world 4: the pilot lands at every airport, three stars; a novice gets home; a dive crashes", _gp_sky_pilot)
 	if "--quick" not in OS.get_cmdline_user_args():
 		await _folded("the camera shows what the player must see, on every device", _gp_camera)
 
@@ -1546,6 +1547,57 @@ func _gp_star_weave() -> void:
 	_check(differ.is_empty(), "world 3: every leap lands where the gold path said (%d leaps; not: %s)" % [
 			g.stones.size() * 48, differ.slice(0, 5)])
 
+
+
+## World 4, Sky Pilot: its bot flies the route and lands at every airport, three stars, never crashing; a novice
+## (late, missing 40% of its moves, flaring late) still gets home; and a dive into the land is a crash: a racer lost,
+## Panoramic under his chute, then on the runway he last landed on.
+func _gp_sky_pilot() -> void:
+	var w := FlightWorld.load_level("res://assets/level/level4.json")
+	var bot := FlightBot.new(1)
+	w.start()
+	var ticks := 0
+	while w.state == FlightWorld.State.RUNNING and ticks < 60 * 400:
+		bot.act(w)
+		w.step()
+		ticks += 1
+	var graded := w.airports.slice(1).all(func(a: FlightWorld.Airport) -> bool: return a.grade != &"")
+	_check(w.state == FlightWorld.State.WON and w.stars() == 3 and w.crashes == 0 and graded,
+			"world 4: the bot lands at every airport, three stars, no crash (%s, %d stars, %d crashes, %.1f s)" % [
+			FlightWorld.State.keys()[w.state], w.stars(), w.crashes, w.time])
+	var n := FlightWorld.load_level("res://assets/level/level4.json")
+	var novice := FlightBot.new(3, 0.4, 10)
+	n.took_off.connect(func() -> void: novice.roll_dice(n.next_airport()))
+	n.start()
+	novice.roll_dice(1)
+	ticks = 0
+	while n.state == FlightWorld.State.RUNNING and ticks < 60 * 600:
+		novice.act(n)
+		n.step()
+		ticks += 1
+	# a dive into the land
+	var d := FlightWorld.load_level("res://assets/level/level4.json")
+	var pilot := FlightBot.new(1)
+	d.start()
+	ticks = 0
+	while not (d.landings() >= 1 and d.in_air() and d.climb_out <= 0.0 and d.ground_y(d.pos.x) - d.pos.y > 300.0) and ticks < 60 * 120:
+		pilot.act(d)
+		d.step()
+		ticks += 1
+	var chute := false
+	ticks = 0
+	while d.crashes == 0 and ticks < 60 * 20:
+		d.set_hold(false)
+		d.step()
+		ticks += 1
+	chute = d.mode == FlightWorld.Mode.CHUTE
+	while d.mode != FlightWorld.Mode.ROLL and ticks < 60 * 40:
+		d.step()
+		ticks += 1
+	_check(n.state == FlightWorld.State.WON and d.crashes == 1 and d.planes == FlightWorld.PLANES - 1 and chute
+			and d.rolling_on == d.landed_at and d.landed_at == 1,
+			"world 4: a novice gets home (%s, %d racers left); a dive crashes, the chute, back on runway %d" % [
+			FlightWorld.State.keys()[n.state], n.planes, d.rolling_on])
 
 
 ## The camera's limits on every device (tests/capture.gd): through the real game screen, from moments

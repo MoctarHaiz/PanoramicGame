@@ -200,6 +200,8 @@ func _capture(device: String, shot: String) -> void:
 	match shot:
 		_ when Worlds.is_stars() and shot in STAR_SHOTS:
 			await _capture_stars(shot)
+		_ when Worlds.is_sky() and shot in SKY_SHOTS:
+			await _capture_sky(shot)
 		"game", "climb", "hang", "swim" when Worlds.is_moon():  # (world 2: its moments as they come, the bot playing on)
 			if shot == "game" and _moments.has("game"):
 				var m: World = _moments["game"]
@@ -491,6 +493,68 @@ func _capture_stars(shot: String) -> void:
 			w.leap()
 			await _wait_for(func() -> bool: return g._results, 8.0)
 			await _wait(5.2)
+
+
+## (world 4, Sky Pilot) its shots: the start card; "game", cruising with a fighter close; "approach", low on the way in
+## to the second airport, its runway ahead; "storm", inside a storm's rough air; "trouble", a problem on board (the
+## fire, the leak, the gear or the engine); "crash", a beat after the racer came down, Panoramic under his chute;
+## "pause"; "home", the logbook of a won run; "gameover", the logbook of a lost one.
+const SKY_SHOTS := ["start", "game", "approach", "storm", "trouble", "crash", "pause", "home", "gameover", "card"]
+
+
+func _capture_sky(shot: String) -> void:
+	Save.best_progress_4 = 0.0
+	Save.best_score_4 = 0
+	Nav.go(&"flight", {})
+	await get_tree().process_frame
+	var g: Node = Nav.current
+	if shot == "start":
+		await _wait(1.0)
+		return
+	g.autopilot = FlightBot.new(7)
+	var w: FlightWorld = g.world
+	match shot:
+		"game", "card":  # ("card": the menu's world card, tools/art/world_cards.py: no HUD)
+			if shot == "card":
+				g.hud.visible = false
+			await _wait_for(func() -> bool: return w.jets.any(func(j: FlightWorld.Jet) -> bool:
+					return j.on and j.kind in [&"fighter", &"delta"] and j.at.x > w.pos.x + 150.0 \
+					and j.at.x < w.pos.x + 900.0), 60.0)
+		"approach":
+			await _wait_for(func() -> bool: return w.next_airport() == 1 and w.in_air() \
+					and w.airports[1].x0 - w.pos.x < 1100.0 and w.airports[1].x0 - w.pos.x > 500.0, 90.0)
+		"storm":
+			await _wait_for(func() -> bool: return w.storms.any(func(s: FlightWorld.Storm) -> bool:
+					return s.rough_has(w.pos) and absf(s.at.x - w.pos.x) < 300.0), 120.0)
+		"trouble":
+			await _wait_for(func() -> bool: return w.fire > 0.5 or (w.leak and w.fuel < 70.0) or w.gear_stuck \
+					or w.engine_out, 150.0)
+			await _wait(1.1)
+		"crash":
+			await _wait_for(func() -> bool: return w.landings() >= 1 and w.in_air() and w.climb_out <= 0.0 \
+					and w.ground_y(w.pos.x) - w.pos.y > 300.0, 90.0)
+			g.autopilot = null
+			w.set_hold(false)
+			await _wait_for(func() -> bool: return w.mode == FlightWorld.Mode.CHUTE, 10.0)
+			await _wait(1.1)
+		"pause":
+			await _wait(5.0)
+			g.pause_game()
+			await _wait(0.8)
+		"home":
+			Engine.time_scale = 4.0
+			await _wait_for(func() -> bool: return w.state in [FlightWorld.State.WON, FlightWorld.State.DEAD], 500.0)
+			Engine.time_scale = 1.0
+			await _wait_for(func() -> bool: return g._results, 8.0)
+			await _wait(3.4)
+		"gameover":
+			await _wait_for(func() -> bool: return w.landings() >= 2 and w.in_air() and w.climb_out <= 0.0 \
+					and w.ground_y(w.pos.x) - w.pos.y > 300.0, 120.0)
+			g.autopilot = null
+			w.planes = 1
+			w.set_hold(false)
+			await _wait_for(func() -> bool: return g._results, 12.0)
+			await _wait(3.4)
 
 
 func _start_game(moment: String) -> void:

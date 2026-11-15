@@ -6,12 +6,16 @@ extends RefCounted
 ## A picture a world's folder has not got is world 1's (art()): world 2 is drawn over world 1's layout, file by file.
 ##   savanna  the savanna at sunset (assets/art/world, assets/level/level.txt)
 ##   moon     the Moon Kingdom: the same land after dark, moonlit ruins, glowing runes (assets/art/world2, level2.txt)
+##   stars    the Star Weave: his own rules and screen (OrbitWorld; assets/art/world3, level3.json)
+##   sky      Sky Pilot: he flies his racer from airport to airport (FlightWorld; assets/art/world4, level4.json)
 
 const LIST: Array[Dictionary] = [
 	{id = &"savanna", title = "WORLD_SAVANNA", level = "res://assets/level/level.txt", art = "res://assets/art/world/"},
 	{id = &"moon", title = "WORLD_MOON", level = "res://assets/level/level2.txt", art = "res://assets/art/world2/"},
 	{id = &"stars", title = "WORLD_STARS", level = "res://assets/level/level3.json", art = "res://assets/art/world3/",
 			screen = &"orbit"},
+	{id = &"sky", title = "WORLD_SKY", level = "res://assets/level/level4.json", art = "res://assets/art/world4/",
+			screen = &"flight"},
 ]
 
 ## The world being played (Save.world: the menu's choice).
@@ -34,6 +38,11 @@ static func is_stars() -> bool:
 ## The screen the chosen world is played on (Nav).
 static func screen() -> StringName:
 	return LIST[current].get("screen", &"game")
+
+
+## (world 4) Sky Pilot: its own rules and screen (FlightWorld, the flight screen).
+static func is_sky() -> bool:
+	return LIST[current].id == &"sky"
 
 
 static func is_moon() -> bool:

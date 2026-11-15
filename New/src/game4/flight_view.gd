@@ -1,0 +1,874 @@
+class_name FlightView
+extends Node2D
+## World 4's picture (FlightWorld), in the level's units (the screen 640 tall at zoom 1, y down), drawn between the
+## rules' ticks (alpha). Back to front:
+## - far: the far mountains (Kilimanjaro's snows, a table mountain, peaks) on a hazy plain, at a small share of the
+##   camera's moves; hills: a hazy ridge nearer; clouds behind: cumulus at their own depth;
+## - the storms' dark bodies, their rain and their bolts;
+## - the land: one slab with an inked top, savanna gold low, rock grey-violet high, a band of grass, strata and bushes;
+##   on it the props (acacias, baobabs, termite mounds, kopjes, giraffes, villages), the radio masts (red and white
+##   lattice, a red light blinking on top), the wrecks smoking;
+## - the airports: buildings by kind (a control tower, a radar mast with its dish turning, hangars, a fuel truck that
+##   drives to him while he rolls, parked jets at the air base, bunting at home), a windsock, the runway (asphalt,
+##   piano keys, a dashed centre line, the touchdown marks, edge lights), its approach lights (the "rabbit" running in)
+##   and its PAPI (four lights: white over red on the glide path, all white too high, all red too low);
+## - the Red Bobs, the vultures flapping, the jets (contrails), the cargo plane, the helicopter;
+## - the way in: the glide path dotted down to the touchdown marks, the marks lit; with the engine out, where his
+##   glide meets the land;
+## - his racer (its shadow on the land under it), its exhaust, its fire and smoke, a leak's spray; his parachute;
+##   a crash's fireball and wreck;
+## - clouds in front, at more than the camera's moves.
+
+const DIR := "res://assets/art/world4/"
+const INK := Color("21140e")
+const PLANE_K := 0.68  ## the racer's art drawn at this scale (its 400 px: ~270 units)
+const FLY_PIVOT := Vector2(207.0, 98.0)  ## px in its "fly" art: the racer's middle (FlightWorld.pos)
+const GEAR_PIVOT := Vector2(200.0, 102.0)
+const BOB_R := 30.0
+const INK_RING: Array[Vector2] = [Vector2(1, 0), Vector2(0.7, 0.7), Vector2(0, 1), Vector2(-0.7, 0.7), Vector2(-1, 0),
+		Vector2(-0.7, -0.7), Vector2(0, -1), Vector2(0.7, -0.7)]
+const SAVANNA := Color("c9a24e")
+const SAVANNA_DEEP := Color("9a6a32")
+const GRASS := Color("b7b14a")
+const ROCK := Color("9a8a9a")
+const ROCK_DEEP := Color("6a5a70")
+const SOIL := Color("7a4a2a")
+const HAZE := Color("c6cfdc")
+const ASPHALT := Color("4a4a52")
+const GRADE_TONES := {&"butter": Color("ffd84a"), &"smooth": Color("7fe07a"), &"firm": Color("ffab3a"),
+		&"hard": Color("ff5a3a"), &"belly": Color("ff5a3a")}
+
+var world: FlightWorld
+var alpha := 1.0
+var phase := &"ready"
+var cam := Vector2.ZERO  ## the camera's middle (the screen sets it)
+var view_rect := Rect2()  ## what the screen shows, in level units
+var fx := Node2D.new()
+
+var _clock := 0.0
+var _tex := {}  # sheet -> Texture2D
+var _reg := {}  # piece -> [sheet, Rect2]
+var _bob_tex: Texture2D
+var _bob_px := 128.0
+var _layers := {}  # name -> [Node2D, parallax share]
+var _puffs: Array = []  # [at, vel, age, life, r0, r1, colour, light]
+var _puff_clock := 0.0
+var _boom := Vector2.INF  # the last crash's fireball
+var _boom_age := 10.0
+var _bolt := PackedVector2Array()  # the last bolt's zigzag
+var _bolt_age := 10.0
+var _bolt_storm: FlightWorld.Storm
+var _truck_x := INF  # the fuel truck driving to him (x), its airport
+var _truck_ap := -1
+var _far_seeds: Array = []
+var _cloud_seeds: Array = []
+var _front_seeds: Array = []
+
+
+func setup(w: FlightWorld) -> void:
+	world = w
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	for sheet in ["plane", "jets", "airport", "props", "clouds", "far"]:
+		_tex[sheet] = load(DIR + sheet + ".png")
+		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + sheet + ".json"))
+		for piece: String in d:
+			var r: Array = d[piece].region
+			_reg[StringName(piece)] = [sheet, Rect2(r[0], r[1], r[2], r[3])]
+	BobView.load_art()
+	_bob_tex = BobView._sheet
+	_bob_px = BobView._frame_px
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 404
+	var x := -6000.0
+	while x < world.end_x + 6000.0:  # the far mountains (their own units: the far layer moves 0.12 of the camera)
+		_far_seeds.append([x, [&"volcano", &"table", &"peaks", &"range", &"peaks", &"range"][rng.randi() % 6], rng.randf_range(1.9, 2.6)])
+		x += rng.randf_range(900.0, 1500.0)
+	x = -4000.0
+	while x < world.end_x + 8000.0:  # clouds behind (0.6 of the camera)
+		_cloud_seeds.append([x, rng.randf_range(-1600.0, -520.0), [&"cumulus", &"puff", &"bank", &"towering", &"puff"][rng.randi() % 5],
+				rng.randf_range(0.8, 1.4)])
+		x += rng.randf_range(700.0, 1500.0)
+	x = -2000.0
+	while x < world.end_x + 12000.0:  # wisps in front (1.25)
+		_front_seeds.append([x, rng.randf_range(-2600.0, -1100.0), [&"puff", &"bank", &"cumulus"][rng.randi() % 3], rng.randf_range(1.2, 1.9)])
+		x += rng.randf_range(2600.0, 5200.0)
+	for spec: Array in [[&"far", 0.12], [&"hills", 0.4], [&"clouds", 0.6], [&"sky", 1.0], [&"land", 1.0], [&"air", 1.0]]:
+		var n := Node2D.new()
+		n.name = String(spec[0]).capitalize()
+		add_child(n)
+		_layers[spec[0]] = [n, spec[1]]
+	(_layers[&"far"][0] as Node2D).draw.connect(_draw_far)
+	(_layers[&"hills"][0] as Node2D).draw.connect(_draw_hills)
+	(_layers[&"clouds"][0] as Node2D).draw.connect(_draw_clouds_back)
+	(_layers[&"sky"][0] as Node2D).draw.connect(_draw_storms)
+	(_layers[&"land"][0] as Node2D).draw.connect(_draw_land)
+	(_layers[&"air"][0] as Node2D).draw.connect(_draw_air)
+	fx.name = &"Fx"
+	add_child(fx)
+	var front := Node2D.new()
+	front.name = &"Front"
+	add_child(front)
+	_layers[&"front"] = [front, 1.25]
+	front.draw.connect(_draw_front)
+
+
+## Each frame: the layers follow the camera at their shares, the effects age, all redrawn.
+func update(delta: float) -> void:
+	_clock += delta
+	for k: StringName in _layers:
+		var n: Node2D = _layers[k][0]
+		n.position = cam * (1.0 - float(_layers[k][1]))
+		n.queue_redraw()
+	_age_puffs(delta)
+	_boom_age += delta
+	_bolt_age += delta
+	_drive_truck(delta)
+
+
+# --- helpers ---------------------------------------------------------------------------------------------------------
+
+## A piece of art at `at`, its `pivot` (a share of its size) there, scaled, turned, mirrored, tinted.
+func _piece(ci: CanvasItem, name: StringName, at: Vector2, k: float, pivot := Vector2(0.5, 1.0), turn := 0.0,
+		flip := false, tint := Color.WHITE) -> void:
+	var r: Array = _reg[name]
+	var region: Rect2 = r[1]
+	var size := region.size
+	ci.draw_set_transform(at, turn, Vector2(-k if flip else k, k))
+	ci.draw_texture_rect_region(_tex[r[0]], Rect2(-pivot * size, size), region, tint)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The same, inked: its silhouette first in ink a few units wider all round (the traffic's art is drawn thin; the
+## racer's is inked), then it.
+func _inked(ci: CanvasItem, name: StringName, at: Vector2, k: float, pivot := Vector2(0.5, 1.0), w := 6.0) -> void:
+	var r: Array = _reg[name]
+	var region: Rect2 = r[1]
+	var size := region.size
+	var tex: Texture2D = _tex[r[0]]
+	for d in INK_RING:
+		ci.draw_set_transform(at + d * w, 0.0, Vector2(k, k))
+		ci.draw_texture_rect_region(tex, Rect2(-pivot * size, size), region, Color(0.02, 0.0, 0.0))
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_piece(ci, name, at, k, pivot)
+
+
+func size_of(name: StringName) -> Vector2:
+	return (_reg[name][1] as Rect2).size
+
+
+## What a layer at share f shows (its own units).
+func _seen(f: float, grow := 400.0) -> Rect2:
+	var r := view_rect
+	r.position += -cam * (1.0 - f)
+	return r.grow(grow)
+
+
+func plane_at() -> Vector2:
+	return world.prev_pos.lerp(world.pos, alpha)
+
+
+func plane_pitch() -> float:
+	return lerp_angle(world.prev_pitch, world.pitch, alpha)
+
+
+# --- the far layers --------------------------------------------------------------------------------------------------
+
+func _draw_far() -> void:
+	var ci: Node2D = _layers[&"far"][0]
+	var seen := _seen(0.12, 1800.0)
+	var base := 250.0
+	for s: Array in _far_seeds:
+		var k: float = s[2]
+		var w := size_of(s[1]).x * k
+		if float(s[0]) + w * 0.5 < seen.position.x or float(s[0]) - w * 0.5 > seen.end.x:
+			continue
+		_piece(ci, s[1], Vector2(s[0], base + 8.0), k, Vector2(0.5, 1.0), 0.0, false, Color(0.92, 0.94, 1.0))
+	# the plain under them: one ground going away, hazy at the mountains' feet, warmer gold toward him, its far
+	# acacias smaller and paler the farther
+	var l := seen.position.x
+	var r := seen.end.x
+	var rows := [[base, Color("d9cdb0")], [base + 260.0, Color("d3c095")], [base + 900.0, Color("c9ad74")], [base + 6000.0, Color("bf9f60")]]
+	for k in rows.size() - 1:
+		var y0: float = rows[k][0]
+		var y1: float = rows[k + 1][0]
+		ci.draw_polygon(PackedVector2Array([Vector2(l, y0), Vector2(r, y0), Vector2(r, y1), Vector2(l, y1)]),
+				PackedColorArray([rows[k][1], rows[k][1], rows[k + 1][1], rows[k + 1][1]]))
+	var x := floorf(l / 230.0) * 230.0
+	while x < r:
+		var h := fposmod(x * 0.731, 5.0)
+		if h < 1.4:
+			var d := fposmod(x * 0.377, 1.0)  # its distance: 0 at the mountains' feet
+			_far_acacia(ci, Vector2(x + h * 60.0, base + 20.0 + d * d * 520.0), 0.35 + 0.9 * d, Color("b9a77c").lerp(Color("9a8650"), d))
+		x += 230.0
+
+
+func _hill_y(x: float) -> float:
+	return 120.0 - 150.0 * (0.5 + 0.5 * sin(x / 1900.0)) - 90.0 * (0.5 + 0.5 * sin(x / 730.0 + 1.3)) - 30.0 * sin(x / 310.0)
+
+
+## The savanna's far hills: gold a step lighter and hazier than the land in front, in bands that come darker toward
+## him, each a value step (its fields, its long grass); flat-topped acacias on its ridge; in the nearer bands the
+## savanna's own things small with distance (acacias, giraffes, termite mounds, kopjes, each on its shadow) and tufts
+## of grass along the bands' edges, bigger the nearer: one ground going away, not a beige wall.
+func _draw_hills() -> void:
+	var ci: Node2D = _layers[&"hills"][0]
+	var seen := _seen(0.4, 600.0)
+	var x0 := floorf(seen.position.x / 160.0) * 160.0
+	var tones := [Color("dcc98a"), Color("cfb776"), Color("c1a463"), Color("af9152")]
+	var drops := [0.0, 70.0, 170.0, 320.0]
+	var ridge := PackedVector2Array()
+	var edges: Array[PackedVector2Array] = []
+	for b in tones.size():
+		var pts := PackedVector2Array()
+		var x := x0
+		while x <= seen.end.x + 160.0:
+			var dy: float = drops[b] + (18.0 * sin(x / 520.0 + b * 1.7) if b > 0 else 0.0)
+			pts.append(Vector2(x, _hill_y(x) + dy * (1.0 + 0.25 * b)))
+			x += 160.0
+		if b == 0:
+			ridge = pts
+		edges.append(pts)
+		var poly := pts.duplicate()
+		poly.append(Vector2(pts[pts.size() - 1].x, 6000.0))
+		poly.append(Vector2(pts[0].x, 6000.0))
+		ci.draw_colored_polygon(poly, tones[b])
+		if b > 0:
+			ci.draw_polyline(pts, Color(0.45, 0.33, 0.15, 0.3), 3.0, true)
+	ci.draw_polyline(ridge, Color("8f7a46"), 3.5, true)
+	# painted patches of darker, greener grass and loose tufts scattered in each band, bigger toward him
+	for b in range(1, edges.size()):
+		var e := edges[b]
+		var band := (tones[b] as Color)
+		var patch := band.lerp(Color("97904e"), 0.35)
+		var tuft := band.darkened(0.3)
+		var depth := 60.0 + 70.0 * b
+		for i in e.size() - 1:
+			var h := fposmod(e[i].x * 0.0731 + b * 0.37, 1.0)
+			var h2 := fposmod(e[i].x * 0.1193 + b * 0.61, 1.0)
+			if h < 0.55:
+				var at := e[i].lerp(e[i + 1], h2) + Vector2(0, 20.0 + depth * h)
+				ci.draw_set_transform(at, 0.0, Vector2(1.0, 0.16))
+				ci.draw_circle(Vector2.ZERO, (70.0 + 140.0 * h2) * (0.7 + 0.25 * b), Color(patch, 0.55))
+				ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			for q in 2:
+				var u := fposmod(h * 3.7 + q * 0.43 + h2, 1.0)
+				if u > 0.6:
+					continue
+				var d := fposmod(h2 * 5.3 + q * 0.29, 1.0)
+				var at := e[i].lerp(e[i + 1], fposmod(u * 1.7 + q * 0.5, 1.0)) + Vector2(0, 6.0 + depth * d)
+				var t := (0.7 + 0.5 * b) * (0.7 + 0.6 * d)
+				for blade in 4:
+					var lean := -6.0 + blade * 4.0 + 2.0 * sin(at.x)
+					ci.draw_line(at, at + Vector2(lean, -10.0 - 4.0 * (blade % 2)) * t, Color(tuft, 0.8), 1.8 * t)
+	# acacias: on the ridge, a few down in the bands, the nearer ones bigger
+	for p in ridge:
+		var h := fposmod(p.x * 0.37, 7.0)
+		if h < 1.6:
+			_far_acacia(ci, p + Vector2(h * 30.0, 2.0), 0.8 + 0.25 * h, Color("8a8048"))
+		var g := fposmod(p.x * 0.53 + 2.0, 9.0)
+		if g < 1.2:
+			_far_acacia(ci, p + Vector2(40.0, 140.0 + g * 60.0), 1.1 + 0.3 * g, Color("7e7440"))
+	# the savanna's things in the nearer bands, small with distance, each on its shadow
+	for b in [2, 3]:
+		var e := edges[b]
+		var k := 0.2 if b == 2 else 0.3
+		var tint := Color(0.9, 0.88, 0.84) if b == 2 else Color(0.97, 0.95, 0.92)
+		for i in e.size() - 1:
+			var h := fposmod(e[i].x * 0.271 + b * 3.1, 11.0)
+			if h > 3.0:
+				continue
+			var kind: StringName = [&"acacia", &"giraffe", &"termites", &"kopje"][int(fposmod(e[i].x * 0.013 + b, 4.0))]
+			var at := e[i].lerp(e[i + 1], 0.5) + Vector2(0, 26.0 + 40.0 * (b - 2) + h * 14.0)
+			var w := size_of(kind).x * k
+			ci.draw_set_transform(at + Vector2(0, -2.0), 0.0, Vector2(1.0, 0.16))
+			ci.draw_circle(Vector2.ZERO, w * 0.45, Color((tones[b] as Color).darkened(0.3), 0.7))
+			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			_piece(ci, kind, at, k, Vector2(0.5, 0.97), 0.0, h > 1.5, tint)
+
+
+func _far_acacia(ci: CanvasItem, at: Vector2, k: float, col: Color) -> void:
+	ci.draw_line(at, at + Vector2(-3.0, -24.0) * k, col, 3.5 * k)
+	ci.draw_line(at + Vector2(-2.0, -14.0) * k, at + Vector2(9.0, -24.0) * k, col, 2.5 * k)
+	var crown := PackedVector2Array()
+	for a in 14:
+		var t := TAU * a / 14.0
+		crown.append(at + Vector2(2.0 + 30.0 * cos(t), -30.0 + 7.5 * sin(t) - (3.0 if sin(t) < 0.0 else 0.0)) * k)
+	ci.draw_colored_polygon(crown, col)
+
+
+func _draw_clouds_back() -> void:
+	var ci: Node2D = _layers[&"clouds"][0]
+	var seen := _seen(0.6, 900.0)
+	for s: Array in _cloud_seeds:
+		var x := float(s[0]) - _clock * 14.0  # (a slow drift)
+		if x < seen.position.x or x > seen.end.x:
+			continue
+		_piece(ci, s[2], Vector2(x, s[1]), s[3], Vector2(0.5, 0.5), 0.0, false, Color(1, 1, 1, 0.82))
+
+
+func _draw_front() -> void:
+	var ci: Node2D = _layers[&"front"][0]
+	var seen := _seen(1.25, 1200.0)
+	for s: Array in _front_seeds:
+		var x := float(s[0])
+		if x < seen.position.x or x > seen.end.x:
+			continue
+		# never a veil over him: a wisp that crosses him thins out round him
+		var half := size_of(s[2]) * float(s[3]) * 0.5
+		var off := Vector2(x, s[1]) - cam * 0.25 - plane_at()
+		var e := maxf(absf(off.x) / (half.x + 260.0), absf(off.y) / (half.y + 160.0))
+		var a := 0.42 * clampf((e - 0.8) / 0.7, 0.0, 1.0)
+		_piece(ci, s[2], Vector2(x, s[1]), s[3], Vector2(0.5, 0.5), 0.0, false, Color(1, 1, 1, a))
+
+
+# --- the storms ------------------------------------------------------------------------------------------------------
+
+func _draw_storms() -> void:
+	var ci: Node2D = _layers[&"sky"][0]
+	var seen := view_rect.grow(1200.0)
+	for s in world.storms:
+		if s.at.x + s.w < seen.position.x or s.at.x - s.w > seen.end.x:
+			continue
+		var g := world.ground_y(s.at.x)
+		var bottom := s.at.y + 200.0
+		# the shade under it and its rain, slanting, falling
+		var half := s.w * 0.4
+		var shade := Color(0.16, 0.18, 0.3, 0.14)
+		var clear := Color(shade, 0.0)
+		var xs := [s.at.x - half * 1.1, s.at.x - half * 0.5, s.at.x + half * 0.5, s.at.x + half * 1.1]
+		for c in 3:  # (soft at its sides and at the land: no ruled edge)
+			var e0: Color = clear if c == 0 else shade
+			var e1: Color = clear if c == 2 else shade
+			ci.draw_polygon(PackedVector2Array([Vector2(xs[c], bottom), Vector2(xs[c + 1], bottom), Vector2(xs[c + 1], g),
+					Vector2(xs[c], g)]), PackedColorArray([e0, e1, Color(e1, e1.a * 0.4), Color(e0, e0.a * 0.4)]))
+		var n := int(half * 2.0 / 46.0)
+		for k in n:
+			var rx := s.at.x - half + k * 46.0 + fposmod(k * 37.0, 23.0)
+			var fall := fposmod(_clock * 900.0 + k * 131.0, 260.0)
+			var y := bottom + fall
+			while y < g:
+				ci.draw_line(Vector2(rx - (y - bottom) * 0.12, y), Vector2(rx - (y - bottom) * 0.12 - 9.0, y + 48.0), Color(0.75, 0.8, 0.95, 0.42), 3.0)
+				y += 260.0
+		var k := s.w * 1.05 / size_of(&"storm").x
+		var lit := 1.0 + 0.8 * maxf(0.0, 1.0 - s.flash / 0.18)
+		_piece(ci, &"storm", s.at + Vector2(0, -40.0), k, Vector2(0.5, 0.55), 0.0, false, Color(0.54 * lit, 0.57 * lit, 0.7 * lit))
+		# its charge round him: crackles while he is in its dark body
+		if s.charge > 0.05 and world.in_air():
+			var p := plane_at()
+			for j in 5:
+				var a := _clock * 9.0 + j * 1.3
+				var c := p + Vector2.from_angle(a) * (110.0 + 30.0 * sin(_clock * 23.0 + j))
+				ci.draw_polyline(PackedVector2Array([c, c + Vector2(14, -18), c + Vector2(4, -26), c + Vector2(20, -46)]),
+						Color(0.75, 0.9, 1.0, minf(1.0, s.charge * 2.0)), 4.0)
+	# the last bolt
+	if _bolt_age < 0.28 and _bolt.size() > 1:
+		var a := 1.0 - _bolt_age / 0.28
+		ci.draw_polyline(_bolt, Color(0.55, 0.7, 1.0, 0.45 * a), 26.0)
+		ci.draw_polyline(_bolt, Color(1, 1, 1, a), 8.0)
+
+
+## A bolt from the storm's body down to the land, or to him.
+func bolt(s: FlightWorld.Storm, at_him: bool) -> void:
+	_bolt_age = 0.0
+	_bolt_storm = s
+	var top := Vector2(s.bolt_x, s.at.y + 120.0)
+	var end := plane_at() if at_him else Vector2(s.bolt_x + randf_range(-80, 80), world.ground_y(s.bolt_x))
+	_bolt = PackedVector2Array([top])
+	var n := 9
+	for k in range(1, n):
+		var p := top.lerp(end, float(k) / n)
+		_bolt.append(p + Vector2(randf_range(-55, 55), randf_range(-20, 20)))
+	_bolt.append(end)
+
+
+# --- the land --------------------------------------------------------------------------------------------------------
+
+func _draw_land() -> void:
+	var ci: Node2D = _layers[&"land"][0]
+	var seen := view_rect.grow(700.0)
+	var x0 := maxf(seen.position.x, world.ground_x0)
+	var x1 := minf(seen.end.x, world.ground_x0 + (world.ground.size() - 1) * world.ground_step)
+	var step := world.ground_step
+	var top := PackedVector2Array()
+	var x := floorf(x0 / step) * step
+	while x <= x1 + step:
+		top.append(Vector2(x, world.ground_y(x)))
+		x += step
+	if top.size() < 2:
+		return
+	# the slab: per point a colour by height (savanna low, rock high), darker down
+	var bottom := seen.end.y + 800.0
+	var pts := PackedVector2Array()
+	var cols := PackedColorArray()
+	for p in top:
+		var hi := clampf((-p.y - 250.0) / 700.0, 0.0, 1.0)
+		pts.append(p)
+		cols.append(SAVANNA.lerp(ROCK, hi))
+	for k in range(top.size() - 1, -1, -1):
+		var p := top[k]
+		var hi := clampf((-p.y - 250.0) / 700.0, 0.0, 1.0)
+		pts.append(Vector2(p.x, maxf(bottom, p.y + 400.0)))
+		cols.append(SOIL.lerp(ROCK_DEEP, hi))
+	ci.draw_polygon(pts, cols)
+	# strata: soft darker lines under the top
+	for depth: float in [70.0, 170.0, 300.0]:
+		var line := PackedVector2Array()
+		for p in top:
+			line.append(p + Vector2(0, depth + 16.0 * sin(p.x / 400.0 + depth)))
+		ci.draw_polyline(line, Color(0.25, 0.12, 0.05, 0.16), 6.0)
+	# the grass band and bushes along the top
+	var band := PackedVector2Array()
+	for p in top:
+		band.append(p + Vector2(0, 16.0))
+	ci.draw_polyline(band, Color(GRASS, 0.9), 26.0)
+	for p in top:
+		var h := fposmod(p.x * 0.618, 3.0)
+		if h < 1.0 and world.airport_at(p.x) < 0:
+			var bp := p + Vector2(h * 40.0, 4.0)
+			ci.draw_circle(bp, 14.0 + 8.0 * h, Color("6f7a2c"))
+			ci.draw_circle(bp + Vector2(10, -6), 10.0 + 5.0 * h, Color("8a9338"))
+	ci.draw_polyline(top, INK, 6.0, true)
+	# the props on the land
+	for pr: Array in world.props:
+		var px := float(pr[0])
+		if px < seen.position.x or px > seen.end.x:
+			continue
+		var kind := StringName(pr[1])
+		var k := {&"acacia": 0.95, &"baobab": 0.9, &"termites": 0.62, &"kopje": 0.8, &"giraffe": 0.85, &"village": 0.85}.get(kind, 0.8) as float
+		_piece(ci, kind, Vector2(px, float(pr[2]) + 10.0), k, Vector2(0.5, 1.0), 0.0, fposmod(px, 2.0) < 1.0)
+	for i in world.airports.size():
+		var a := world.airports[i]
+		if a.x1 + 1600.0 < seen.position.x or a.x0 - 4600.0 > seen.end.x:
+			continue
+		_draw_airport(ci, i, a)
+	for m: Array in world.masts:
+		if absf(float(m[0]) - cam.x) < view_rect.size.x:
+			_draw_mast(ci, float(m[0]), float(m[1]), float(m[2]))
+	for wr: Array in world.wrecks:
+		var wx := float(wr[0])
+		if wx < seen.position.x or wx > seen.end.x:
+			continue
+		var kind := StringName(wr[1])
+		_piece(ci, kind, Vector2(wx, float(wr[2]) + 14.0), 0.7, Vector2(0.5, 1.0))
+		_smoke_column(ci, Vector2(wx + 20.0, float(wr[2]) - 40.0), 0.7)
+	# his own wreck, a while
+	if world.time - world.wreck_time < 40.0 and world.crashes > 0:
+		_piece(ci, &"wreck", world.wreck + Vector2(0, 16.0), PLANE_K, Vector2(0.5, 1.0))
+		_smoke_column(ci, world.wreck + Vector2(40.0, -30.0), 1.0)
+		if world.time - world.wreck_time < 6.0:
+			_flames(ci, world.wreck + Vector2(60.0, -20.0), 1.4)
+
+
+func _smoke_column(ci: CanvasItem, at: Vector2, k: float) -> void:
+	for j in 6:
+		var u := fposmod(_clock * 0.22 + j / 6.0, 1.0)
+		var p := at + Vector2(40.0 * u * u * k + sin(_clock + j) * 8.0, -360.0 * u * k)
+		ci.draw_circle(p, (16.0 + 46.0 * u) * k, Color(0.3, 0.28, 0.3, 0.42 * (1.0 - u)))
+
+
+func _flames(ci: CanvasItem, at: Vector2, k: float) -> void:
+	# tongues streaming back over him in the wind, inked: red round orange round a yellow core
+	var tongues := []
+	for j in 5:
+		var f := 0.75 + 0.25 * sin(_clock * 29.0 + j * 2.1)
+		var base := at + Vector2((j - 2.0) * 12.0 * k, 0)
+		var h := (62.0 + 26.0 * float(j % 2) - 8.0 * absf(j - 2.0)) * f * k
+		var tip := base + Vector2(-h * 0.85, -h * 0.55 + sin(_clock * 13.0 + j) * 9.0 * k)
+		tongues.append([base, tip])
+	for layer: Array in [[INK, 1.35], [Color("d8341f"), 1.0], [Color("ff8a1e"), 0.68], [Color("ffd84a"), 0.36]]:
+		for t: Array in tongues:
+			var base: Vector2 = t[0]
+			var tip: Vector2 = base.lerp(t[1], 0.35 + 0.65 * float(layer[1]) / 1.35)
+			var w := 15.0 * k * float(layer[1])
+			var side := (tip - base).orthogonal().normalized() * w
+			ci.draw_colored_polygon(PackedVector2Array([base + side, tip, base - side]), layer[0])
+			ci.draw_circle(base, w, layer[0])
+
+
+func _draw_mast(ci: CanvasItem, x: float, h: float, g: float) -> void:
+	var top := g - h
+	var half := 30.0
+	var red := Color("d8341f")
+	var white := Color("f2ece0")
+	var bands := 6
+	for b in bands:  # the lattice, red and white bands
+		var y0 := g - h * b / bands
+		var y1 := g - h * (b + 1) / bands
+		var w0 := half * (1.0 - 0.75 * b / bands)
+		var w1 := half * (1.0 - 0.75 * (b + 1) / bands)
+		var c := red if b % 2 == 0 else white
+		ci.draw_line(Vector2(x - w0, y0), Vector2(x - w1, y1), INK, 9.0)
+		ci.draw_line(Vector2(x + w0, y0), Vector2(x + w1, y1), INK, 9.0)
+		ci.draw_line(Vector2(x - w0, y0), Vector2(x - w1, y1), c, 5.0)
+		ci.draw_line(Vector2(x + w0, y0), Vector2(x + w1, y1), c, 5.0)
+		ci.draw_line(Vector2(x - w0, y0), Vector2(x + w1, y1), c, 3.0)
+		ci.draw_line(Vector2(x + w0, y0), Vector2(x - w1, y1), c, 3.0)
+		ci.draw_line(Vector2(x - w1, y1), Vector2(x + w1, y1), INK, 3.0)
+	ci.draw_line(Vector2(x, top), Vector2(x, top - 40.0), INK, 4.0)
+	var on := fposmod(_clock, 1.2) < 0.6
+	ci.draw_circle(Vector2(x, top - 44.0), 9.0, INK)
+	ci.draw_circle(Vector2(x, top - 44.0), 6.5, Color(1.0, 0.25, 0.15) if on else Color(0.45, 0.1, 0.08))
+	if on:
+		ci.draw_circle(Vector2(x, top - 44.0), 22.0, Color(1.0, 0.3, 0.2, 0.25))
+
+
+# --- the airports ----------------------------------------------------------------------------------------------------
+
+func _draw_airport(ci: CanvasItem, i: int, a: FlightWorld.Airport) -> void:
+	var y := a.y
+	var len := a.x1 - a.x0
+	var by := y - 2.0  # the buildings' feet (behind the runway)
+	match a.kind:
+		&"strip":
+			_radar(ci, Vector2(a.x0 - 10.0, by), 0.6)
+			_piece(ci, &"tower", Vector2(a.x0 + 170.0, by), 0.7)
+			_piece(ci, &"hangar", Vector2(a.x0 + len * 0.72, by), 0.6)
+			_windsock(ci, Vector2(a.x0 + len * 0.45, by))
+		&"city":
+			_piece(ci, &"hangar", Vector2(a.x0 + len * 0.25, by), 0.75)
+			_piece(ci, &"tower", Vector2(a.x0 + len * 0.55, by), 0.9)
+			_radar(ci, Vector2(a.x0 + len * 0.8, by), 0.75)
+			_windsock(ci, Vector2(a.x0 + len * 0.95, by))
+		&"plateau":
+			_piece(ci, &"hangar", Vector2(a.x0 + len * 0.6, by), 0.55)
+			_piece(ci, &"dish", Vector2(a.x0 + len * 0.86, by), 0.55)
+			_windsock(ci, Vector2(a.x0 + len * 0.4, by))
+		&"base":
+			_piece(ci, &"hangar", Vector2(a.x0 + len * 0.2, by), 0.75)
+			_piece(ci, &"hangar", Vector2(a.x0 + len * 0.42, by), 0.75)
+			_piece(ci, &"fighter", Vector2(a.x0 + len * 0.6, by - 6.0), 0.55, Vector2(0.5, 1.0), 0.0, true)
+			_piece(ci, &"delta", Vector2(a.x0 + len * 0.72, by - 6.0), 0.5, Vector2(0.5, 1.0), 0.0, true)
+			_piece(ci, &"tower", Vector2(a.x0 + len * 0.84, by), 0.8)
+			_radar(ci, Vector2(a.x0 + len * 0.96, by), 0.8)
+		&"field":
+			_piece(ci, &"hangar", Vector2(a.x0 + len * 0.6, by), 0.65)
+			_piece(ci, &"dish", Vector2(a.x0 + len * 0.82, by), 0.5)
+			_windsock(ci, Vector2(a.x0 + len * 0.35, by))
+		&"home":
+			_piece(ci, &"hangar", Vector2(a.x0 + len * 0.18, by), 0.8)
+			_piece(ci, &"tower", Vector2(a.x0 + len * 0.48, by), 1.0)
+			_radar(ci, Vector2(a.x0 + len * 0.66, by), 0.85)
+			_piece(ci, &"village", Vector2(a.x0 + len * 0.86, by), 0.8)
+			_bunting(ci, a.x0 + len * 0.3, a.x0 + len * 0.42, by)
+			_windsock(ci, Vector2(a.x1 - 120.0, by))
+	# the fuel truck: parked by the hangar, it drives to him while he rolls
+	if i == _truck_ap and _truck_x < INF:
+		_piece(ci, &"truck", Vector2(_truck_x, by), 0.55, Vector2(0.5, 1.0), 0.0, _truck_x > world.pos.x)
+	elif i > 0:
+		_piece(ci, &"truck", Vector2(a.x0 + len * 0.9, by), 0.55)
+	_runway(ci, i, a)
+
+
+func _runway(ci: CanvasItem, i: int, a: FlightWorld.Airport) -> void:
+	var y := a.y
+	var top := y - 8.0
+	ci.draw_rect(Rect2(a.x0 - 40.0, top, a.x1 - a.x0 + 80.0, 34.0), INK)
+	ci.draw_rect(Rect2(a.x0 - 34.0, top + 3.0, a.x1 - a.x0 + 68.0, 26.0), ASPHALT)
+	ci.draw_rect(Rect2(a.x0 - 34.0, top + 3.0, a.x1 - a.x0 + 68.0, 6.0), Color("6a6a74"))
+	# piano keys at both ends, the dashed centre line, the touchdown marks
+	for end: float in [a.x0, a.x1 - 150.0]:
+		for k in 6:
+			ci.draw_rect(Rect2(end + k * 26.0, top + 11.0, 14.0, 14.0), Color("eeeeea"))
+	var x := a.x0 + 240.0
+	while x < a.x1 - 240.0:
+		ci.draw_rect(Rect2(x, top + 16.0, 60.0, 5.0), Color("e8e8e0"))
+		x += 120.0
+	var lit := world.next_airport() == i and world.in_air() and a.grade == &""
+	var mk := Color("ffe9a0") if lit else Color("eeeeea")
+	for k in 3:
+		ci.draw_rect(Rect2(a.x0 + FlightWorld.MARKS.x + 60.0 + k * 220.0, top + 9.0, 110.0, 18.0), mk)
+	if lit:  # the marks lit: land here
+		var pulse := 0.5 + 0.5 * sin(_clock * 5.0)
+		ci.draw_rect(Rect2(a.x0 + FlightWorld.MARKS.x, top - 10.0, FlightWorld.MARKS.y - FlightWorld.MARKS.x, 50.0),
+				Color(1.0, 0.9, 0.4, 0.14 + 0.12 * pulse))
+	# edge lights
+	x = a.x0 - 30.0
+	while x <= a.x1 + 30.0:
+		ci.draw_circle(Vector2(x, top + 1.0), 4.5, Color("fff3c0"))
+		x += 110.0
+	# the approach lights: posts down from the land, a light running in
+	var rabbit := fposmod(_clock * 2.4, 1.0)
+	for k in range(1, 9):
+		var lx := a.x0 - 60.0 - k * 90.0
+		var g := world.ground_y(lx)
+		var ly := minf(g - 12.0, y - 16.0)
+		if g - ly > 6.0:
+			ci.draw_line(Vector2(lx, g), Vector2(lx, ly), INK, 5.0)
+		var on := absf((1.0 - rabbit) * 9.0 - k) < 0.7
+		ci.draw_circle(Vector2(lx, ly), 9.0, INK)
+		ci.draw_circle(Vector2(lx, ly), 6.5, Color(1, 1, 1) if on else Color("ffcf6a"))
+		if on:
+			ci.draw_circle(Vector2(lx, ly), 22.0, Color(1, 1, 0.9, 0.35))
+	# the PAPI: beside the marks, four lights
+	if i > 0:
+		var px := a.x0 + 300.0
+		ci.draw_rect(Rect2(px - 46.0, y - 40.0, 92.0, 26.0), INK)
+		ci.draw_line(Vector2(px - 30.0, y - 14.0), Vector2(px - 30.0, y - 4.0), INK, 5.0)
+		ci.draw_line(Vector2(px + 30.0, y - 14.0), Vector2(px + 30.0, y - 4.0), INK, 5.0)
+		var whites := papi(i)
+		for k in 4:
+			var c := Color(1, 1, 1) if k < whites else Color(1.0, 0.18, 0.12)
+			ci.draw_circle(Vector2(px - 33.0 + k * 22.0, y - 27.0), 8.0, c)
+
+
+## The PAPI's white lights (0 too low .. 4 too high; 2: on the glide path) for airport i as he flies now.
+func papi(i: int) -> int:
+	var a := world.airports[i]
+	var touch := a.x0 + 200.0
+	var p := plane_at()
+	if p.x >= touch - 40.0:
+		return 2
+	var slope := (a.y - FlightWorld.WHEELS - p.y) / (touch - p.x)
+	var r := slope / FlightWorld.GLIDE
+	if r > 1.5:
+		return 4
+	if r > 1.18:
+		return 3
+	if r > 0.82:
+		return 2
+	if r > 0.5:
+		return 1
+	return 0
+
+
+func _windsock(ci: CanvasItem, at: Vector2) -> void:
+	ci.draw_line(at, at + Vector2(0, -150), INK, 7.0)
+	ci.draw_line(at, at + Vector2(0, -150), Color("d8d0c0"), 3.5)
+	var flap := sin(_clock * 6.0) * 6.0
+	var p0 := at + Vector2(0, -148)
+	for k in 5:
+		var u0 := k / 5.0
+		var u1 := (k + 1) / 5.0
+		var c := Color("ff6a1a") if k % 2 == 0 else Color("f6f0e6")
+		var w0 := 18.0 * (1.0 - u0 * 0.5)
+		var w1 := 18.0 * (1.0 - u1 * 0.5)
+		var a0 := p0 + Vector2(-80.0 * u0, 6.0 * u0 + flap * u0)
+		var a1 := p0 + Vector2(-80.0 * u1, 6.0 * u1 + flap * u1)
+		ci.draw_colored_polygon(PackedVector2Array([a0 + Vector2(0, -w0 * 0.5), a1 + Vector2(0, -w1 * 0.5), a1 + Vector2(0, w1 * 0.5),
+				a0 + Vector2(0, w0 * 0.5)]), c)
+	ci.draw_polyline(PackedVector2Array([p0 + Vector2(0, -9), p0 + Vector2(-80, -4.5 + 6 + flap), p0 + Vector2(-80, 4.5 + 6 + flap),
+			p0 + Vector2(0, 9), p0 + Vector2(0, -9)]), INK, 3.0)
+
+
+func _radar(ci: CanvasItem, at: Vector2, k: float) -> void:
+	_piece(ci, &"radar", at, k)
+	# the dish on its platform, turning (its width swings, mirrored half the turn)
+	var h := size_of(&"radar").y * k
+	var turn := _clock * 1.6
+	var sx := cos(turn)
+	var d := size_of(&"dish")
+	var dk := k * 0.75
+	var top := at + Vector2(-size_of(&"radar").x * k * 0.12, -h + 14.0 * k)
+	ci.draw_set_transform(top, 0.0, Vector2(dk * absf(sx) * signf(sx + 0.0001), dk))
+	var r: Array = _reg[&"dish"]
+	ci.draw_texture_rect_region(_tex[r[0]], Rect2(Vector2(-d.x * 0.5, -d.y), d), r[1])
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _bunting(ci: CanvasItem, x0: float, x1: float, y: float) -> void:
+	var tones := [Color("e8452e"), Color("ffd23a"), Color("3a8fd8"), Color("7fbf3a")]
+	for x: float in [x0, x1]:
+		ci.draw_line(Vector2(x, y), Vector2(x, y - 230.0), INK, 8.0)
+		ci.draw_line(Vector2(x, y), Vector2(x, y - 230.0), Color("f2ece0"), 4.0)
+	var n := 12
+	for k in n:
+		var u0 := float(k) / n
+		var u1 := float(k + 1) / n
+		var p0 := Vector2(lerpf(x0, x1, u0), y - 220.0 + 40.0 * sin(u0 * PI))
+		var p1 := Vector2(lerpf(x0, x1, u1), y - 220.0 + 40.0 * sin(u1 * PI))
+		var mid := (p0 + p1) * 0.5 + Vector2(sin(_clock * 4.0 + k) * 3.0, 34.0)
+		ci.draw_colored_polygon(PackedVector2Array([p0, p1, mid]), tones[k % 4])
+		ci.draw_line(p0, p1, INK, 2.5)
+
+
+## The fuel truck: while he rolls after a landing, it drives from the hangar side to him.
+func _drive_truck(delta: float) -> void:
+	if world.mode == FlightWorld.Mode.ROLL and not world.departing and world.rolling_on > 0 \
+			and world.rolling_on < world.airports.size() - 1:
+		var a := world.airports[world.rolling_on]
+		if _truck_ap != world.rolling_on:
+			_truck_ap = world.rolling_on
+			_truck_x = a.x0 + (a.x1 - a.x0) * 0.9
+		var want := world.pos.x + 230.0
+		_truck_x = move_toward(_truck_x, want, 380.0 * delta)
+	elif world.mode != FlightWorld.Mode.ROLL:
+		_truck_ap = -1
+		_truck_x = INF
+
+
+# --- the air ---------------------------------------------------------------------------------------------------------
+
+func _draw_air() -> void:
+	var ci: Node2D = _layers[&"air"][0]
+	var seen := view_rect.grow(500.0)
+	_draw_way_in(ci)
+	# the Red Bobs
+	for k in world.bobs.size():
+		if world.bob_taken_at[k] >= 0.0:
+			continue
+		var b := world.bobs[k]
+		if b.x < seen.position.x or b.x > seen.end.x:
+			continue
+		var at := b + Vector2(0, sin(_clock * 3.4 + k * 0.9) * 6.0)
+		ci.draw_circle(at, BOB_R + 7.0, Color(0.2, 0.0, 0.06, 0.45))
+		ci.draw_arc(at, BOB_R + 3.0, 0.0, TAU, 24, Color(1.0, 0.82, 0.36, 0.95), 3.0)
+		var face := k % 4 if fposmod(_clock * 0.7 + k * 0.37, 4.0) < 3.8 else 1
+		ci.draw_texture_rect_region(_bob_tex, Rect2(at - Vector2.ONE * BOB_R * 1.1, Vector2.ONE * BOB_R * 2.2),
+				Rect2(face * _bob_px, 0, _bob_px, _bob_px))
+	# vultures: wings up and down
+	for b in world.birds:
+		if not b.alive or b.at.x < seen.position.x or b.at.x > seen.end.x:
+			continue
+		var up := fposmod(b.phase * 2.2, 1.0) < 0.5
+		_inked(ci, &"vulture_up" if up else &"vulture_down", b.at, 0.55, Vector2(0.5, 0.5))
+	# the jets, the cargo planes, the helicopters
+	for j in world.jets:
+		if not j.on or j.at.x < seen.position.x - 600.0 or j.at.x > seen.end.x + 400.0:
+			continue
+		match j.kind:
+			&"heli":
+				_inked(ci, &"heli", j.at + Vector2(0, -10), 0.7, Vector2(0.5, 0.5))
+				var rotor := j.at + Vector2(-10, -58)
+				var sweep := absf(sin(_clock * 40.0))
+				ci.draw_line(rotor - Vector2(150 * sweep, 0), rotor + Vector2(150 * sweep, 0), Color(0.15, 0.15, 0.12, 0.6), 4.0)
+			&"cargo":
+				_contrail(ci, j.at + Vector2(240, -30), 700.0)
+				_inked(ci, &"cargo", j.at, 0.95, Vector2(0.5, 0.5))
+			_:
+				_contrail(ci, j.at + Vector2(150, 4), 900.0)
+				_inked(ci, j.kind, j.at, 0.72, Vector2(0.5, 0.5))
+				var burn := 0.6 + 0.4 * sin(_clock * 47.0)
+				ci.draw_circle(j.at + Vector2(168, 2), 16.0 * burn, Color(1.0, 0.7, 0.3, 0.55))
+	# the puffs behind (exhaust, smoke, spray, tyre smoke)
+	for p: Array in _puffs:
+		var u: float = p[2] / p[3]
+		var c: Color = p[6]
+		ci.draw_circle(p[0], lerpf(p[4], p[5], u), Color(c, c.a * (1.0 - u)))
+	# him
+	match world.mode:
+		FlightWorld.Mode.CHUTE:
+			var c := world.prev_chute.lerp(world.chute, alpha)
+			_piece(ci, &"chute", c, 0.62, Vector2(0.5, 0.72), sin(_clock * 2.2) * 0.1)
+		_:
+			_draw_plane(ci)
+	# a crash's fireball
+	if _boom_age < 0.9:
+		var u := _boom_age / 0.9
+		ci.draw_circle(_boom, 60.0 + 260.0 * u, Color(1.0, 0.45, 0.1, 0.8 * (1.0 - u)))
+		ci.draw_circle(_boom, 40.0 + 170.0 * u, Color(1.0, 0.85, 0.4, 0.9 * (1.0 - u)))
+		ci.draw_circle(_boom, 20.0 + 70.0 * u, Color(1, 1, 0.9, 1.0 - u))
+
+
+func _contrail(ci: CanvasItem, from: Vector2, length: float) -> void:
+	var n := 8
+	for k in n:
+		var u0 := float(k) / n
+		var u1 := float(k + 1) / n
+		ci.draw_line(from + Vector2(length * u0, 0), from + Vector2(length * u1, 0), Color(1, 1, 1, 0.5 * (1.0 - u0)), 10.0 + 14.0 * u0)
+
+
+func _draw_plane(ci: CanvasItem) -> void:
+	var p := plane_at()
+	var th := plane_pitch()
+	# its shadow on the land under it
+	var g := world.ground_y(p.x)
+	var alt := g - p.y
+	if alt < 900.0:
+		var s := 1.0 - alt / 900.0
+		ci.draw_set_transform(Vector2(p.x, g + 4.0), 0.0, Vector2(1.0, 0.22))
+		ci.draw_circle(Vector2.ZERO, 120.0 * (0.5 + 0.5 * s), Color(0.1, 0.05, 0.02, 0.32 * s))
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var shake := Vector2.ZERO
+	if world.gust != 0.0:
+		shake = Vector2(0, sin(_clock * 37.0) * minf(absf(world.gust) * 0.03, 4.0))
+	var gear := world.gear_down
+	var name := &"gear" if gear else &"fly"
+	var pivot := (GEAR_PIVOT if gear else FLY_PIVOT) / size_of(name)
+	var tint := Color.WHITE
+	if world.fire > 0.0:
+		tint = Color(1.0, 0.86, 0.8)
+	_piece(ci, name, p + shake, PLANE_K, pivot, -th, false, tint)
+	if world.fire > 0.0:
+		_flames(ci, p + Vector2(110.0, -8.0).rotated(-th), 1.1)
+
+
+## The way in to the next runway: the glide path dotted down to its marks; with the engine out, where his glide meets
+## the land (green on a runway, red off it).
+func _draw_way_in(ci: CanvasItem) -> void:
+	if not world.in_air():
+		return
+	var i := world.next_airport()
+	if i < 0:
+		return
+	var a := world.airports[i]
+	var touch := Vector2(a.x0 + 200.0, a.y - FlightWorld.WHEELS)
+	var p := plane_at()
+	if touch.x - p.x > 7000.0 or p.x > touch.x:
+		return
+	var from := maxf(p.x + 120.0, touch.x - 4600.0)
+	var x := touch.x - floorf((touch.x - from) / 110.0) * 110.0
+	var flow := fposmod(_clock * 220.0, 110.0)
+	while x <= touch.x:
+		var gx := x - flow
+		if gx > p.x + 120.0:
+			var gy := touch.y - (touch.x - gx) * FlightWorld.GLIDE
+			var near := clampf(1.0 - (gx - p.x) / 2400.0, 0.25, 1.0)
+			ci.draw_circle(Vector2(gx, gy), 7.0, Color(INK, 0.5 * near))
+			ci.draw_circle(Vector2(gx, gy), 4.5, Color(0.7, 1.0, 0.7, 0.85 * near))
+		x += 110.0
+	if world.engine_out:
+		var rx := world.reach(false)
+		var ok := world.airport_at(rx) >= 0
+		var c := Color(0.5, 1.0, 0.5) if ok else Color(1.0, 0.3, 0.2)
+		var gy := world.ground_y(rx)
+		var bob := sin(_clock * 6.0) * 6.0
+		ci.draw_colored_polygon(PackedVector2Array([Vector2(rx - 26, gy - 70 + bob), Vector2(rx + 26, gy - 70 + bob), Vector2(rx, gy - 26 + bob)]), INK)
+		ci.draw_colored_polygon(PackedVector2Array([Vector2(rx - 18, gy - 65 + bob), Vector2(rx + 18, gy - 65 + bob), Vector2(rx, gy - 33 + bob)]), c)
+
+
+# --- the puffs -------------------------------------------------------------------------------------------------------
+
+func puff(at: Vector2, vel: Vector2, life: float, r0: float, r1: float, colour: Color) -> void:
+	if _puffs.size() > 160:
+		_puffs.pop_front()
+	_puffs.append([at, vel, 0.0, life, r0, r1, colour])
+
+
+func _age_puffs(delta: float) -> void:
+	var keep: Array = []
+	for p: Array in _puffs:
+		p[2] += delta
+		if p[2] < p[3]:
+			p[0] += p[1] * delta
+			keep.append(p)
+	_puffs = keep
+	if phase != &"play" or not world.in_air():
+		return
+	_puff_clock += delta
+	var th := plane_pitch()
+	var p := plane_at()
+	while _puff_clock >= 0.05:
+		_puff_clock -= 0.05
+		var tail := p + Vector2(-60.0, 26.0).rotated(-th)
+		if world.fire > 0.0:  # black smoke from the engine
+			puff(p + Vector2(90.0, -10.0).rotated(-th), Vector2(-180, -40), 1.4, 18.0, 70.0, Color(0.12, 0.1, 0.1, 0.75))
+		elif not world.engine_out:
+			puff(p + Vector2(70.0, 30.0).rotated(-th), Vector2(-120, 10), 0.6, 6.0, 18.0, Color(0.9, 0.9, 0.92, 0.35))
+		if world.leak:
+			puff(tail + Vector2(30, -4), Vector2(-60, 30), 0.9, 4.0, 14.0, Color(0.95, 0.75, 0.9, 0.5))
+
+
+## A crash: the fireball, debris and smoke.
+func boom(at: Vector2) -> void:
+	_boom = at
+	_boom_age = 0.0
+	for k in 18:
+		var v := Vector2.from_angle(randf() * TAU) * randf_range(120.0, 520.0)
+		puff(at, v, randf_range(0.6, 1.4), 20.0, 80.0, Color(0.18, 0.14, 0.12, 0.8) if k % 3 else Color(1.0, 0.6, 0.2, 0.85))
+
+
+## A touchdown: tyre smoke.
+func touchdown(at: Vector2, hard: bool) -> void:
+	for k in (10 if hard else 6):
+		puff(at + Vector2(randf_range(-20, 20), 0), Vector2(randf_range(-200, -40), randf_range(-60, -10)), 0.9, 10.0, 46.0,
+				Color(0.92, 0.92, 0.9, 0.7))

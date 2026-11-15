@@ -1,0 +1,512 @@
+class_name FlightHud
+extends Control
+## World 4's HUD, a cockpit's (not the other worlds'): dark instrument plates with a thin bright bezel.
+## - top left: the FUEL gauge (a needle over a red reserve; a leak drips), beside it his racers left (a lost one
+##   crossed out);
+## - top middle: the route, airport to airport, each landed one stamped in its grade's tone, his racer on it, the
+##   next airport's name;
+## - top right: the score and the xN of landings in a row, the pause;
+## - left, under the fuel: the RADAR scope, its beam sweeping: what is ahead of him and above or below (jets red, other
+##   traffic amber, vultures, storms, the next runway green);
+## - bottom middle: the radio: the tower's words typed in;
+## - the annunciator, one warning at a time, the worst first: PULL UP, LIGHTNING, FIRE: DIVE, TRAFFIC: CLIMB or
+##   DESCEND, GEAR STUCK: TAP (its taps), ENGINE OUT: GLIDE, LOW FUEL, FUEL LEAK;
+## - on the way in, right: the PAPI's four lights and the SINK meter (how fast he sinks, in the landing grades' bands);
+## - a jet coming, still off the screen: a red arrowhead on the right edge where it will come;
+## - the pops: a landing's grade stamped big, its points, the marks, the xN; near misses, low passes, fire out, gear
+##   down, Red Bobs.
+
+signal pause_pressed
+
+const PLATE := Color("161a22")
+const BEZEL := Color("d9d2bf")
+const AMBER := Color("ffb02e")
+const GREEN := Color("7fe07a")
+const RED := Color("ff4a36")
+const CREAM := Color("fff1d6")
+const INK := Color("0b0d12")
+const TOP := 18.0
+const PAUSE := 80.0
+const FUEL_R := 44.0
+const RADAR_R := 58.0
+const PLANE_W := 50.0  ## his racers left, each this wide
+const RADAR_RANGE := 4800.0  ## units ahead its edge shows
+const TYPE_RATE := 46.0  ## letters a second
+
+var world: FlightWorld
+var view: FlightView
+var stage_at := Vector2.ZERO  ## the stage's place and scale (the screen sets them: level units to the screen)
+var stage_k := 1.0
+var _clock := 0.0
+var _shown_score := 0.0
+var _radio := ""
+var _radio_at := -10.0
+var _pops: Array = []  # [text, at (screen), age, colour, size, big]
+var _plates := StyleBoxFlat.new()
+var _warn_box := StyleBoxFlat.new()
+var _lost_at := [-10.0, -10.0, -10.0]
+var _flash := 0.0  # a bolt's white
+
+
+func setup(w: FlightWorld, v: FlightView) -> void:
+	world = w
+	view = v
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_plates.bg_color = Color(PLATE, 0.88)
+	_plates.set_corner_radius_all(18)
+	_plates.border_color = Color(BEZEL, 0.9)
+	_plates.set_border_width_all(3)
+	_plates.anti_aliasing = true
+	_warn_box.set_corner_radius_all(14)
+	_warn_box.set_border_width_all(4)
+	_warn_box.border_color = INK
+	_warn_box.anti_aliasing = true
+	w.radio.connect(_on_radio)
+	w.crashed.connect(func(_at: Vector2, _why: StringName) -> void:
+		var k := clampi(world.planes, 0, 2)
+		_lost_at[k] = _clock)
+
+
+func _safe_rect() -> Rect2:
+	var r := get_rect()
+	var i := Device.insets()
+	return Rect2(r.position.x + i.x + 16.0, r.position.y + i.y, r.size.x - i.x - i.z - 32.0, r.size.y - i.y - i.w)
+
+
+func pause_hit(pos: Vector2) -> bool:
+	return _pause_rect().grow(16.0).has_point(pos)
+
+
+func _pause_rect() -> Rect2:
+	var safe := _safe_rect()
+	return Rect2(Vector2(safe.end.x - PAUSE, safe.position.y + TOP - 4.0), Vector2(PAUSE, PAUSE))
+
+
+func leave() -> void:
+	create_tween().tween_property(self, "modulate:a", 0.0, 0.25)
+
+
+func to_screen(p: Vector2) -> Vector2:
+	return stage_at + p * stage_k
+
+
+func _on_radio(key: String, args: Array) -> void:
+	var words := tr(key)
+	var names: Array = []
+	for a: Variant in args:
+		names.append(tr(str(a)))
+	_radio = words.format(names)
+	_radio_at = _clock
+	Audio.play_sfx(&"tick", 1.6, 0.5)
+
+
+## A pop over the play: text at a level point (or the screen's middle when big).
+func pop(text: String, at: Vector2, colour: Color, size := 40, big := false) -> void:
+	_pops.append([text, to_screen(at) if not big else Vector2.ZERO, 0.0, colour, size, big])
+
+
+## A landing's grade: stamped big in the middle.
+func stamp(grade: StringName, points: int, marks: bool) -> void:
+	var tone: Color = FlightView.GRADE_TONES.get(grade, CREAM)
+	_pops.append([tr("W4_" + String(grade).to_upper()), Vector2.ZERO, 0.0, tone, 92, true])
+	var line := "+%d" % points
+	if world.mult > 1 and grade in [&"butter", &"smooth"]:
+		line += "   x%d" % world.mult
+	_pops.append([line, Vector2(0, 86), 0.0, CREAM, 52, true])
+	if marks:
+		_pops.append([tr("W4_MARKS").format([FlightWorld.MARKS_PAY]), Vector2(0, 150), 0.0, Color("ffe9a0"), 34, true])
+
+
+func flash() -> void:
+	_flash = 1.0
+
+
+func _process(delta: float) -> void:
+	_clock += delta
+	_flash = maxf(0.0, _flash - delta * 4.0)
+	_shown_score = move_toward(_shown_score, float(world.score), maxf(60.0, absf(world.score - _shown_score) * 6.0) * delta)
+	var keep: Array = []
+	for p: Array in _pops:
+		p[2] += delta
+		if p[2] < (2.0 if p[5] else 1.1):
+			keep.append(p)
+	_pops = keep
+	queue_redraw()
+
+
+func _draw() -> void:
+	if not world:
+		return
+	var safe := _safe_rect()
+	var v := get_rect().size
+	if _flash > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, v), Color(1, 1, 1, 0.45 * _flash))
+	_draw_fuel(Vector2(safe.position.x + FUEL_R + 12.0, safe.position.y + TOP + FUEL_R + 6.0))
+	_draw_planes(Vector2(safe.position.x + FUEL_R * 2.0 + 40.0, safe.position.y + TOP + 6.0))
+	_draw_route(safe)
+	_draw_score(safe)
+	_draw_radar(Vector2(safe.position.x + FUEL_R + 12.0, safe.position.y + TOP + FUEL_R * 2.0 + RADAR_R + 52.0))
+	_draw_radio(safe)
+	_draw_traffic_edge(safe)
+	_draw_landing(safe)
+	_draw_warning(safe)
+	_draw_pops(safe)
+
+
+# --- the instruments -------------------------------------------------------------------------------------------------
+
+func _draw_fuel(c: Vector2) -> void:
+	var r := FUEL_R
+	draw_circle(c, r + 6.0, Color(BEZEL, 0.95))
+	draw_circle(c, r + 2.0, PLATE)
+	# the scale: from E (lower left) round the top to F (lower right)
+	var a0 := deg_to_rad(150.0)
+	var a1 := deg_to_rad(390.0)
+	draw_arc(c, r - 8.0, a0, a0 + (a1 - a0) * 0.2, 16, RED, 5.0)
+	for k in 9:
+		var a := lerpf(a0, a1, k / 8.0)
+		var d := Vector2.from_angle(a)
+		draw_line(c + d * (r - 13.0), c + d * (r - 3.0), CREAM if k % 2 == 0 else Color(CREAM, 0.5), 3.0 if k % 2 == 0 else 2.0)
+	var f: Font = Ui.font_strong
+	draw_string(f, c + Vector2.from_angle(a0) * (r - 24.0) + Vector2(-6, 7), "E", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, RED)
+	draw_string(f, c + Vector2.from_angle(a1) * (r - 24.0) + Vector2(-4, 7), "F", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, CREAM)
+	var low := world.fuel < 22.0 and not world.engine_out
+	var blink := low and fposmod(_clock, 0.5) < 0.25
+	var label := tr("W4_FUEL")
+	var lw := f.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	draw_string(f, c + Vector2(-lw * 0.5, r * 0.8), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, RED if blink else Color(CREAM, 0.8))
+	var a := lerpf(a0, a1, clampf(world.fuel / 100.0, 0.0, 1.0))
+	var d := Vector2.from_angle(a)
+	draw_line(c - d * 8.0, c + d * (r - 10.0), INK, 7.0)
+	draw_line(c - d * 6.0, c + d * (r - 12.0), AMBER, 4.0)
+	draw_circle(c, 6.5, BEZEL)
+	if world.leak:  # drops falling from the gauge
+		for k in 3:
+			var u := fposmod(_clock * 1.4 + k / 3.0, 1.0)
+			var p := c + Vector2(r * 0.55 + k * 9.0, r + 6.0 + u * 40.0)
+			draw_circle(p, 5.0, Color(1.0, 0.6, 0.8, 1.0 - u))
+
+
+func _draw_planes(at: Vector2) -> void:
+	var size := view.size_of(&"fly")
+	var k := PLANE_W / size.x
+	var box := Rect2(at - Vector2(10, 4), Vector2(3 * (PLANE_W + 8.0) + 12.0, 44.0))
+	draw_style_box(_plates, box)
+	for i in 3:
+		var p := at + Vector2(i * (PLANE_W + 8.0) + 2.0, 6.0)
+		var alive := i < world.planes
+		var r: Array = view._reg[&"fly"]
+		var lost := _clock - float(_lost_at[i])
+		var tint := Color.WHITE if alive else Color(0.45, 0.45, 0.5, 0.7)
+		if not alive and lost < 0.6:
+			tint = Color(1.0, 0.4, 0.3)
+		draw_texture_rect_region(view._tex[r[0]], Rect2(p, size * k), r[1], tint)
+		if not alive:
+			var m := p + size * k * 0.5
+			draw_line(m + Vector2(-15, -12), m + Vector2(15, 12), INK, 8.0)
+			draw_line(m + Vector2(15, -12), m + Vector2(-15, 12), INK, 8.0)
+			draw_line(m + Vector2(-15, -12), m + Vector2(15, 12), RED, 4.5)
+			draw_line(m + Vector2(15, -12), m + Vector2(-15, 12), RED, 4.5)
+
+
+func _draw_route(safe: Rect2) -> void:
+	var v := get_rect().size
+	# between his racers left and the xN pill left of the score
+	var left := safe.position.x + FUEL_R * 2.0 + 40.0 + 3 * (PLANE_W + 8.0) + 26.0
+	var right := _pause_rect().position.x - 22.0 - 150.0 - 92.0
+	var w := clampf(right - left - 60.0, 160.0, 520.0)
+	var x0 := (left + right) * 0.5 - w * 0.5
+	var y := safe.position.y + TOP + 22.0
+	draw_style_box(_plates, Rect2(x0 - 30.0, y - 22.0, w + 60.0, 62.0))
+	var a0 := world.airports[0].x1
+	var span := world.home().x0 - a0
+	draw_line(Vector2(x0, y), Vector2(x0 + w, y), Color(CREAM, 0.35), 4.0)
+	var at := clampf((view.plane_at().x - a0) / span, 0.0, 1.0)
+	draw_line(Vector2(x0, y), Vector2(x0 + w * at, y), AMBER, 4.0)
+	var nxt := world.next_airport()
+	for i in world.airports.size():
+		var a := world.airports[i]
+		var u := clampf(((a.x0 + a.x1) * 0.5 - a0) / span, 0.0, 1.0) if i > 0 else 0.0
+		if i == world.airports.size() - 1:
+			u = 1.0
+		var p := Vector2(x0 + w * u, y)
+		var tone := Color(CREAM, 0.5)
+		if a.grade != &"":
+			tone = FlightView.GRADE_TONES.get(a.grade, CREAM)
+		elif i == 0:
+			tone = CREAM
+		draw_circle(p, 10.0, INK)
+		draw_circle(p, 7.5, tone)
+		if i == nxt:
+			draw_arc(p, 14.0 + 2.0 * sin(_clock * 6.0), 0.0, TAU, 20, GREEN, 3.0)
+	# his racer on it
+	var pr: Array = view._reg[&"fly"]
+	var ps := view.size_of(&"fly") * (48.0 / view.size_of(&"fly").x)
+	draw_texture_rect_region(view._tex[pr[0]], Rect2(Vector2(x0 + w * at, y) - Vector2(ps.x * 0.5, ps.y * 0.62), ps), pr[1])
+	if nxt >= 0:
+		var f: Font = Ui.font_strong
+		var name := tr(world.airports[nxt].name).to_upper()
+		var dist := maxi(0, int((world.airports[nxt].x0 - view.plane_at().x) / 100.0))
+		var line := "%s  ·  %d" % [name, dist] if dist > 0 else name
+		var lw := f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		draw_string(f, Vector2(x0 + w * 0.5 - lw * 0.5, y + 31.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(GREEN, 0.95))
+
+
+func _draw_score(safe: Rect2) -> void:
+	var pr := _pause_rect()
+	draw_style_box(_plates, pr)
+	var c := pr.get_center()
+	draw_rect(Rect2(c + Vector2(-15, -18), Vector2(10, 36)), CREAM)
+	draw_rect(Rect2(c + Vector2(5, -18), Vector2(10, 36)), CREAM)
+	var f: Font = Ui.font_slant
+	var text := str(int(round(_shown_score)))
+	var fs := 46
+	var tw := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var box := Rect2(pr.position.x - 22.0 - maxf(150.0, tw + 44.0), pr.position.y, maxf(150.0, tw + 44.0), PAUSE)
+	draw_style_box(_plates, box)
+	draw_string(f, Vector2(box.end.x - 22.0 - tw, box.position.y + 58.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, AMBER)
+	if world.mult > 1:
+		var m := "x%d" % world.mult
+		var mw := f.get_string_size(m, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
+		var mb := Rect2(box.position.x - mw - 34.0, box.position.y + 14.0, mw + 22.0, 52.0)
+		var st := _warn_box.duplicate() as StyleBoxFlat
+		st.bg_color = GREEN
+		st.set_border_width_all(3)
+		draw_style_box(st, mb)
+		draw_string(f, Vector2(mb.position.x + 11.0, mb.position.y + 41.0), m, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, INK)
+
+
+func _draw_radar(c: Vector2) -> void:
+	var r := RADAR_R
+	draw_circle(c, r + 7.0, Color(BEZEL, 0.95))
+	draw_circle(c, r + 3.0, Color("0c1a12"))
+	for k in [0.33, 0.66, 1.0]:
+		draw_arc(c, r * k, 0.0, TAU, 40, Color(0.4, 0.95, 0.5, 0.25), 2.0)
+	draw_line(c - Vector2(r, 0), c + Vector2(r, 0), Color(0.4, 0.95, 0.5, 0.2), 2.0)
+	draw_line(c - Vector2(0, r), c + Vector2(0, r), Color(0.4, 0.95, 0.5, 0.2), 2.0)
+	# the beam: a fading wedge sweeping round
+	var sweep := fposmod(_clock * 2.2, TAU)
+	for k in 10:
+		var a := sweep - k * 0.06
+		draw_colored_polygon(PackedVector2Array([c, c + Vector2.from_angle(a) * r, c + Vector2.from_angle(a - 0.07) * r]),
+				Color(0.4, 1.0, 0.5, 0.22 * (1.0 - k / 10.0)))
+	var me := view.plane_at()
+	var scale := r / RADAR_RANGE
+	var blip := func(p: Vector2, col: Color, size: float) -> void:
+		var d := (p - me) * scale
+		d.x -= r * 0.35  # (he sits left of the middle: it looks ahead)
+		if d.length() > r - size:
+			return
+		var age := fposmod(sweep - (d.angle()), TAU)
+		var glow := 0.45 + 0.55 * clampf(1.0 - age / TAU * 1.6, 0.0, 1.0)
+		draw_circle(c + d, size, Color(col, glow))
+	var nxt := world.next_airport()
+	if nxt >= 0:
+		var a := world.airports[nxt]
+		var d := (Vector2(a.x0, a.y) - me) * scale - Vector2(r * 0.35, 0)
+		if d.length() < r:
+			draw_rect(Rect2(c + d - Vector2(4, 4), Vector2(maxf(8.0, (a.x1 - a.x0) * scale), 8.0)), GREEN)
+	for s in world.storms:
+		blip.call(s.at, Color(0.5, 0.7, 1.0), 10.0)
+	for b in world.birds:
+		if b.alive:
+			blip.call(b.at, Color(0.9, 0.75, 0.5), 2.5)
+	for j in world.jets:
+		if j.on and not j.done:
+			var col := RED if j.kind in [&"fighter", &"delta"] else AMBER
+			blip.call(j.at, col, 5.5)
+	# him: a little white racer
+	var mc := c - Vector2(r * 0.35, 0)
+	draw_colored_polygon(PackedVector2Array([mc + Vector2(9, 0), mc + Vector2(-7, -5.5), mc + Vector2(-7, 5.5)]), CREAM)
+	var f: Font = Ui.font_strong
+	var lw := f.get_string_size(tr("W4_RADAR"), HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+	var tag := Rect2(c + Vector2(-lw * 0.5 - 10.0, r + 9.0), Vector2(lw + 20.0, 24.0))
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(PLATE, 0.92)
+	plate.set_corner_radius_all(12)
+	plate.border_color = Color(BEZEL, 0.9)
+	plate.set_border_width_all(2)
+	draw_style_box(plate, tag)
+	draw_string(f, Vector2(c.x - lw * 0.5, tag.position.y + 18.0), tr("W4_RADAR"), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, GREEN)
+
+
+func _draw_radio(safe: Rect2) -> void:
+	var age := _clock - _radio_at
+	if _radio == "" or age > 5.5:
+		return
+	var v := get_rect().size
+	var shown := _radio.substr(0, int(age * TYPE_RATE))
+	var f: Font = Ui.font_body
+	var fs := 24
+	var tw := f.get_string_size(_radio, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var a := clampf((5.5 - age) / 0.4, 0.0, 1.0)
+	var box := Rect2(v.x * 0.5 - (tw + 90.0) * 0.5, safe.end.y - 66.0, tw + 90.0, 50.0)
+	var st := _plates.duplicate() as StyleBoxFlat
+	st.bg_color = Color(PLATE, 0.9 * a)
+	st.border_color = Color(GREEN, 0.8 * a)
+	draw_style_box(st, box)
+	# a little tower mast, its light blinking
+	var m := box.position + Vector2(30.0, 37.0)
+	draw_line(m, m + Vector2(0, -26), Color(CREAM, a), 4.0)
+	draw_line(m + Vector2(-9, 0), m + Vector2(0, -26), Color(CREAM, a), 3.0)
+	draw_line(m + Vector2(9, 0), m + Vector2(0, -26), Color(CREAM, a), 3.0)
+	if fposmod(_clock, 0.6) < 0.3:
+		draw_circle(m + Vector2(0, -28), 4.5, Color(RED, a))
+	draw_string(f, Vector2(box.position.x + 56.0, box.position.y + 34.0), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(CREAM, a))
+
+
+## A jet on its way, still off the screen ahead: a red arrowhead on the right edge.
+func _draw_traffic_edge(safe: Rect2) -> void:
+	var v := get_rect().size
+	for j in world.jets:
+		if not j.on or j.done or not j.kind in [&"fighter", &"delta", &"cargo"]:
+			continue
+		var s := to_screen(j.at)
+		if s.x < v.x - 40.0:
+			continue
+		var y := clampf(s.y, safe.position.y + 120.0, safe.end.y - 120.0)
+		var x := safe.end.x - 30.0
+		var throb := 1.0 + 0.15 * sin(_clock * 14.0)
+		var pts := PackedVector2Array([Vector2(x + 22, y), Vector2(x - 16, y - 26), Vector2(x - 16, y + 26)])
+		var big := PackedVector2Array()
+		for p in pts:
+			big.append(Vector2(x, y) + (p - Vector2(x, y)) * throb * 1.25)
+		draw_colored_polygon(big, INK)
+		var small := PackedVector2Array()
+		for p in pts:
+			small.append(Vector2(x, y) + (p - Vector2(x, y)) * throb)
+		draw_colored_polygon(small, RED if j.kind != &"cargo" else AMBER)
+		draw_string(Ui.font_slant, Vector2(x - 60.0, y + 14.0), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 44, RED if j.kind != &"cargo" else AMBER)
+
+
+## On the way in: the PAPI's lights and the SINK meter, right of the middle.
+func _draw_landing(safe: Rect2) -> void:
+	var i := world.next_airport()
+	if i < 0 or not world.in_air() or not world.gear_down:
+		return
+	var a := world.airports[i]
+	var p := view.plane_at()
+	if a.x0 - p.x > 2400.0 or a.grade != &"":
+		return
+	var v := get_rect().size
+	var x := safe.end.x - 64.0
+	var top := v.y * 0.34
+	var h := v.y * 0.32
+	draw_style_box(_plates, Rect2(x - 44.0, top - 66.0, 104.0, h + 108.0))
+	# the PAPI
+	var whites := view.papi(i)
+	for k in 4:
+		draw_circle(Vector2(x - 24.0 + k * 22.0, top - 50.0), 9.0, INK)
+		draw_circle(Vector2(x - 24.0 + k * 22.0, top - 50.0), 7.0, Color(1, 1, 1) if k < whites else RED)
+	# the sink meter: 0 at the top, the crash at the bottom
+	var most := 300.0
+	var bands := [[50.0, Color("ffd84a")], [100.0, Color("7fe07a")], [175.0, Color("ffab3a")], [250.0, Color("ff5a3a")], [most, Color("7a1a12")]]
+	var from := 0.0
+	for b: Array in bands:
+		var y0 := top + h * from / most
+		var y1 := top + h * float(b[0]) / most
+		draw_rect(Rect2(x - 16.0, y0, 32.0, y1 - y0), b[1])
+		from = b[0]
+	draw_rect(Rect2(x - 16.0, top, 32.0, h), INK, false, 3.0)
+	var sink := clampf(world.vel.y, 0.0, most)
+	var sy := top + h * sink / most
+	draw_colored_polygon(PackedVector2Array([Vector2(x + 20, sy), Vector2(x + 44, sy - 14), Vector2(x + 44, sy + 14)]), CREAM)
+	draw_line(Vector2(x - 20, sy), Vector2(x + 20, sy), CREAM, 4.0)
+	var f: Font = Ui.font_strong
+	var t := tr("W4_SINK")
+	draw_string(f, Vector2(x - f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x * 0.5 + 8.0, top + h + 32.0), t,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(CREAM, 0.85))
+
+
+## One warning at a time, the worst first.
+func _draw_warning(safe: Rect2) -> void:
+	if world.state != FlightWorld.State.RUNNING:
+		return
+	var text := ""
+	var tone := RED
+	var taps := -1
+	if world.in_air():
+		var charge := 0.0
+		for s in world.storms:
+			charge = maxf(charge, s.charge)
+		var traffic := false
+		var climb := true
+		for j in world.jets:
+			if j.on and not j.done and j.told and j.kind in [&"fighter", &"delta"] and j.at.x > world.pos.x - 100.0:
+				traffic = true
+				climb = j.climb
+		if world.pull_up:
+			text = tr("W4_PULL_UP")
+		elif charge > 0.05:
+			text = tr("W4_STORM")
+		elif world.fire > 0.0:
+			text = tr("W4_FIRE")
+		elif traffic:
+			text = tr("W4_CLIMB") if climb else tr("W4_DESCEND")
+		elif world.gear_stuck:
+			text = tr("W4_GEAR_TAP")
+			tone = AMBER
+			taps = world.gear_taps
+		elif world.engine_out:
+			text = tr("W4_ENGINE_OUT")
+			tone = AMBER
+		elif world.leak:
+			text = tr("W4_LEAK")
+			tone = AMBER
+		elif world.fuel < 22.0:
+			text = tr("W4_FUEL_LOW")
+			tone = AMBER
+	if text == "":
+		return
+	var v := get_rect().size
+	var f: Font = Ui.font_slant
+	var fs := 40
+	var tw := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var on := fposmod(_clock, 0.5) < 0.32 or tone == AMBER
+	var box := Rect2(v.x * 0.5 - (tw + 60.0) * 0.5, safe.position.y + TOP + 92.0, tw + 60.0, 60.0)
+	var st := _warn_box.duplicate() as StyleBoxFlat
+	st.bg_color = tone if on else Color(tone.darkened(0.55))
+	draw_style_box(st, box)
+	draw_string(f, Vector2(box.position.x + 30.0, box.position.y + 47.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK if on else Color(tone, 0.9))
+	if taps >= 0:
+		for k in FlightWorld.GEAR_TAPS:
+			var c := Vector2(v.x * 0.5 - (FlightWorld.GEAR_TAPS - 1) * 14.0 + k * 28.0, box.end.y + 20.0)
+			draw_circle(c, 10.0, INK)
+			draw_circle(c, 7.0, AMBER if k < taps else Color(CREAM, 0.3))
+	# with the arrow it asks for: up, down
+	if text == tr("W4_PULL_UP") or text == tr("W4_CLIMB") or text == tr("W4_DESCEND") or text == tr("W4_FIRE"):
+		var up := text != tr("W4_DESCEND") and text != tr("W4_FIRE")
+		var ax := box.end.x + 36.0
+		var ay := box.get_center().y
+		var s := -1.0 if up else 1.0
+		var bounce := sin(_clock * 10.0) * 5.0 * s
+		var tri := PackedVector2Array([Vector2(ax, ay + s * 26.0 + bounce), Vector2(ax - 22, ay - s * 4.0 + bounce), Vector2(ax + 22, ay - s * 4.0 + bounce)])
+		draw_colored_polygon(tri, tone)
+		draw_polyline(PackedVector2Array([tri[0], tri[1], tri[2], tri[0]]), INK, 4.0)
+		draw_rect(Rect2(ax - 8, ay - s * 4.0 + bounce + (0.0 if s < 0 else -22.0), 16, 22), tone)
+
+
+func _draw_pops(safe: Rect2) -> void:
+	var v := get_rect().size
+	for p: Array in _pops:
+		var age: float = p[2]
+		var big: bool = p[5]
+		var life := 2.0 if big else 1.1
+		var a := clampf((life - age) / 0.35, 0.0, 1.0)
+		var f: Font = Ui.font_slant
+		var fs: int = p[4]
+		var text: String = p[0]
+		var tw := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var at: Vector2
+		var k := 1.0
+		if big:
+			k = 1.0 + 0.6 * maxf(0.0, 1.0 - age / 0.16)  # stamped down
+			at = Vector2(v.x * 0.5, v.y * 0.38) + p[1]
+		else:
+			at = p[1] + Vector2(0, -60.0 * age)
+		draw_set_transform(at, -0.06 if big and p[1] == Vector2.ZERO else 0.0, Vector2(k, k))
+		draw_string_outline(f, Vector2(-tw * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(8, fs / 5), Color(INK, a))
+		draw_string(f, Vector2(-tw * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(p[3], a))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

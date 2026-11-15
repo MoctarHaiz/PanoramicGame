@@ -8,6 +8,7 @@ const SCREENS := {
 	&"menu": "res://src/screens/menu_screen.gd",
 	&"game": "res://src/game/game_screen.gd",
 	&"orbit": "res://src/game3/orbit_screen.gd",  ## world 3, the Star Weave
+	&"flight": "res://src/game4/flight_screen.gd",  ## world 4, Sky Pilot
 
 	&"settings": "res://src/screens/settings_screen.gd",
 }

@@ -134,3 +134,54 @@ W3_GOAL_DONE,Goal done: {0},Objectif atteint : {0}
 W3_RANK,Weaver rank {0},Rang de tisserand {0}
 W3_RANK_UP,Rank up!,Nouveau rang !
 W3_DIVE_NOW,Swipe down: dive!,Glisse vers le bas : plonge !
+WORLD_SKY,Sky Pilot,Pilote du ciel
+W4_AP_0,Kopje Strip,Piste du Kopje
+W4_AP_1,Acacia City,Acacia-Ville
+W4_AP_2,High Plateau,Haut-Plateau
+W4_AP_3,Lion Air Base,Base aérienne du Lion
+W4_AP_4,Baobab Field,Terrain du Baobab
+W4_AP_5,Home Field,Terrain de la maison
+W4_RADIO_START,"Tower: Panoramic, runway clear. Hold to take off!","Tour : Panoramic, piste dégagée. Maintiens pour décoller !"
+W4_RADIO_TAKEOFF,Tower: Climb out. Next stop: {0}.,Tour : Montée. Prochaine escale : {0}.
+W4_RADIO_LANDED,{0}: Welcome! Refuelling... Hold to take off.,{0} : Bienvenue ! Plein en cours... Maintiens pour décoller.
+W4_RADIO_HOME,"Home: Welcome back, Panoramic!","Maison : Bon retour, Panoramic !"
+W4_RADIO_NOFUEL,Mayday! Out of fuel: glide to the runway!,Mayday ! Plus de carburant : plane jusqu’à la piste !
+W4_RADIO_MAYDAY,"Mayday, mayday! Eject!","Mayday, mayday ! Éjection !"
+W4_RADIO_AGAIN,{0}: Spare plane ready. Hold to take off.,{0} : Avion de rechange prêt. Maintiens pour décoller.
+W4_RADIO_FIRE,Engine fire! Dive to blow it out!,Feu moteur ! Pique pour l’éteindre !
+W4_RADIO_LEAK,"Fuel leak! Land at {0}, fast!",Fuite de carburant ! Pose-toi vite à {0} !
+W4_RADIO_GEAR,"Gear stuck! Tap, tap, tap to shake it down!","Train bloqué ! Tape, tape, tape pour le sortir !"
+W4_RADIO_ENGINE,Engine failure! Glide to {0}!,Panne moteur ! Plane jusqu’à {0} !
+W4_RADIO_TRAFFIC_UP,Radar: traffic ahead! Climb!,Radar : trafic devant ! Monte !
+W4_RADIO_TRAFFIC_DOWN,Radar: traffic ahead! Descend!,Radar : trafic devant ! Descends !
+W4_RADIO_AROUND,Tower: Missed it! Go around.,Tour : Raté ! Remise des gaz.
+W4_HOLD,HOLD TO TAKE OFF,MAINTIENS POUR DÉCOLLER
+W4_HOW,Hold: nose up    Let go: nose down,Maintiens : nez en haut    Lâche : nez en bas
+W4_CONTROLS,Hold: nose up    Let go: nose down    Tap: shake a stuck gear,Maintiens : nez en haut    Lâche : nez en bas    Tape : secoue un train bloqué
+W4_PULL_UP,PULL UP!,REMONTE !
+W4_CLIMB,TRAFFIC: CLIMB!,TRAFIC : MONTE !
+W4_DESCEND,TRAFFIC: DESCEND!,TRAFIC : DESCENDS !
+W4_FIRE,FIRE! DIVE!,FEU ! PIQUE !
+W4_GEAR_TAP,GEAR STUCK: TAP!,TRAIN BLOQUÉ : TAPE !
+W4_LEAK,FUEL LEAK,FUITE DE CARBURANT
+W4_FUEL_LOW,LOW FUEL,CARBURANT BAS
+W4_ENGINE_OUT,ENGINE OUT: GLIDE,MOTEUR COUPÉ : PLANE
+W4_STORM,LIGHTNING! GET OUT!,ÉCLAIRS ! SORS-EN !
+W4_BUTTER,PERFECT!,PARFAIT !
+W4_SMOOTH,SMOOTH,SOUPLE
+W4_FIRM,FIRM,FERME
+W4_HARD,HARD!,DUR !
+W4_BELLY,BELLY LANDING!,SUR LE VENTRE !
+W4_MARKS,ON THE MARKS +{0},SUR LES MARQUES +{0}
+W4_NEAR,NEAR MISS +{0},FRÔLÉ +{0}
+W4_LOW_PASS,LOW PASS +{0},PASSAGE BAS +{0}
+W4_FIRE_OUT,FIRE OUT +{0},FEU ÉTEINT +{0}
+W4_GEAR_FREE,GEAR DOWN +{0},TRAIN SORTI +{0}
+W4_LOGBOOK,Pilot's logbook,Carnet de vol
+W4_LANDED_HOME,LANDED HOME!,ARRIVÉ !
+W4_GROUNDED,GROUNDED,CLOUÉ AU SOL
+W4_STATS,Red Bobs {0}    Near misses {1}    Crashes {2},Red Bobs {0}    Frôlés {1}    Crashs {2}
+W4_FUEL,FUEL,CARBU
+W4_RADAR,RADAR,RADAR
+W4_SINK,SINK,CHUTE
+W4_AGAIN,Fly again,Revoler

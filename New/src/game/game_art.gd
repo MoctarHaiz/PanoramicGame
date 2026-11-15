@@ -30,6 +30,12 @@ static func preload_art() -> void:
 	if not _pending.is_empty() or not _kept.is_empty():
 		return
 	var files := world_files()
+	if Worlds.is_sky():  # (world 4: its own pictures and the Red Bob; he is drawn in his racer)
+		files.append(BobView.DIR + "bob.png")
+		for path in files:
+			if ResourceLoader.load_threaded_request(path) == OK:
+				_pending.append(path)
+		return
 	if Worlds.is_stars():  # (world 3: its own pictures and his frames; no bandit, no Red Bob, none of world 1's)
 		for file in ResourceLoader.list_directory("res://assets/art/hero"):
 			if file.begins_with("hero_atlas_") and file.ends_with(".png"):
@@ -59,7 +65,7 @@ static func preload_art() -> void:
 ## The chosen world's pictures (Worlds.art: its own, else world 1's), but those it never draws (MOON_UNUSED).
 static func world_files() -> PackedStringArray:
 	var names := PackedStringArray()
-	if Worlds.is_stars():
+	if Worlds.is_stars() or Worlds.is_sky():
 		for file in ResourceLoader.list_directory(Worlds.info().art):
 			if file.ends_with(".png"):
 				names.append(Worlds.info().art + file)

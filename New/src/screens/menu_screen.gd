@@ -17,13 +17,15 @@ const LOGO := "res://assets/art/ui/logo.png"  ## loaded with the menu (a preload
 const KEYART := "res://assets/art/ui/menu_keyart.png"  ## the painted title key art (hero + scene in one picture)
 ## (2026-11-14, a second world) each world's key art: world 2's is its own once painted, else world 1's
 const KEYARTS := ["res://assets/art/ui/menu_keyart.png", "res://assets/art/ui/menu_keyart_moon.png",
-		"res://assets/art/ui/menu_keyart_stars.png"]
+		"res://assets/art/ui/menu_keyart_stars.png", "res://assets/art/ui/menu_keyart_sky.png"]
 ## the world picker's cards (_world_picker). (Round 28, the j9_10 judge of the menu, its play 5.0: "two thumbnail
 ## tiles you can't read at phone size": they were 100 tall; round 39, the j9_12 judge, its play 4.4: "the only gameplay
 ## hint is a thumbnail about 2cm wide: make the world cards 40% larger": they were 124, the logo takes the height left)
 const WORLD_H := 168.0
+const WORLD_H_GRID := 92.0  ## (2026-11-15, a fourth world) four cards stand two by two, each this tall
 ## Each world's card picture: a moment of its play (tools/art/world_cards.py, from the game's captures)
-const WORLD_PICS := ["res://assets/art/ui/world_1.png", "res://assets/art/ui/world_2.png", "res://assets/art/ui/world_3.png"]
+const WORLD_PICS := ["res://assets/art/ui/world_1.png", "res://assets/art/ui/world_2.png", "res://assets/art/ui/world_3.png",
+		"res://assets/art/ui/world_4.png"]
 const KEYART_FOCUS := 0.8  ## how far the picture falls back away from his chest and the ring (grade.gdshader's focus)
 ## Where things are in the key art, as shares of its size: the tip of his gauntleted hand (the title
 ## column keeps clear of it), the left edge of his ring (never pushed off the screen: a tablet shifts the
@@ -195,19 +197,31 @@ func enter(_data: Dictionary) -> void:
 ## selected") each card is a moment of its world's play in the kit's leaning plate, its name on an ink band along its
 ## foot; the chosen one framed in gold (the kit's rule: gold is what is on) with a check, the other a little dimmer in a
 ## dark quiet frame. A tap chooses it: its key art, its best run.
-func _world_picker() -> HBoxContainer:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override(&"separation", 14)
+func _world_picker() -> Container:
+	var n := Worlds.LIST.size()
+	var row: Container
+	var each := Vector2((PLATE_W - 14.0) / n, WORLD_H)
+	if n <= 3:  # (one row)
+		var line := HBoxContainer.new()
+		line.alignment = BoxContainer.ALIGNMENT_CENTER
+		line.add_theme_constant_override(&"separation", 14)
+		row = line
+	else:  # (two by two)
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override(&"h_separation", 14)
+		grid.add_theme_constant_override(&"v_separation", 18)  # (each row's star pill stands over its top edge)
+		grid.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		row = grid
+		each = Vector2((PLATE_W - 14.0) / 2.0, WORLD_H_GRID)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var each := Vector2((PLATE_W - 14.0) / Worlds.LIST.size(), WORLD_H)
 	for i in Worlds.LIST.size():
 		var b := JuicyButton.new()
 		b.custom_minimum_size = each
 		var card := _WorldCard.new()
 		card.picture = load(WORLD_PICS[i]) if i < WORLD_PICS.size() and ResourceLoader.exists(WORLD_PICS[i]) else null
 		card.title = tr(Worlds.LIST[i].title).to_upper()
-		card.stars = int(Save.get([&"best_stars", &"best_stars_2", &"best_stars_3"][i]))
+		card.stars = int(Save.get([&"best_stars", &"best_stars_2", &"best_stars_3", &"best_stars_4"][i]))
 		card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(card)
@@ -220,11 +234,12 @@ func _world_picker() -> HBoxContainer:
 
 
 func _show_world() -> void:
+	var h := WORLD_H if Worlds.LIST.size() <= 3 else WORLD_H_GRID
 	for i in _world_buttons.size():
 		var b := _world_buttons[i]
 		var on := i == Worlds.current
 		for state in [&"normal", &"hover", &"pressed"]:
-			b.add_theme_stylebox_override(state, Ui.on_style(WORLD_H) if on else Ui.plate_style(state == &"pressed", WORLD_H))
+			b.add_theme_stylebox_override(state, Ui.on_style(h) if on else Ui.plate_style(state == &"pressed", h))
 		(b.content as _WorldCard).on = on
 		# (round 29, the A/B judge of round 28: "make the selected level obvious (glow the selected card and dim the
 		# other) so players know which level PLAY will start; a small checkmark is the only sign") the other one waits
@@ -657,7 +672,7 @@ func _layout() -> void:
 	_ribbon_fit.scale = Vector2(rk, rk)
 	var ribbon_size := _ribbon.size * rk
 	var centre_x := col_left + col_w / 2.0
-	var logo_h := clampf(bottom - top - rest - ribbon_size.y * 0.55, 150.0, 330.0)
+	var logo_h := clampf(bottom - top - rest - ribbon_size.y * 0.55, 110.0, 330.0)  # (four worlds: it was 150 at least)
 	var logo_w := logo_h * _logo_tex.get_width() / _logo_tex.get_height()
 	if logo_w > w * 1.02:
 		logo_w = w * 1.02

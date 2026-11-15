@@ -11,8 +11,8 @@ extends Node
 signal changed
 
 const PATH := "user://save.cfg"
-const VERSION := 6  ## 1: the first release (no version, no checksum); 2: version and checksum; 3: the worlds; 4: world 3;
-## 5: world 3's goals (the weaver's rank); 6: world 3's long thread
+const VERSION := 7  ## 1: the first release (no version, no checksum); 2: version and checksum; 3: the worlds; 4: world 3;
+## 5: world 3's goals (the weaver's rank); 6: world 3's long thread; 7: world 4
 ## The keys of a version 2 save (its checksum is over these),
 const _KEYS_V2: Array[StringName] = [
 	&"best_bobs", &"best_stars", &"best_progress", &"games_played", &"wins", &"total_bobs",
@@ -43,13 +43,22 @@ const _KEYS_V5: Array[StringName] = [
 	&"reduce_motion", &"tutorial_learned", &"world", &"best_bobs_2", &"best_stars_2", &"best_progress_2",
 	&"best_score_3", &"best_stars_3", &"best_progress_3", &"goals_rank_3", &"goals_mask_3",
 ]
-## ... and a version 6 one's: world 3's long thread (WeaverThreads): the star-beads strung on it.
+## ... a version 6 one's: world 3's long thread (WeaverThreads): the star-beads strung on it,
+const _KEYS_V6: Array[StringName] = [
+	&"best_bobs", &"best_stars", &"best_progress", &"games_played", &"wins", &"total_bobs",
+	&"total_knocked_out", &"music_on", &"sounds_on", &"vibration_on", &"language", &"ads_removed",
+	&"tutorial_seen", &"notifications_asked", &"music_volume", &"sounds_volume", &"screen_shake",
+	&"reduce_motion", &"tutorial_learned", &"world", &"best_bobs_2", &"best_stars_2", &"best_progress_2",
+	&"best_score_3", &"best_stars_3", &"best_progress_3", &"goals_rank_3", &"goals_mask_3", &"string_3",
+]
+## ... and a version 7 one's: world 4's (Sky Pilot: FlightWorld) bests, its score for the Red Bobs.
 const _KEYS: Array[StringName] = [
 	&"best_bobs", &"best_stars", &"best_progress", &"games_played", &"wins", &"total_bobs",
 	&"total_knocked_out", &"music_on", &"sounds_on", &"vibration_on", &"language", &"ads_removed",
 	&"tutorial_seen", &"notifications_asked", &"music_volume", &"sounds_volume", &"screen_shake",
 	&"reduce_motion", &"tutorial_learned", &"world", &"best_bobs_2", &"best_stars_2", &"best_progress_2",
 	&"best_score_3", &"best_stars_3", &"best_progress_3", &"goals_rank_3", &"goals_mask_3", &"string_3",
+	&"best_score_4", &"best_stars_4", &"best_progress_4",
 ]
 const LANGUAGES := ["", "en", "fr"]
 
@@ -66,6 +75,9 @@ var best_progress_3 := 0.0
 var goals_rank_3 := 0  ## world 3's weaver's rank (0 the first: WeaverGoals.set_for)
 var goals_mask_3 := 0  ## ... which of its three goals are met (bits 0-2)
 var string_3 := 0  ## ... the star-beads strung on his long thread, all runs (WeaverThreads: its patterns)
+var best_score_4 := 0  ## world 4's bests
+var best_stars_4 := 0
+var best_progress_4 := 0.0
 var games_played := 0
 var wins := 0
 var total_bobs := 0
@@ -153,6 +165,22 @@ func record_stars_run(w: OrbitWorld) -> Dictionary:
 	return news
 
 
+## World 4's run (FlightWorld) is over: its bests; what is new.
+func record_flight_run(w: FlightWorld) -> Dictionary:
+	games_played += 1
+	total_bobs += w.bobs_got
+	if w.state == FlightWorld.State.WON:
+		wins += 1
+	else:
+		game_overs_since_ad += 1
+	var news := {"best": w.score > best_score_4, "best_stars": w.stars() > best_stars_4, "was_progress": best_progress_4}
+	best_score_4 = maxi(best_score_4, w.score)
+	best_stars_4 = maxi(best_stars_4, w.stars())
+	best_progress_4 = maxf(best_progress_4, w.progress())
+	write()
+	return news
+
+
 ## The best `what` (bobs, stars, progress) in the world being played (Worlds.current).
 func best(what: StringName) -> Variant:
 	return get(_best_key(what))
@@ -163,8 +191,8 @@ func _set_best(what: StringName, value: Variant) -> void:
 
 
 static func _best_key(what: StringName) -> StringName:
-	if Worlds.current == 2:  # (world 3: its score stands for the Red Bobs)
-		return StringName("best_%s_3" % (&"score" if what == &"bobs" else what))
+	if Worlds.current >= 2:  # (worlds 3 and 4: the score stands for the Red Bobs)
+		return StringName("best_%s_%d" % [&"score" if what == &"bobs" else what, Worlds.current + 1])
 	return StringName("best_%s%s" % [what, "_2" if Worlds.current == 1 else ""])
 
 
@@ -287,6 +315,7 @@ static func decode(text: String) -> Dictionary:
 			3: keys = _KEYS_V3
 			4: keys = _KEYS_V4
 			5: keys = _KEYS_V5
+			6: keys = _KEYS_V6
 		var full := {}
 		for key in keys:
 			full[key] = values.get(key)
@@ -308,6 +337,8 @@ static func migrate(values: Dictionary, from_version: int) -> Dictionary:
 		pass  # version 4 had no goals: rank 1, none met
 	if from_version < 6:
 		pass  # version 5 had no long thread: nothing strung yet
+	if from_version < 7:
+		pass  # version 6 had three worlds: world 4's bests start at nothing
 	return out
 
 
@@ -321,7 +352,7 @@ func _valid(key: StringName, value: Variant) -> Variant:
 			if not (value is int or value is float) or is_nan(float(value)):
 				return null
 			var n := int(value)
-			if key in [&"best_stars", &"best_stars_2", &"best_stars_3"]:
+			if key in [&"best_stars", &"best_stars_2", &"best_stars_3", &"best_stars_4"]:
 				return clampi(n, 0, 3)
 			if key == &"goals_mask_3":
 				return clampi(n, 0, 6)  # (all three met is a rank up, never kept)
