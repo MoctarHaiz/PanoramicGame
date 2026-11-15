@@ -23,11 +23,16 @@ const TALLY_PX := 40  ## the count's letters
 const STAMP_AT := 0.45  ## (World.end_time) the title, as he lands his hop and the doorway lights
 const COUNT_AT := 0.55  ## the tally, counted up in COUNT_TIME
 const COUNT_TIME := 0.4
-const STARS_AT := 0.8  ## the first earned star stamps in (its sockets come with the tally), then one each STAR_STEP
-const STAR_STEP := 0.18
+## the first earned star stamps in (its sockets come with the tally), then one each STAR_STEP (round 32: 0.7 and 0.13,
+## they were 0.8 and 0.18: the third star was still in its stamp, large and turned, as he turned to his doorway: "the
+## third star is offset and larger"; all three settle while he cheers)
+const STARS_AT := 0.7
+const STAR_STEP := 0.13
 const STAR_PX := 50.0
 const STAR_GAP := 14
 const PROMPT_PX := 38
+const PLATE_H := 150.0  ## (round 32) the plate's style is drawn for this height (its frame and line widths)
+const PLATE_PAD := Vector2(56.0, 16.0)  ## from the tally or the stars to the plate's sides, and to its foot
 const PROMPT_LEAD := 0.2  ## the prompt fades in this long before a tap may skip (so it is whole when it may)
 const EDGE := Vector2(30.0, 18.0)  ## from the prompt to the safe area's right edge and foot
 const NEXT_SIZE := Vector2(236.0, 132.0)  ## the next world's card (the menu's card picture is 384 x 254)
@@ -42,8 +47,10 @@ var _tally: HBoxContainer
 var _count: DisplayText
 var _prompt: Control
 var _stars: HBoxContainer
-var _shade: TextureRect  # a soft dark under the tally and the stars (round 21's judge: "the third star and the counter
-# run into the hut's thatched peak": "put them on a soft dark backing")
+var _shade: Panel  # the plate under the tally and the stars (round 21's judge: "the third star and the counter run into
+# the hut's thatched peak": a soft dark; round 32, the j9_11 judge, its play 5.2: "274 / 280 and the three stars float
+# over the hut's thatch with no backing panel: put the results on a framed plate"): the HUD's quiet plate (Ui.plate_style),
+# the title stamped across its top edge
 var _lit: Array[StarBadge] = []
 var _next: Control  # the next world's card (world 1 only), null where there is none
 var _next_in := 0.0  # 0..1: how far it has come in
@@ -55,19 +62,8 @@ func _init(world: World) -> void:
 	_world = world
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_shade = TextureRect.new()
-	var fade := GradientTexture2D.new()
-	fade.fill = GradientTexture2D.FILL_RADIAL
-	fade.fill_from = Vector2(0.5, 0.5)
-	fade.fill_to = Vector2(1.0, 0.5)
-	var g := Gradient.new()
-	g.set_color(0, Color(0.03, 0.01, 0.04, 0.62))
-	g.set_color(1, Color(0.03, 0.01, 0.04, 0.0))
-	g.add_point(0.55, Color(0.03, 0.01, 0.04, 0.42))
-	fade.gradient = g
-	_shade.texture = fade
-	_shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_shade.stretch_mode = TextureRect.STRETCH_SCALE
+	_shade = Panel.new()
+	_shade.add_theme_stylebox_override(&"panel", Ui.plate_style(false, PLATE_H))
 	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_shade.modulate.a = 0.0
 	add_child(_shade)
@@ -194,9 +190,13 @@ func _place() -> void:
 	var row := _stars.get_combined_minimum_size()
 	_stars.size = row
 	_stars.position = Vector2(cx - row.x / 2.0, _tally.position.y + need.y + 6.0)
-	var under := Rect2(_tally.position, need).merge(Rect2(_stars.position, row)).grow_individual(110.0, 26.0, 110.0, 34.0)
-	_shade.position = under.position
-	_shade.size = under.size
+	# the plate: from the title's middle (the title across its top edge) to under the stars, as wide as the title's
+	# ribbon allows, the tally and the stars on its face
+	var top := _title.position.y + _title.size.y * 0.55
+	var foot := _stars.position.y + row.y + PLATE_PAD.y
+	var wide := maxf(maxf(need.x, row.x) + PLATE_PAD.x * 2.0, _title.size.x * 0.7)
+	_shade.position = Vector2(cx - wide / 2.0, top)
+	_shade.size = Vector2(wide, foot - top)
 	var pill := _prompt.custom_minimum_size
 	_prompt.size = pill
 	_prompt.position = Vector2(size.x - insets.z - EDGE.x - pill.x, size.y - insets.w - EDGE.y - pill.y)
