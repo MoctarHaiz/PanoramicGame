@@ -46,7 +46,7 @@ const MOMENT_OF := {"pause": "game", "controls": "game", "resume": "game", "thro
 const MOMENTS := {
 	# (on the low ground, the camera close: at tick 250 the bot is hanging, as in "hang"; on a ledge under the vine the
 	# camera is drawn back to show it)
-	"game": "ticks >= 250 and on_ground and not hanging and y > 440 and flat",
+	"game": "ticks >= 250 and scroll + x > 6560 and on_ground and not hanging and y > 440 and flat",  # (round 12: the fight under the arc over bandit 230's meeting)
 	"climb": "scroll > 5200 and y < 260",
 	"hang": "hanging and scroll > 18000 and open",
 	"home": "at_end and x > 330",

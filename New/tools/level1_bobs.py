@@ -106,6 +106,27 @@ for c in range(W):
         for cc, r in zip(span, HUMP):
             added += put(cc, r)
 
+# (round 12, the blind judge of round 11, at every fight: "a gem trail above the enemy so the player can choose to fight
+# it or jump over it") an arc over where he meets each bandit he can leap: a jump taken 9.5 to 11.9 columns before a
+# plain one's or a leaper's cell carries him over it unhurt (0.35 s; a strong one gives 0.2 s, and is left to the ring),
+# measured from the bot's run with every other bandit gone; the arc is that jump's from the middle of the window. Leaping
+# it, he takes the arc and leaves it standing; ringing it, he takes its drop (World.drop_of). Not over the first bandit
+# (the one the lesson rings), and no bob beside another route's.
+TAKE_OFF = 10.7
+first = min(c for c in range(W) if 96 <= at(c, 17) <= 98)
+for c in range(W):
+    if at(c, 17) not in (96, 97) or c == first:
+        continue
+    p0 = int(c - TAKE_OFF + 0.27 + 0.5)
+    own = [(p0 - 1 + k, r) for k, r in enumerate(ARC)]
+    if any(at(cc, 18) in EMPTY or at(cc, 18) == WATER for cc, _ in own):
+        continue
+    for cc, r in own:
+        near = [(cc + dc, r + dr) for dc in (-1, 0, 1) for dr in (-1, 0, 1) if (dc, dr) != (0, 0)]
+        if any(at(nc, nr) in (84, 85) and (nc, nr) not in own for nc, nr in near):
+            continue
+        added += put(cc, r)
+
 for i, row in zip(grid_rows, cells):
     lines[i] = ",".join(row)
 open(PATH, "w").write("\n".join(lines))

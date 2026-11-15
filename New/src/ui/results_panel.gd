@@ -65,8 +65,9 @@ static func open(game: Control, world: World, news: Dictionary, home: Callable, 
 	bob.custom_minimum_size = Vector2(82, 82)
 	bob.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	big.add_child(bob)
-	# out of the Red Bobs the stars count (the ones he can reach), so the count and the stars agree
-	var total := " / %d" % world.bobs_reachable()
+	# out of the Red Bobs the stars count (the ones he can reach), so the count and the stars agree (never under
+	# his count: a capture's "272 / 237" while the reach constant lagged a new level)
+	var total := " / %d" % maxi(world.bobs_reachable(), world.bobs)
 	var bobs := _ink_text("0" + total, 68)
 	bobs.custom_minimum_size.x = maxf(bobs.custom_minimum_size.x, 300.0)
 	bobs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
