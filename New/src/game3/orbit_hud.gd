@@ -1,14 +1,17 @@
 class_name OrbitHud
 extends Control
-## World 3's HUD, its own (the owner: "COMPLETELY different ... user interface"): a star chart, not a bar.
-## - top left: his three LIGHTS, his own: his face in a ring of beads and three gold four-point stars beside it, in one
-##   ink pill (a lost one goes out to a dark outline, bursting, his face flashing red; the judges: "the star-lives
-##   read as score stars");
-## - top middle: the STAR CHART: the way from the home stone to the Sun Gate, a thread of beads; the three ancestors
-##   on it (hollow until woken, then gold); his bead moving along as he goes; his BEST so far, a pale mark (passing it
-##   is told);
-## - top right: the score in a beadwork disc (an astrolabe's ring of beads round it), and the thread under it: one
-##   bead for each stone in the thread he is laying (a loop needs three); the pause button;
+## World 3's HUD, its own (the owner: "COMPLETELY different ... user interface"; the judges: "a recoloured X/Y UI":
+## lives, a bar and the score in a row along the top, as in worlds 1 and 2). No bar and no row here:
+## - top left, the SKY DIAL, one round instrument: how far he has come, in per cent, big in its middle; round it the way from
+##   the home stone (its upper right) over the top and round to the Sun Gate (its lower right), a thick ring filling gold as he
+##   goes (a progress ring, read at a glance: the A/B judge found a horseshoe of fine beads "nearly unreadable"), his
+##   bead at its end, the three ancestors on it (hollow until woken, then gold), his BEST so far a pale tick across it
+##   (passing it is told); his three LIGHTS on a tab out of the ring's opening on the dial's right, three of his own
+##   faces, an arcade's lives (gold stars "read as score stars", and beside the dial "nothing shows lives"): a lost
+##   one pops, flashes red and goes grey and small;
+## - top right, the score in a beadwork disc, the streak's xN in an amber pill tucked under its left, one bead under
+##   it for each stone in the thread he is laying (a loop needs three), and the pause button (the A/B judge: a score
+##   in the middle "collides with the LOOP burst");
 ## - in the middle, the moments: WOVEN! with what the loop paid; an ancestor woken.
 
 signal pause_pressed
@@ -21,7 +24,9 @@ const PAUSE := 80.0
 const DANGER_TEXT := Color("ff6b6b")
 const DISC := 54.0  ## the score's disc
 const HEAD := preload("res://assets/art/ui/head.png")
-const LIVES_W := 226.0  ## the lights' pill
+const DIAL := 56.0  ## the sky dial's progress ring (its face a see-through disc DIAL + 14 round: planets show through)
+const ARC0 := -PI / 3.0  ## the dial's way: from home at its upper right, over the top and down its left ...
+const ARC := -PI * 4.0 / 3.0  ## ... round to the Sun Gate at its lower right (its opening, on the right, for the tab)
 
 var world: OrbitWorld
 var _score: Label
@@ -46,7 +51,6 @@ var _banner_box := StyleBoxFlat.new()
 const BANNER_TIME := 2.6
 var _pop_y := 0.3
 var _hit_at := -10.0
-var _track := StyleBoxFlat.new()
 var _wove_at := -10.0
 var _chip := 0  ## the streak's xN shown by the score
 var _chip_at := -10.0
@@ -58,6 +62,8 @@ var _coach_box := StyleBoxFlat.new()
 var _coach_shown := 0.0
 var _coach_key := ""
 var _coach_rect := Rect2()  ## where the line was drawn (it steps aside for him or a star-eater under it)
+var dial_rect := Rect2()  ## where the sky dial and its lights are (the world's own words keep off it)
+var _lives_box := StyleBoxFlat.new()
 
 
 func setup(w: OrbitWorld) -> void:
@@ -75,10 +81,6 @@ func setup(w: OrbitWorld) -> void:
 	_pause = StarButton.make("", "pause-fill", Vector2(PAUSE, PAUSE))
 	_pause.pressed.connect(pause_pressed.emit)
 	add_child(_pause)
-	_track.bg_color = Color(INK, 0.78)
-	_track.set_corner_radius_all(26)
-	_track.border_color = Color(0.42, 0.36, 0.7, 0.9)
-	_track.set_border_width_all(2)
 	var x0 := w.stones[w.start_stone].at.x
 	var x1 := w.stones[w.gate].at.x
 	for a in w.ancestors:
@@ -100,6 +102,11 @@ func setup(w: OrbitWorld) -> void:
 	_coach_box.border_color = Color(0.86, 0.92, 1.0, 0.7)
 	_coach_box.set_border_width_all(2)
 	_coach_box.anti_aliasing = true
+	_lives_box.bg_color = Color(INK, 0.82)
+	_lives_box.set_corner_radius_all(26)
+	_lives_box.border_color = Color(0.42, 0.36, 0.7, 0.9)
+	_lives_box.set_border_width_all(2)
+	_lives_box.anti_aliasing = true
 	_banner_box.bg_color = Color(INK, 0.92)
 	_banner_box.set_corner_radius_all(30)
 	_banner_box.border_color = WeaverGoals.MET
@@ -203,66 +210,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var safe := _safe_rect()
-	var y := safe.position.y + TOP + 32.0
-	# the lights: his face in a ring of beads, his three stars beside it, one ink pill
-	var lx := safe.position.x + 6.0
-	draw_style_box(_track, Rect2(lx, y - 30.0, LIVES_W, 60.0))
-	var hc := Vector2(lx + 32.0, y)
-	var hurt := clampf(1.0 - (_clock - _hit_at) / 0.5, 0.0, 1.0)
-	draw_texture_rect(HEAD, Rect2(hc - Vector2(27, 27), Vector2(54, 54)), false,
-			Color(1.0, 1.0 - 0.6 * hurt, 1.0 - 0.6 * hurt).lerp(Color(0.55, 0.5, 0.75), 0.0 if world.lights > 0 else 0.6))
-	for k in 20:
-		BeadArt.bead(self, hc + Vector2.from_angle(TAU * k / 20.0) * 29.0, 4.0, _bead_tone(k))
-	for k in OrbitWorld.LIGHTS:
-		var at := Vector2(lx + 94.0 + k * 50.0, y)
-		var on := k < world.lights
-		var since := _clock - float(_lost_at[k])
-		var pop := 1.0 + (0.5 * exp(-since * 6.0) if since < 1.0 else 0.0)
-		var breath := 1.0 + 0.05 * sin(_clock * 3.0 + k)
-		OrbitView._star(self, at, 24.0 * pop * breath, 9.0 * pop, 4, INK, 5.0)
-		if on:
-			OrbitView._star(self, at, 24.0 * breath, 9.0, 4, GOLD, 0.0)
-			OrbitView._star(self, at + Vector2(-2, -3), 11.0, 4.0, 4, Color(1, 1, 0.9), 0.0)
-		else:
-			OrbitView._star(self, at, 19.0, 6.5, 4, Color(0.25, 0.2, 0.4), 0.0)
-	# the star chart
-	var x0 := safe.position.x + LIVES_W + 54.0
-	var x1 := safe.end.x - 360.0
-	if x1 - x0 > 160.0:
-		var cy := y
-		draw_style_box(_track, Rect2(x0 - 34.0, cy - 26.0, x1 - x0 + 70.0, 52.0))
-		draw_line(Vector2(x0, cy), Vector2(x1, cy), INK, 11.0, true)
-		var dots := int((x1 - x0) / 18.0)
-		var got := world.progress()
-		for k in dots + 1:
-			var t := float(k) / dots
-			var p := Vector2(lerpf(x0, x1, t), cy)
-			BeadArt.dot(self, p, 4.2, GOLD if t <= got else Color(0.42, 0.38, 0.62))
-		# home and the Sun Gate
-		BeadArt.bead(self, Vector2(x0, cy), 13.0, Color("c8743a"))
-		BeadArt.shiny(self, Vector2(x1, cy), 17.0, Color("ffb83a"))
-		for k in 8:
-			var a := TAU * k / 8.0 + _clock * 0.4
-			draw_line(Vector2(x1, cy) + Vector2.from_angle(a) * 15.0, Vector2(x1, cy) + Vector2.from_angle(a) * 23.0, Color("ffb83a"), 3.0, true)
-		for k in _chart_ancestors.size():
-			var p := Vector2(lerpf(x0, x1, _chart_ancestors[k]), cy)
-			var awake := world.ancestor_awake[k] != 0
-			OrbitView._star(self, p, 17.0, 6.5, 8, INK, 4.0)
-			OrbitView._star(self, p, 17.0, 6.5, 8, Color("ffc94a") if awake else Color(0.36, 0.3, 0.58), 0.0)
-		# his best: a pale mark through the chart, BEST under it while no moment is told there (gone once he is past)
-		if best > 0.05 and best < 0.999 and not _past_best:
-			var bx := lerpf(x0, x1, best)
-			draw_line(Vector2(bx, cy - 22.0), Vector2(bx, cy + 22.0), Color(INK, 0.9), 9.0, true)
-			draw_line(Vector2(bx, cy - 20.0), Vector2(bx, cy + 20.0), Color("dffcf8"), 4.0, true)
-		if best > 0.05 and best < 0.999 and not _past_best and (_pops.is_empty() or _pop_y > 0.5):
-			var bx := lerpf(x0, x1, best)
-			var fb0: Font = Ui.font_slant
-			var bt := tr("W3_BEST_MARK")
-			var bw := fb0.get_string_size(bt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
-			draw_string_outline(fb0, Vector2(bx - bw * 0.5, cy + 46.0), bt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, 8, INK)
-			draw_string(fb0, Vector2(bx - bw * 0.5, cy + 46.0), bt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("dffcf8"))
-		var me := Vector2(lerpf(x0, x1, got), cy)
-		BeadArt.shiny(self, me, 12.0, CREAM)
+	_draw_dial(Vector2(safe.position.x + DIAL + 22.0, safe.position.y + TOP + DIAL + 2.0))
 	# the score's disc and the thread's beads (the streak's pill first: the disc over its right end)
 	var disc := _score.position + _score.size * 0.5
 	# the streak: xN in amber beside the disc, what the next loop pays while loops come in a row; while a loop's
@@ -285,14 +233,7 @@ func _draw() -> void:
 		var at := Vector2(cbox.position.x + 14.0 * pop3, disc.y + 12.0 * pop3)
 		draw_string_outline(f2, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, INK)
 		draw_string(f2, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("ffb347"))
-	BeadArt.dot(self, disc, DISC, Color(INK, 0.9))
-	for k in 28:
-		var a := TAU * k / 28.0 + _clock * 0.2
-		BeadArt.bead(self, disc + Vector2.from_angle(a) * DISC, 5.2, _bead_tone(k))
-	var chain := world.chain.size()
-	for k in mini(chain, 8):
-		var p := disc + Vector2(-((mini(chain, 8) - 1) * 9.0) + k * 18.0, DISC + 18.0)
-		BeadArt.shiny(self, p, 8.0, GOLD if chain >= 3 else CREAM)
+	_draw_disc(disc)
 	# a star lost: the screen's edges pulse red
 	var hit := clampf(1.0 - (_clock - _hit_at) / 0.6, 0.0, 1.0)
 	if hit > 0.0:
@@ -376,6 +317,93 @@ func _draw() -> void:
 		draw_string_outline(f, at, str(p[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, size, 14, Color(INK, a))
 		draw_string(f, at, str(p[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(p[1], a))
 		row += float(p[2]) * 1.1
+
+
+## The score's disc: a ring of beads round it, and under it one bead for each stone in the thread he is laying.
+func _draw_disc(disc: Vector2) -> void:
+	BeadArt.dot(self, disc, DISC, Color(INK, 0.9))
+	for k in 28:
+		var a := TAU * k / 28.0 + _clock * 0.2
+		BeadArt.bead(self, disc + Vector2.from_angle(a) * DISC, 5.2, _bead_tone(k))
+	var chain := world.chain.size()
+	for k in mini(chain, 8):
+		var p := disc + Vector2(-((mini(chain, 8) - 1) * 9.0) + k * 18.0, DISC + 18.0)
+		BeadArt.shiny(self, p, 8.0, GOLD if chain >= 3 else CREAM)
+
+
+## The sky dial round `dc`: his face, the ring of his way to the Sun Gate round it, his lights on a tab out of its right.
+func _dial_at(dc: Vector2, t: float) -> Vector2:
+	return dc + Vector2.from_angle(ARC0 + ARC * clampf(t, 0.0, 1.0)) * DIAL
+
+
+func _draw_dial(dc: Vector2) -> void:
+	var got := world.progress()
+	# his lights' tab out of the dial's right (drawn first: the dial over its left end)
+	var tab := Rect2(dc.x + 30.0, dc.y - 28.0, DIAL + 14.0 - 30.0 + 168.0, 56.0)
+	dial_rect = Rect2(dc.x - DIAL - 14.0, 0.0, tab.end.x - (dc.x - DIAL - 14.0), dc.y + DIAL + 14.0)
+	draw_style_box(_lives_box, tab)
+	# its face: a see-through ink disc, a fine violet rim
+	BeadArt.dot(self, dc, DIAL + 14.0, Color(INK, 0.55))
+	BeadArt.dot(self, dc, DIAL - 10.0, Color(INK, 0.3))
+	draw_arc(dc, DIAL + 14.0, 0.0, TAU, 64, Color(0.42, 0.36, 0.7, 0.9), 2.0, true)
+	# the way: a thick ring, ink, the rest of the way dim violet, gold as far as he has come (round ends)
+	draw_arc(dc, DIAL, ARC0, ARC0 + ARC, 48, INK, 20.0, true)
+	draw_arc(dc, DIAL, ARC0, ARC0 + ARC, 48, Color(0.3, 0.26, 0.5), 12.0, true)
+	if got > 0.0:
+		draw_arc(dc, DIAL, ARC0, ARC0 + ARC * got, 40, GOLD, 12.0, true)
+		BeadArt.dot(self, _dial_at(dc, 0.0), 6.0, GOLD)
+	for k in 9:  # fine ticks across the ring, a dial's marks
+		var dir := Vector2.from_angle(ARC0 + ARC * (k + 1) / 10.0)
+		draw_line(dc + dir * (DIAL - 5.0), dc + dir * (DIAL + 5.0), Color(INK, 0.55), 2.0, true)
+	BeadArt.bead(self, _dial_at(dc, 0.0), 11.0, Color("c8743a"))
+	var sun := _dial_at(dc, 1.0)
+	BeadArt.shiny(self, sun, 15.0, Color("ffb83a"))
+	for k in 8:
+		var a := TAU * k / 8.0 + _clock * 0.4
+		draw_line(sun + Vector2.from_angle(a) * 14.0, sun + Vector2.from_angle(a) * 22.0, Color("ffb83a"), 3.0, true)
+	for k in _chart_ancestors.size():
+		var p := _dial_at(dc, _chart_ancestors[k])
+		var awake := world.ancestor_awake[k] != 0
+		OrbitView._star(self, p, 15.0, 5.5, 8, INK, 4.0)
+		OrbitView._star(self, p, 15.0, 5.5, 8, Color("ffc94a") if awake else Color(0.48, 0.42, 0.72), 0.0)
+	# his best: a pale tick across the way, BEST beside it, outside the dial (gone once he is past)
+	if best > 0.05 and best < 0.999 and not _past_best:
+		var dir := Vector2.from_angle(ARC0 + ARC * best)
+		draw_line(dc + dir * (DIAL - 15.0), dc + dir * (DIAL + 15.0), Color(INK, 0.9), 9.0, true)
+		draw_line(dc + dir * (DIAL - 13.0), dc + dir * (DIAL + 13.0), Color("dffcf8"), 4.0, true)
+		var fb0: Font = Ui.font_slant
+		var bt := tr("W3_BEST_MARK")
+		var bs := fb0.get_string_size(bt, HORIZONTAL_ALIGNMENT_LEFT, -1, 19)
+		var bp := dc + dir * (DIAL + 36.0) + Vector2(-bs.x * 0.5, 7.0)
+		bp.x = clampf(bp.x, 8.0, get_rect().size.x - bs.x - 8.0)
+		bp.y = maxf(bp.y, 22.0)
+		draw_string_outline(fb0, bp, bt, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, 8, INK)
+		draw_string(fb0, bp, bt, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color("dffcf8"))
+	BeadArt.shiny(self, _dial_at(dc, got), 12.0, CREAM)
+	# in its middle, how far he has come
+	var fp: Font = Ui.font_slant
+	var pc := "%d%%" % (0 if world.state == OrbitWorld.State.READY else int(floor(got * 100.0)))
+	var pw := fp.get_string_size(pc, HORIZONTAL_ALIGNMENT_LEFT, -1, 36).x
+	draw_string_outline(fp, dc + Vector2(-pw * 0.5, 13.0), pc, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, 12, INK)
+	draw_string(fp, dc + Vector2(-pw * 0.5, 13.0), pc, HORIZONTAL_ALIGNMENT_LEFT, -1, 36, CREAM)
+	# his lights on the tab: three of his faces (one lost pops, flashes red, goes grey, crossed out in red)
+	for k in OrbitWorld.LIGHTS:
+		var at := Vector2(dc.x + DIAL + 14.0 + 32.0 + k * 52.0, dc.y)
+		var on := k < world.lights
+		var since := _clock - float(_lost_at[k])
+		var pop := 1.0 + (0.45 * exp(-since * 6.0) if since < 1.0 else 0.0)
+		var red := clampf(1.0 - since / 0.6, 0.0, 1.0)
+		var size := 44.0 * pop
+		var tint := Color.WHITE if on else Color(0.5, 0.48, 0.62, 0.7)
+		tint = tint.lerp(Color(1.0, 0.35, 0.35), red * 0.8)
+		BeadArt.dot(self, at, size * 0.5 + 3.0, Color(INK, 0.9))
+		draw_texture_rect(HEAD, Rect2(at - Vector2(size, size) * 0.5, Vector2(size, size)), false, tint)
+		if not on:  # a bold red cross: "make lost lives clearly different"
+			var x := size * 0.36
+			for d in [Vector2(x, x), Vector2(x, -x)]:
+				draw_line(at - d, at + d, INK, 11.0, true)
+			for d in [Vector2(x, x), Vector2(x, -x)]:
+				draw_line(at - d, at + d, OrbitView.DANGER, 6.0, true)
 
 
 ## Each star-eater near him but out of the frame: a red arrowhead in a hot glow at the frame's edge, pointing at it

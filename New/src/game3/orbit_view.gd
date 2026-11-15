@@ -66,6 +66,7 @@ var string_base := 0  ## the star-beads on his long thread before this run: its 
 var _thread: Array = WeaverThreads.tones(0)
 var _nets: Array = []  # per loop that netted star-beads: [their places, the loop's middle, the time]
 var _promise := {}  ## the loop the previewed leap would close: {beads (their indices), ancestors, stone}
+var keep_clear := Rect2()  ## the HUD's sky dial, in the viewport's units (the screen sets it): LOOP! keeps off it
 
 
 func setup(w: OrbitWorld) -> void:
@@ -455,9 +456,16 @@ func _draw_promise(c: CanvasItem) -> void:
 	var ww := f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var mw := f.get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var mid := pts[pts.size() - 1] + out * 92.0
-	var view := c.get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()
+	var xf := c.get_global_transform_with_canvas()
+	var view := xf.affine_inverse() * get_viewport_rect()
 	mid.x = clampf(mid.x, view.position.x + (ww + mw) * 0.5 + 30.0, view.end.x - (ww + mw) * 0.5 - 30.0)
-	mid.y = clampf(mid.y, view.position.y + 170.0, view.end.y - 130.0)
+	# (below the HUD's dial and score: the top 200 units of the screen)
+	var under_hud := (xf.affine_inverse() * Vector2(0.0, 200.0)).y + fs * 0.75
+	mid.y = clampf(mid.y, maxf(view.position.y + 170.0, under_hud), view.end.y - 130.0)
+	# (and off the HUD's sky dial: pushed to its right)
+	var on := xf * Rect2(mid - Vector2((ww + mw) * 0.5, fs * 0.75), Vector2(ww + mw, fs * 1.2))
+	if keep_clear.has_area() and on.intersects(keep_clear):
+		mid.x += (keep_clear.end.x + 24.0 - on.position.x) / xf.get_scale().x
 	var at := mid + Vector2(-(ww + mw) * 0.5, fs * 0.35)
 	c.draw_string_outline(f, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 18, NIGHT_INK)
 	c.draw_string(f, at, word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, PREVIEW_GO)
