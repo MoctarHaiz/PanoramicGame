@@ -10,6 +10,8 @@ extends RefCounted
 const LIST: Array[Dictionary] = [
 	{id = &"savanna", title = "WORLD_SAVANNA", level = "res://assets/level/level.txt", art = "res://assets/art/world/"},
 	{id = &"moon", title = "WORLD_MOON", level = "res://assets/level/level2.txt", art = "res://assets/art/world2/"},
+	{id = &"stars", title = "WORLD_STARS", level = "res://assets/level/level3.json", art = "res://assets/art/world3/",
+			screen = &"orbit"},
 ]
 
 ## The world being played (Save.world: the menu's choice).
@@ -22,6 +24,16 @@ static func info() -> Dictionary:
 
 static func id() -> StringName:
 	return LIST[current].id
+
+
+## (world 3) The Star Weave: its own rules and screen (OrbitWorld, the orbit screen), none of world 1's pictures.
+static func is_stars() -> bool:
+	return LIST[current].id == &"stars"
+
+
+## The screen the chosen world is played on (Nav).
+static func screen() -> StringName:
+	return LIST[current].get("screen", &"game")
 
 
 static func is_moon() -> bool:

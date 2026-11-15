@@ -11,7 +11,7 @@ extends Node
 signal changed
 
 const PATH := "user://save.cfg"
-const VERSION := 3  ## 1: the first release (no version, no checksum); 2: version and checksum; 3: the worlds
+const VERSION := 4  ## 1: the first release (no version, no checksum); 2: version and checksum; 3: the worlds; 4: world 3
 ## The keys of a version 2 save (its checksum is over these),
 const _KEYS_V2: Array[StringName] = [
 	&"best_bobs", &"best_stars", &"best_progress", &"games_played", &"wins", &"total_bobs",
@@ -19,12 +19,20 @@ const _KEYS_V2: Array[StringName] = [
 	&"tutorial_seen", &"notifications_asked", &"music_volume", &"sounds_volume", &"screen_shake",
 	&"reduce_motion", &"tutorial_learned",
 ]
-## ... and a version 3 one's: the world chosen and world 2's own bests (the best_* above are world 1's).
+## ... a version 3 one's: the world chosen and world 2's own bests (the best_* above are world 1's),
+const _KEYS_V3: Array[StringName] = [
+	&"best_bobs", &"best_stars", &"best_progress", &"games_played", &"wins", &"total_bobs",
+	&"total_knocked_out", &"music_on", &"sounds_on", &"vibration_on", &"language", &"ads_removed",
+	&"tutorial_seen", &"notifications_asked", &"music_volume", &"sounds_volume", &"screen_shake",
+	&"reduce_motion", &"tutorial_learned", &"world", &"best_bobs_2", &"best_stars_2", &"best_progress_2",
+]
+## ... and a version 4 one's: world 3's (the Star Weave: OrbitWorld) bests, its score for the Red Bobs.
 const _KEYS: Array[StringName] = [
 	&"best_bobs", &"best_stars", &"best_progress", &"games_played", &"wins", &"total_bobs",
 	&"total_knocked_out", &"music_on", &"sounds_on", &"vibration_on", &"language", &"ads_removed",
 	&"tutorial_seen", &"notifications_asked", &"music_volume", &"sounds_volume", &"screen_shake",
 	&"reduce_motion", &"tutorial_learned", &"world", &"best_bobs_2", &"best_stars_2", &"best_progress_2",
+	&"best_score_3", &"best_stars_3", &"best_progress_3",
 ]
 const LANGUAGES := ["", "en", "fr"]
 
@@ -35,6 +43,9 @@ var world := 0  ## the world chosen on the menu (Worlds.LIST)
 var best_bobs_2 := 0  ## world 2's bests
 var best_stars_2 := 0
 var best_progress_2 := 0.0
+var best_score_3 := 0  ## world 3's bests
+var best_stars_3 := 0
+var best_progress_3 := 0.0
 var games_played := 0
 var wins := 0
 var total_bobs := 0
@@ -89,6 +100,22 @@ func record_run(w: World) -> Dictionary:
 	return news
 
 
+## (world 3) Records a finished run of the Star Weave: {"best": a new best score, "best_stars": more stars}.
+func record_stars_run(w: OrbitWorld) -> Dictionary:
+	games_played += 1
+	total_knocked_out += w.knocked
+	if w.state == OrbitWorld.State.WON:
+		wins += 1
+	else:
+		game_overs_since_ad += 1
+	var news := {"best": w.score > best_score_3, "best_stars": w.stars() > best_stars_3}
+	best_score_3 = maxi(best_score_3, w.score)
+	best_stars_3 = maxi(best_stars_3, w.stars())
+	best_progress_3 = maxf(best_progress_3, w.progress())
+	write()
+	return news
+
+
 ## The best `what` (bobs, stars, progress) in the world being played (Worlds.current).
 func best(what: StringName) -> Variant:
 	return get(_best_key(what))
@@ -99,6 +126,8 @@ func _set_best(what: StringName, value: Variant) -> void:
 
 
 static func _best_key(what: StringName) -> StringName:
+	if Worlds.current == 2:  # (world 3: its score stands for the Red Bobs)
+		return StringName("best_%s_3" % (&"score" if what == &"bobs" else what))
 	return StringName("best_%s%s" % [what, "_2" if Worlds.current == 1 else ""])
 
 
@@ -215,7 +244,7 @@ static func decode(text: String) -> Dictionary:
 		if StringName(key) in _KEYS:
 			values[StringName(key)] = cfg.get_value("save", key)
 	if version >= 2:
-		var keys := _KEYS_V2 if version == 2 else _KEYS
+		var keys := _KEYS_V2 if version == 2 else (_KEYS_V3 if version == 3 else _KEYS)
 		var full := {}
 		for key in keys:
 			full[key] = values.get(key)
@@ -231,6 +260,8 @@ static func migrate(values: Dictionary, from_version: int) -> Dictionary:
 		pass  # version 1 had the same keys: only the version and the checksum are new
 	if from_version < 3:
 		pass  # version 2 had no world: world 1, and world 2's bests start at nothing
+	if from_version < 4:
+		pass  # version 3 had two worlds: world 3's bests start at nothing
 	return out
 
 
@@ -244,7 +275,7 @@ func _valid(key: StringName, value: Variant) -> Variant:
 			if not (value is int or value is float) or is_nan(float(value)):
 				return null
 			var n := int(value)
-			if key == &"best_stars" or key == &"best_stars_2":
+			if key in [&"best_stars", &"best_stars_2", &"best_stars_3"]:
 				return clampi(n, 0, 3)
 			if key == &"world":
 				return clampi(n, 0, Worlds.LIST.size() - 1)

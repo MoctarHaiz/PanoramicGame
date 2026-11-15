@@ -1,0 +1,463 @@
+extends Screen
+## World 3, the Star Weave: the rules (OrbitWorld), their picture (OrbitView), its HUD (OrbitHud), the sky behind,
+## the controls, pause and its own end: the night's star chart (OrbitEnd).
+##
+## Controls: swipe up to LEAP (where he is on his stone is where he goes: watch the dotted path), tap to throw the
+## chakram, swipe left or right to run that way, swipe down in the air to DIVE back to the nearest stone. Keys: up or
+## W, space, left and right, down or S, P or Esc.
+## The camera is not turned: it frames the stone he is on, where a leap now would take him (or, in the air, the stone
+## pulling him and the next), easing between them, closer on a small sky (CAM_ZOOM).
+
+const SKY := preload("res://assets/art/world3/sky.png")
+const SKY_DRIFT := 0.05  ## the sky moves this share of the camera's moves
+const CAM_ZOOM := Vector2(0.42, 0.78)  ## the camera's zoom at its widest and its closest (1: 640 units tall)
+const CAM_MARGIN := 210.0  ## units kept round what it frames
+const CAM_EASE := 3.2  ## 1/s
+const ZOOM_EASE := 2.0
+const END_WIN := 2.4  ## seconds of his cheer on the Sun Gate before the chart
+const END_LOSE := 1.6
+const TWINKLES := 70
+
+var world: OrbitWorld
+var view: OrbitView
+var hud: OrbitHud
+var autopilot: Object  ## plays instead of the player (captures, tests): any object with act(world, screen)
+var phase := &"ready"
+var _reader := TouchReader.new()
+var _sky := TextureRect.new()
+var _twinkle := Control.new()
+var _stage := Node2D.new()
+var _clip := Control.new()
+var _overlay: Control
+var _start_card: Control
+var _acc := 0.0
+var _clock := 0.0
+var _end_time := 0.0
+var _paused := false
+var _cam := Vector2.ZERO
+var _zoom := 0.6
+var _cam_placed := false
+var _shake := 0.0
+var _seeds: PackedVector3Array = []
+var _results := false
+
+
+func enter(data: Dictionary) -> void:
+	world = data.get("world", null)
+	if not world:
+		world = OrbitWorld.load_level(Worlds.level_path())
+	_sky.texture = SKY
+	_sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_sky.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	_sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_sky)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77
+	for k in TWINKLES:
+		_seeds.append(Vector3(rng.randf(), rng.randf(), rng.randf()))
+	_twinkle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_twinkle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_twinkle.draw.connect(_draw_twinkles)
+	_twinkle.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	add_child(_twinkle)
+	_clip.clip_contents = true
+	_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_clip)
+	_clip.add_child(_stage)
+	view = OrbitView.new()
+	_stage.add_child(view)
+	view.setup(world)
+	hud = OrbitHud.new()
+	add_child(hud)
+	hud.setup(world)
+	hud.pause_pressed.connect(pause_game)
+	world.leapt.connect(func() -> void:
+		view.hero.leapt()
+		Audio.play_sfx(&"jump"))
+	world.landed.connect(_on_landed)
+	world.thrown.connect(func() -> void:
+		view.hero.threw()
+		Audio.play_sfx(&"throw"))
+	world.bead_taken.connect(_on_bead)
+	world.beast_hit.connect(_on_beast_hit)
+	world.wove.connect(_on_wove)
+	world.hurt.connect(_on_hurt)
+	world.lost.connect(_on_lost)
+	world.respawned.connect(func() -> void:
+		Audio.play_sfx(&"spring")
+		Fx.ring(view.fx, world.feet + world.up * 60.0, 20.0, 160.0, 0.5, Color(1.0, 0.86, 0.5, 0.9), 8.0))
+	world.shrugged.connect(func(i: int) -> void:
+		Audio.play_sfx(&"bump")
+		Fx.dust(view.fx, world.stones[i].at + Vector2.from_angle(world.ang) * world.stones[i].r, 10, 200.0, 0.0, 1.2))
+	world.dived.connect(func() -> void: Audio.play_sfx(&"dive"))
+	world.won.connect(_on_won)
+	world.died.connect(func() -> void:
+		phase = &"dead"
+		_end_time = 0.0
+		Audio.play_sfx(&"death")
+		Haptics.death())
+	_start_card = _make_start_card()
+	_start_card.z_index = 20
+	add_child(_start_card)
+	resized.connect(_layout)
+	_layout()
+	Audio.play_music(&"game")
+
+
+func _layout() -> void:
+	_reader.swipe_min = 30.0
+	var v := get_viewport_rect().size
+	_sky.size = v * 1.12
+
+
+# --- the clock -------------------------------------------------------------------------------------------------------
+
+func _process(delta: float) -> void:
+	_clock += delta
+	if autopilot and phase == &"ready":
+		_start()
+	if not _paused:
+		if phase == &"play":
+			if autopilot:
+				autopilot.call(&"act", world, self)
+			_acc += delta
+			var n := 0
+			while _acc >= OrbitWorld.TICK and n < 6:
+				world.step()
+				_acc -= OrbitWorld.TICK
+				n += 1
+			view.alpha = clampf(_acc / OrbitWorld.TICK, 0.0, 1.0)
+		elif phase == &"won" or phase == &"dead":
+			_end_time += delta
+			view.alpha = 1.0
+			if not _results and _end_time > (END_WIN if phase == &"won" else END_LOSE):
+				_show_end()
+		view.phase = phase
+		view.update(delta)
+	_place_camera(delta)
+	_twinkle.queue_redraw()
+
+
+func _place_camera(delta: float) -> void:
+	var w := world
+	var v := get_viewport_rect().size
+	var feet := w.prev_feet.lerp(w.feet, view.alpha)
+	var box := Rect2(feet, Vector2.ZERO)
+	if w.in_air():
+		var near := _nearest(feet, -1)
+		if near >= 0:
+			var s := w.stones[near]
+			box = box.expand(s.at - Vector2.ONE * s.r).expand(s.at + Vector2.ONE * s.r)
+		box = box.expand(feet + w.vel * 0.35)
+	else:
+		var s := w.stones[w.stone]
+		box = box.expand(s.at - Vector2.ONE * (s.r + 150.0)).expand(s.at + Vector2.ONE * (s.r + 150.0))
+		var p := view._preview
+		if not p.is_empty() and p.end == &"stone":
+			var t := w.stones[int(p.stone)]
+			box = box.expand(t.at - Vector2.ONE * t.r).expand(t.at + Vector2.ONE * t.r)
+		else:
+			var next := _nearest(s.at + Vector2(s.r + 400.0, 0.0), w.stone)
+			if next >= 0:
+				var t := w.stones[next]
+				box = box.expand(t.at - Vector2.ONE * t.r * 0.6).expand(t.at + Vector2.ONE * t.r * 0.6)
+	box = box.grow(CAM_MARGIN)
+	var units := v / 640.0  # px a unit at zoom 1 (the screen is 640 units tall)
+	var fit := minf(v.x / (box.size.x * units.y), v.y / (box.size.y * units.y))
+	var want_zoom := clampf(fit, CAM_ZOOM.x, CAM_ZOOM.y)
+	if phase == &"won":
+		want_zoom = CAM_ZOOM.y
+		box = Rect2(feet - Vector2(0, 60), Vector2.ZERO)
+	var want := box.get_center()
+	if not _cam_placed:
+		_cam = want
+		_zoom = want_zoom
+		_cam_placed = true
+	_cam = _cam.lerp(want, 1.0 - exp(-delta * CAM_EASE))
+	_zoom = lerpf(_zoom, want_zoom, 1.0 - exp(-delta * ZOOM_EASE))
+	_shake = maxf(_shake - delta * 2.5, 0.0)
+	var k := _zoom * v.y / 640.0
+	var jolt := Vector2(sin(_clock * 53.0), cos(_clock * 47.0)) * 18.0 * _shake * _shake * Prefs.shake()
+	_stage.scale = Vector2(k, k)
+	_stage.position = v * 0.5 - _cam * k + jolt
+	_sky.position = -(v * 0.06) - Vector2(fposmod(_cam.x * SKY_DRIFT * k, v.x * 0.06), _cam.y * SKY_DRIFT * k * 0.3).clamp(Vector2.ZERO, v * 0.06)
+
+
+func _nearest(p: Vector2, skip: int) -> int:
+	var best := -1
+	var near := INF
+	for i in world.stones.size():
+		if i == skip:
+			continue
+		var d := p.distance_to(world.stones[i].at) - world.stones[i].r
+		if d < near:
+			near = d
+			best = i
+	return best
+
+
+func _draw_twinkles() -> void:
+	var v := get_viewport_rect().size
+	var crosses: Array[Vector3] = []
+	for k in _seeds.size():
+		var s := _seeds[k]
+		var p := Vector2(fposmod(s.x * v.x * 1.3 - _cam.x * 0.08, v.x * 1.3) - v.x * 0.15, fposmod(s.y * v.y - _cam.y * 0.05, v.y))
+		var tw := 0.5 + 0.5 * sin(_clock * (1.2 + s.z * 2.0) + k)
+		var r := 1.2 + 2.6 * s.z * tw
+		BeadArt.dot(_twinkle, p, r, Color(1.0, 0.95, 0.85, 0.35 + 0.5 * tw))
+		if s.z > 0.8:
+			crosses.append(Vector3(p.x, p.y, tw))
+	for q in crosses:  # (after every dot: the dots batch)
+		var p := Vector2(q.x, q.y)
+		var r := 1.2 + 2.6 * q.z
+		_twinkle.draw_line(p - Vector2(r * 3.0, 0), p + Vector2(r * 3.0, 0), Color(1, 0.9, 0.7, 0.4 * q.z), 1.5)
+		_twinkle.draw_line(p - Vector2(0, r * 3.0), p + Vector2(0, r * 3.0), Color(1, 0.9, 0.7, 0.4 * q.z), 1.5)
+
+
+# --- the controls ----------------------------------------------------------------------------------------------------
+
+func _input(event: InputEvent) -> void:
+	if _paused or _results:
+		return
+	if phase == &"won" or phase == &"dead":
+		var tap := event as InputEventScreenTouch
+		if tap and tap.pressed:
+			_show_end()
+		return
+	if event is InputEventScreenTouch:
+		var touch := event as InputEventScreenTouch
+		if touch.pressed:
+			if hud.pause_hit(touch.position):
+				return
+			if phase == &"ready":
+				_start()
+			_reader.press(touch.index, touch.position, _clock)
+		elif _reader.is_down(touch.index):
+			_move(_reader.release(touch.index, touch.position, _clock))
+	elif event is InputEventScreenDrag:
+		var drag := event as InputEventScreenDrag
+		_move(_reader.drag(drag.index, drag.position, _clock))
+
+
+func _move(action: StringName) -> void:
+	match action:
+		&"throw":
+			world.throw()
+		&"jump":
+			world.leap()
+		&"down":
+			world.dive()
+		&"left":
+			world.turn(Vector2.LEFT)
+		&"right":
+			world.turn(Vector2.RIGHT)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if not key or not key.pressed or key.echo:
+		return
+	if _paused:
+		if key.keycode in [KEY_P, KEY_ESCAPE]:
+			resume_game()
+		return
+	if phase == &"won" or phase == &"dead":
+		_show_end()
+		return
+	if phase == &"ready":
+		_start()
+	match key.keycode:
+		KEY_UP, KEY_W:
+			world.leap()
+		KEY_DOWN, KEY_S:
+			world.dive()
+		KEY_LEFT, KEY_A:
+			world.turn(Vector2.LEFT)
+		KEY_RIGHT, KEY_D:
+			world.turn(Vector2.RIGHT)
+		KEY_SPACE, KEY_X, KEY_J:
+			world.throw()
+		KEY_P, KEY_ESCAPE:
+			pause_game()
+
+
+func _start() -> void:
+	if phase != &"ready":
+		return
+	phase = &"play"
+	world.start()
+	if _start_card:
+		var card := _start_card
+		_start_card = null
+		var t := card.create_tween()
+		t.tween_property(card, "modulate:a", 0.0, 0.3)
+		t.tween_callback(card.queue_free)
+
+
+## Before the first touch: the world's name and its three moves, drawn as it draws (not the other worlds' card).
+func _make_start_card() -> Control:
+	var card := Control.new()
+	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var clock := [0.0]
+	card.draw.connect(func() -> void:
+		var v := card.get_rect().size
+		var f: Font = Ui.font_slant
+		var lines := [[tr("WORLD_STARS").to_upper(), 66, Color("ffd36b")],
+				[tr("W3_HINT_LEAP"), 30, Color("fff1d6")],
+				[tr("W3_HINT_WEAVE"), 30, Color("fff1d6")],
+				[tr("TAP_TO_START"), 38, Color("ffd36b")]]
+		var y := v.y * 0.6
+		# a soft dark pool under the words (they lie over the home stone and the sky)
+		card.draw_texture_rect_region(BeadArt.texture(), Rect2(Vector2(v.x * 0.5 - 560.0, y - 150.0), Vector2(1120.0, 400.0)),
+				Rect2(BeadArt.CELL, 0, BeadArt.CELL, BeadArt.CELL), Color(0.03, 0.02, 0.09, 0.5))
+		for l: Array in lines:
+			if l == lines[3]:
+				y += 22.0
+			var size: int = l[1]
+			var text: String = l[0]
+			var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+			var a := 1.0
+			if l == lines[3]:
+				a = 0.7 + 0.3 * sin(clock[0] * 4.0)
+			card.draw_string_outline(f, Vector2((v.x - w) * 0.5, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 14, Color(OrbitHud.INK, a))
+			card.draw_string(f, Vector2((v.x - w) * 0.5, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(l[2], a))
+			y += size * 1.35)
+	card.set_process(true)
+	var t := Timer.new()
+	t.wait_time = 1.0 / 30.0
+	t.autostart = true
+	t.timeout.connect(func() -> void:
+		clock[0] += t.wait_time
+		card.queue_redraw())
+	card.add_child(t)
+	return card
+
+
+# --- what happens ----------------------------------------------------------------------------------------------------
+
+func _on_landed(i: int, again: bool) -> void:
+	Audio.play_sfx(&"land", 1.0 if again else 1.15, 0.8)
+	Haptics.land()
+	view.hero.landed()
+	var s := world.stones[i]
+	Fx.dust(view.fx, world.feet, 8, 140.0, 0.0, 1.0)
+	if s.kind == &"drum":
+		Fx.ring(view.fx, s.at, s.r, s.r + 60.0, 0.3, Color(1.0, 0.8, 0.45, 0.7), 6.0)
+
+
+func _on_bead(at: Vector2, chain: int) -> void:
+	Audio.play_tuned(&"bob", mini(chain, 7))
+	Haptics.pickup()
+	Fx.glow(view.fx, at, Color(1.0, 0.9, 0.6, 0.8), 0.15, 0.5, 0.25)
+
+
+func _on_beast_hit(at: Vector2, by_weave: bool) -> void:
+	if by_weave:
+		Fx.glow(view.fx, at, Color(0.6, 0.95, 1.0, 0.9), 0.2, 0.9, 0.4)
+		Fx.ring(view.fx, at, 10.0, 120.0, 0.4, Color(0.5, 0.95, 1.0, 0.9), 8.0)
+	else:
+		Audio.play_sfx(&"knock_out")
+		Haptics.knock()
+		Fx.knock_out(view.fx, at + (at - world.stones[_nearest(at, -1)].at).normalized() * 30.0, at)
+		_shake = maxf(_shake, 0.5)
+
+
+func _on_wove(loop: PackedVector2Array, n: int, _gain: int, woke: Array) -> void:
+	Audio.play_sfx(&"streak")
+	Haptics.success()
+	_shake = maxf(_shake, 0.35)
+	var mid := Vector2.ZERO
+	for p in loop:
+		mid += p
+	mid /= maxf(loop.size(), 1)
+	Fx.ring(view.fx, mid, 40.0, 420.0 + 60.0 * n, 0.7, Color(1.0, 0.85, 0.45, 0.9), 14.0)
+	for k: int in woke:
+		var at := world.ancestors[k]
+		Fx.glow(view.fx, at, Color(1.0, 0.9, 0.55, 1.0), 0.4, 3.0, 0.9)
+		Fx.rays(view.fx, at, Color(1.0, 0.85, 0.45, 0.9), 14, 260.0, 1.1)
+		Audio.play_tuned(&"star", 2)
+
+
+func _on_hurt(lights: int) -> void:
+	Audio.play_sfx(&"hurt")
+	Audio.play_sfx(&"heart_break")
+	Haptics.hurt()
+	view.hero.hurt()
+	_shake = maxf(_shake, 0.7)
+	if lights == 1:
+		Audio.play_sfx(&"last_heart")
+
+
+func _on_lost(lights: int) -> void:
+	Audio.play_sfx(&"fell")
+	Audio.play_sfx(&"heart_break")
+	Haptics.fall()
+	_shake = maxf(_shake, 0.4)
+	if lights == 1:
+		Audio.play_sfx(&"last_heart")
+
+
+func _on_won() -> void:
+	phase = &"won"
+	_end_time = 0.0
+	Audio.play_sfx(&"door")
+	Haptics.success()
+	var g := world.stones[world.gate]
+	Fx.rays(view.fx, g.at, Color(1.0, 0.85, 0.45, 0.9), 18, 420.0, 1.6)
+	Fx.ring(view.fx, g.at, g.r, g.r + 500.0, 1.0, Color(1.0, 0.85, 0.45, 0.9), 16.0)
+
+
+func _notification(what: int) -> void:
+	# (as world 1's screen: not on a desktop debug run, the captures' window losing focus froze the bot's run)
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT] \
+			and phase == &"play" and (not Config.is_debug or Config.is_mobile):
+		pause_game.call_deferred()
+
+
+# --- pause and the end -----------------------------------------------------------------------------------------------
+
+func pause_game() -> void:
+	if _paused or phase != &"play":
+		return
+	_paused = true
+	Audio.play_sfx(&"panel_open")
+	_overlay = OrbitPause.open(self, resume_game, _go_home)
+	_overlay.z_index = 20
+	hud.visible = false
+
+
+func resume_game() -> void:
+	if not _paused:
+		return
+	_paused = false
+	Audio.play_sfx(&"panel_close")
+	if is_instance_valid(_overlay):
+		_overlay.queue_free()
+	_overlay = null
+	hud.visible = true
+	_acc = 0.0
+
+
+func _show_end() -> void:
+	if _results:
+		return
+	_results = true
+	hud.leave()
+	var news := Save.record_stars_run(world)
+	_overlay = OrbitEnd.open(self, world, news, _go_home, func() -> void: Nav.go(&"orbit"))
+	_overlay.z_index = 20
+
+
+func _go_home() -> void:
+	Nav.go(&"menu")
+
+
+func back() -> void:
+	if _results:
+		_go_home()
+	elif _paused:
+		resume_game()
+	else:
+		pause_game()

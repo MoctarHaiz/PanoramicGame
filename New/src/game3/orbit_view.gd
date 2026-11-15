@@ -1,0 +1,292 @@
+class_name OrbitView
+extends Node2D
+## World 3, the Star Weave: the picture of OrbitWorld, in the world's units (the screen places and scales it).
+## Back to front:
+## - each stone's pull: a faint ring of dots where its halo ends (what will catch a leap);
+## - the woven loops: filled with a warm light, their threads bright, the beadwork's triangles along them;
+## - the light left in each stone: a ring of beads round it going out one by one while he stands on it (a lit ring
+##   of gold for good once woven);
+## - the stones (stones.png: grass, beads, moonstone, the home stone, the drum, the dying stone; the Sun Gate is the
+##   bead stone in the sun's disc, an arch of rays over it);
+## - the thread he is laying: gold beads from stone to stone, and the leap he is in;
+## - the star-beads and the sleeping ANCESTORS (a great star, dim, breathing; woken, gold and rayed);
+## - the star-eaters, Panoramic, the chakram; the leap's preview: beads along where a leap now would take him, gold
+##   onto another stone, cream back onto his own, red into the void, a ring where he would land;
+## - the effects (fx).
+
+const STONES_TEX := preload("res://assets/art/world3/stones.png")
+const BEASTS_TEX := preload("res://assets/art/world3/beasts.png")
+const SPIN_TEX := preload("res://assets/art/fx/ring_spin.png")
+const STONES_JSON := "res://assets/art/world3/stones.json"
+const BEASTS_JSON := "res://assets/art/world3/beasts.json"
+const BEAST_LONG := 150.0  ## units nose to tail
+const CHAKRAM := 64.0  ## units across
+const BEAD_TONES: Array[Color] = [Color("ffd36b"), Color("fff4dc"), Color("3fd0c9"), Color("ff7a5c"), Color("ffd36b"),
+		Color("6c8cff")]
+const THREAD := Color("ffd36b")
+const THREAD_DARK := Color("6b3a10")
+const PREVIEW_GO := Color("ffe08a")
+const PREVIEW_SAME := Color("f4ecff")
+const PREVIEW_VOID := Color("ff4a4a")
+const LOOP_FILL := Color(1.0, 0.78, 0.36, 0.13)
+const NIGHT_INK := Color("120a24")
+const LIGHT_BEADS := 12
+
+var world: OrbitWorld
+var fx := Node2D.new()
+var hero := OrbitHero.new()
+var phase := &"ready"
+var alpha := 1.0
+var _stone_info := {}
+var _beast_info := {}
+var _stone_sprites: Array[Sprite2D] = []
+var _beast_sprites: Array[Sprite2D] = []
+var _chakram := Sprite2D.new()
+var _front := Node2D.new()
+var _back := Node2D.new()
+var _loops: Array = []  # per woven loop: [its simple pieces (filled), its thread, the time it was woven]
+var _clock := 0.0
+var _preview := {}
+var _woke_at: Dictionary = {}  # ancestor -> clock when woken
+var _gate_rays := 0.0
+
+
+func setup(w: OrbitWorld) -> void:
+	world = w
+	hero.world = w
+	_stone_info = (load(STONES_JSON) as JSON).data
+	_beast_info = (load(BEASTS_JSON) as JSON).data
+	_back.draw.connect(_draw_back)
+	_back.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # (BeadArt's beads, drawn small)
+	add_child(_back)
+	for s in w.stones:
+		var sp := Sprite2D.new()
+		var kind := String(s.kind)
+		if kind == "gate":
+			kind = "beads"
+		var info: Dictionary = _stone_info[kind]
+		var reg: Array = info.region
+		sp.texture = STONES_TEX
+		sp.region_enabled = true
+		sp.region_rect = Rect2(reg[0], reg[1], reg[2], reg[3])
+		sp.centered = false
+		sp.offset = -Vector2(info.ball[0], info.ball[1])
+		sp.scale = Vector2.ONE * (s.r / float(info.r))
+		sp.position = s.at
+		add_child(sp)
+		_stone_sprites.append(sp)
+	for b in w.beasts:
+		var sp := Sprite2D.new()
+		sp.texture = BEASTS_TEX
+		sp.region_enabled = true
+		sp.centered = false
+		add_child(sp)
+		_beast_sprites.append(sp)
+	add_child(hero)
+	_chakram.texture = SPIN_TEX
+	_chakram.region_enabled = true
+	_chakram.visible = false
+	_chakram.scale = Vector2.ONE * (CHAKRAM / 96.0)
+	add_child(_chakram)
+	_front.draw.connect(_draw_front)
+	_front.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	add_child(_front)
+	fx.z_index = 10
+	add_child(fx)
+	w.wove.connect(_on_wove)
+
+
+func _on_wove(loop: PackedVector2Array, _n: int, _gain: int, woke: Array) -> void:
+	var pieces := Geometry2D.offset_polygon(loop, 0.0)
+	var fills: Array = []
+	for p: PackedVector2Array in pieces:
+		if Geometry2D.triangulate_polygon(p).size() > 0:
+			fills.append(p)
+	_loops.append([fills, loop, _clock])
+	for k: int in woke:
+		_woke_at[k] = _clock
+
+
+func update(delta: float) -> void:
+	_clock += delta
+	var w := world
+	for i in w.stones.size():
+		var s := w.stones[i]
+		var sp := _stone_sprites[i]
+		var lit := 1.0 if s.woven else lerpf(0.72, 1.0, s.light)
+		var c := Color(lit, lit, lit * 1.02)
+		if s.dark > 0.0:
+			c = Color(0.32, 0.27, 0.48, 0.55)
+		sp.modulate = c
+	for i in w.beasts.size():
+		_place_beast(w.beasts[i], _beast_sprites[i])
+	if phase == &"play" or phase == &"ready":
+		hero.show_state(alpha, delta, phase)
+	else:
+		hero.show_state(alpha, delta, phase)
+	_chakram.visible = w.chakram_on
+	if w.chakram_on:
+		var f := int(_clock * 24.0) % 8
+		_chakram.region_rect = Rect2(f * 96, 0, 96, 96)
+		_chakram.position = w.chakram_at
+	_preview = {}
+	if phase == &"play" and not w.in_air():
+		_preview = w.predict(w.ang)
+	_back.queue_redraw()
+	_front.queue_redraw()
+
+
+func _place_beast(b: OrbitWorld.Beast, sp: Sprite2D) -> void:
+	sp.visible = b.alive
+	if not b.alive:
+		return
+	var name := "pounce" if b.pounce else ("crawl_a" if int(b.t * 6.0) % 2 == 0 else "crawl_b")
+	var info: Dictionary = _beast_info[name]
+	var reg: Array = info.region
+	sp.region_rect = Rect2(reg[0], reg[1], reg[2], reg[3])
+	sp.offset = -Vector2(info.feet[0], info.feet[1] - 6.0)
+	var k := BEAST_LONG / 250.0
+	var face := 1.0 if b.w > 0.0 else -1.0
+	sp.scale = Vector2(k * face, k)
+	sp.position = world.beast_at(b)
+	sp.rotation = b.ang + PI / 2.0
+
+
+# --- behind the stones -----------------------------------------------------------------------------------------------
+
+func _draw_back() -> void:
+	var w := world
+	var c := _back
+	# the halos: where each stone's pull ends
+	for s in w.stones:
+		if s.dark > 0.0:
+			continue
+		var hr := s.r + OrbitWorld.HALO
+		var n := int(TAU * hr / 46.0)
+		for k in n:
+			var a := TAU * k / n + _clock * 0.05
+			BeadArt.dot(c, s.at + Vector2.from_angle(a) * hr, 2.6, Color(0.75, 0.8, 1.0, 0.16))
+	# the woven loops (their fills, then the gold rings of the woven stones, then every bead: the beads batch)
+	for L: Array in _loops:
+		var age := _clock - float(L[2])
+		var flash := clampf(1.0 - age / 0.8, 0.0, 1.0)
+		for p: PackedVector2Array in L[0]:
+			c.draw_colored_polygon(p, Color(LOOP_FILL, LOOP_FILL.a + 0.35 * flash))
+	for s in w.stones:
+		if s.woven:
+			c.draw_arc(s.at, s.r + 15.0, 0.0, TAU, 72, Color(NIGHT_INK, 0.7), 11.0, true)
+			c.draw_arc(s.at, s.r + 15.0, 0.0, TAU, 72, Color(1.0, 0.82, 0.4, 0.9), 6.0, true)
+	for L: Array in _loops:
+		_draw_beads_along(c, L[1], 22.0, 7.2, 1.0, true)
+	# the light left in each stone
+	for s in w.stones:
+		if s.woven:
+			continue
+		var rr := s.r + 15.0
+		for k in LIGHT_BEADS:
+			var a := -PI / 2.0 + TAU * k / LIGHT_BEADS
+			var on := s.light * LIGHT_BEADS > float(k) and s.dark <= 0.0
+			var p := s.at + Vector2.from_angle(a) * rr
+			if on:
+				BeadArt.shiny(c, p, 8.5, Color(1.0, 0.84, 0.42))
+			else:
+				BeadArt.bead(c, p, 8.5, Color(0.3, 0.26, 0.45))
+
+
+# --- over the stones -------------------------------------------------------------------------------------------------
+
+func _draw_front() -> void:
+	var w := world
+	var c := _front
+	# the Sun Gate
+	var g := w.stones[w.gate]
+	_gate_rays += 0.0
+	for k in 16:
+		var a := TAU * k / 16.0 + _clock * 0.15
+		var r0 := g.r + 30.0
+		var r1 := g.r + 90.0 + 18.0 * sin(_clock * 2.0 + k)
+		c.draw_line(g.at + Vector2.from_angle(a) * r0, g.at + Vector2.from_angle(a) * r1, Color(1.0, 0.8, 0.35, 0.55), 7.0, true)
+	# the thread being laid
+	for k in range(1, w.chain.size()):
+		_draw_beads_along(c, w.chain[k].path, 20.0, 7.7, 1.0, false)
+	if w.in_air() and w.flight.size() > 1:
+		var live := w.flight.duplicate()
+		live.append(w.feet)
+		_draw_beads_along(c, live, 20.0, 7.7, 1.0, false)
+	# the star-beads
+	for k in w.beads.size():
+		if w.bead_taken_mask[k] != 0:
+			continue
+		var p := w.beads[k]
+		var tw := 1.0 + 0.12 * sin(_clock * 3.0 + k * 1.7)
+		var tone := BEAD_TONES[k % BEAD_TONES.size()]
+		BeadArt.shiny(c, p, 12.5 * tw, tone, 0.9)
+	# the ancestors
+	for k in w.ancestors.size():
+		_draw_ancestor(c, w.ancestors[k], w.ancestor_awake[k] != 0, _clock - float(_woke_at.get(k, _clock)))
+	# the preview
+	if not _preview.is_empty():
+		var col: Color = PREVIEW_GO if _preview.end == &"stone" else (PREVIEW_SAME if _preview.end == &"same" else PREVIEW_VOID)
+		var pts: PackedVector2Array = _preview.points
+		var n := pts.size()
+		for i in range(1, n):
+			if i % 2 == 1:
+				continue
+			var k := float(i) / float(n)
+			BeadArt.bead(c, pts[i], 7.0 * (1.0 - 0.4 * k) + 2.5, Color(col, 0.95 * (1.0 - k * 0.55)))
+		if _preview.end != &"void" and n > 0:
+			var end := pts[n - 1]
+			var pulse := 1.0 + 0.15 * sin(_clock * 10.0)
+			c.draw_arc(end, 26.0 * pulse, 0.0, TAU, 32, Color(NIGHT_INK, 0.6), 9.0, true)
+			c.draw_arc(end, 26.0 * pulse, 0.0, TAU, 32, col, 5.0, true)
+
+
+func _draw_ancestor(c: CanvasItem, at: Vector2, awake: bool, age: float) -> void:
+	var breath := 0.5 + 0.5 * sin(_clock * 1.6 + at.x * 0.01)
+	if not awake:
+		# asleep: a dim great star, breathing, a dotted ring round it asking to be woven round
+		var rr := 58.0 + 6.0 * breath
+		for k in 20:
+			var a := TAU * k / 20.0 - _clock * 0.3
+			BeadArt.dot(c, at + Vector2.from_angle(a) * rr, 3.0, Color(0.85, 0.75, 1.0, 0.35 + 0.25 * breath))
+		_star(c, at, 34.0, 12.0, 8, Color(NIGHT_INK, 0.8), 6.0)
+		_star(c, at, 30.0, 10.0, 8, Color(0.55, 0.45, 0.85, 0.95), 0.0)
+		_star(c, at, 14.0, 6.0, 8, Color(0.82, 0.74, 1.0, 0.6 + 0.3 * breath), 0.0)
+		return
+	var pop := 1.0 + 0.6 * exp(-age * 5.0)
+	for k in 12:
+		var a := TAU * k / 12.0 + _clock * 0.25
+		c.draw_line(at + Vector2.from_angle(a) * 40.0 * pop, at + Vector2.from_angle(a) * (80.0 + 14.0 * breath) * pop,
+				Color(1.0, 0.85, 0.45, 0.5), 5.0, true)
+	_star(c, at, 46.0 * pop, 15.0 * pop, 8, NIGHT_INK, 6.0)
+	_star(c, at, 42.0 * pop, 13.0 * pop, 8, Color("ffc94a"), 0.0)
+	_star(c, at, 22.0 * pop, 8.0 * pop, 8, Color("fff6d8"), 0.0)
+
+
+static func _star(c: CanvasItem, at: Vector2, outer: float, inner: float, points: int, col: Color, grow: float) -> void:
+	var poly := PackedVector2Array()
+	for k in points * 2:
+		var r := (outer + grow) if k % 2 == 0 else (inner + grow * 0.5)
+		poly.append(at + Vector2.from_angle(TAU * k / (points * 2) - PI / 2.0) * r)
+	c.draw_colored_polygon(poly, col)
+
+
+## Beads strung along a path, every `gap` units, `r` their outer radius: beadwork's colours in turn (a woven
+## loop's with turquoise between the gold).
+func _draw_beads_along(c: CanvasItem, path: PackedVector2Array, gap: float, r: float, a: float, woven: bool) -> void:
+	if path.size() < 2:
+		return
+	var left := 0.0
+	var count := 0
+	for i in range(1, path.size()):
+		var p0 := path[i - 1]
+		var p1 := path[i]
+		var seg := p0.distance_to(p1)
+		var t := left
+		while t < seg:
+			var p := p0.lerp(p1, t / seg)
+			var tone := THREAD if count % 3 != 2 else (Color("3fd0c9") if woven else Color("fff4dc"))
+			BeadArt.bead(c, p, r, Color(tone, a))
+			count += 1
+			t += gap
+		left = t - seg

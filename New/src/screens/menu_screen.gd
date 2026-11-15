@@ -16,13 +16,14 @@ extends Screen
 const LOGO := "res://assets/art/ui/logo.png"  ## loaded with the menu (a preload held it all run long)
 const KEYART := "res://assets/art/ui/menu_keyart.png"  ## the painted title key art (hero + scene in one picture)
 ## (2026-11-14, a second world) each world's key art: world 2's is its own once painted, else world 1's
-const KEYARTS := ["res://assets/art/ui/menu_keyart.png", "res://assets/art/ui/menu_keyart_moon.png"]
+const KEYARTS := ["res://assets/art/ui/menu_keyart.png", "res://assets/art/ui/menu_keyart_moon.png",
+		"res://assets/art/ui/menu_keyart_stars.png"]
 ## the world picker's cards (_world_picker). (Round 28, the j9_10 judge of the menu, its play 5.0: "two thumbnail
 ## tiles you can't read at phone size": they were 100 tall; round 39, the j9_12 judge, its play 4.4: "the only gameplay
 ## hint is a thumbnail about 2cm wide: make the world cards 40% larger": they were 124, the logo takes the height left)
 const WORLD_H := 168.0
 ## Each world's card picture: a moment of its play (tools/art/world_cards.py, from the game's captures)
-const WORLD_PICS := ["res://assets/art/ui/world_1.png", "res://assets/art/ui/world_2.png"]
+const WORLD_PICS := ["res://assets/art/ui/world_1.png", "res://assets/art/ui/world_2.png", "res://assets/art/ui/world_3.png"]
 const KEYART_FOCUS := 0.8  ## how far the picture falls back away from his chest and the ring (grade.gdshader's focus)
 ## Where things are in the key art, as shares of its size: the tip of his gauntleted hand (the title
 ## column keeps clear of it), the left edge of his ring (never pushed off the screen: a tablet shifts the
@@ -155,7 +156,7 @@ func enter(_data: Dictionary) -> void:
 	_play_pop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_play_box.add_child(_play_pop)
 	_play = Ui.cta_button(tr("PLAY"), PLAY_H, 56)
-	_play.pressed.connect(func() -> void: Nav.go(&"game", {}, _play.get_global_rect().get_center()))
+	_play.pressed.connect(func() -> void: Nav.go(Worlds.screen(), {}, _play.get_global_rect().get_center()))
 	_play.idle(0.03)  # (it breathed 0.06: at its widest, PLAY's ends stood out of the column's edge)
 	_play_pop.add_child(_play)
 	# (round 28, the j9_10 judge: "the settings cog floats unaligned": it stood alone in the sky over the title, out of
@@ -206,7 +207,7 @@ func _world_picker() -> HBoxContainer:
 		var card := _WorldCard.new()
 		card.picture = load(WORLD_PICS[i]) if i < WORLD_PICS.size() and ResourceLoader.exists(WORLD_PICS[i]) else null
 		card.title = tr(Worlds.LIST[i].title).to_upper()
-		card.stars = int(Save.get(&"best_stars_2" if i == 1 else &"best_stars"))
+		card.stars = int(Save.get([&"best_stars", &"best_stars_2", &"best_stars_3"][i]))
 		card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(card)

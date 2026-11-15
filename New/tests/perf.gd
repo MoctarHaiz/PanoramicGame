@@ -155,12 +155,19 @@ func _ready() -> void:
 	_note_loads(-1.0)  # what the menu and the preload brought in
 	# The run: loading is timed apart (a screen change, not play).
 	_phase = "load"
-	var bests := [Save.best_bobs, Save.best_stars]
-	Nav.go(&"game", {"world": World.new()})
-	while Nav.is_busy() or Nav.current_name != &"game":
+	var bests := [Save.best_bobs, Save.best_stars, Save.best_score_3, Save.best_stars_3, Save.best_progress_3]
+	var stars := Worlds.is_stars()  # (world 3, the Star Weave: its own screen and rules)
+	var screen_name := &"orbit" if stars else &"game"
+	if stars:
+		Nav.go(&"orbit", {})
+	else:
+		Nav.go(&"game", {"world": World.new()})
+	while Nav.is_busy() or Nav.current_name != screen_name:
 		await get_tree().process_frame
 	var game: Node = Nav.current
-	game.autopilot = replay
+	game.autopilot = OrbitBot.new(1) if stars else replay
+	var running := func() -> bool:
+		return game.world.state == (OrbitWorld.State.RUNNING if stars else World.State.RUNNING)
 	for name: String in String(a.get("hide", "")).split(",", false):  # A/B: what a layer costs
 		for n: Node in game.find_children(name, "CanvasItem", true, false):
 			n.visible = false
@@ -172,7 +179,7 @@ func _ready() -> void:
 	var t := 0.0
 	var paused := false
 	var next_mark := 0.0
-	while game.world.state == World.State.RUNNING and (seconds <= 0.0 or t < seconds):
+	while running.call() and (seconds <= 0.0 or t < seconds):
 		if t >= next_mark:
 			next_mark += 5.0
 			_note_loads(t)
@@ -192,15 +199,21 @@ func _ready() -> void:
 	_nodes["run"] = Performance.get_monitor(Performance.OBJECT_NODE_COUNT)
 	_run_clock = -1.0
 	_phase = ""
-	if game.world.state != World.State.RUNNING:
+	if not running.call():
 		_phase = ""
 		await _wait(3.5)  # the panel's arrival
 		await _sample("results", 2.0)
-	print("  the run: %s after %.1f s of play, %d Red Bobs" % [World.State.keys()[game.world.state], game.world.ticks * World.TICK, game.world.bobs])
+	if stars:
+		print("  the run: %s after %.1f s of play, score %d" % [OrbitWorld.State.keys()[game.world.state], game.world.time, game.world.score])
+	else:
+		print("  the run: %s after %.1f s of play, %d Red Bobs" % [World.State.keys()[game.world.state], game.world.ticks * World.TICK, game.world.bobs])
 	# Back on the menu: nothing of the run may stay behind. (The records go back as they were: a new
 	# best adds a star to the menu, not a leak.)
 	Save.best_bobs = bests[0]
 	Save.best_stars = bests[1]
+	Save.best_score_3 = bests[2]
+	Save.best_stars_3 = bests[3]
+	Save.best_progress_3 = bests[4]
 	Nav.go(&"menu")
 	await _settle()
 	await _wait(1.0)

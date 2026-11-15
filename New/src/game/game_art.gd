@@ -30,6 +30,14 @@ static func preload_art() -> void:
 	if not _pending.is_empty() or not _kept.is_empty():
 		return
 	var files := world_files()
+	if Worlds.is_stars():  # (world 3: its own pictures and his frames; no bandit, no Red Bob, none of world 1's)
+		for file in ResourceLoader.list_directory("res://assets/art/hero"):
+			if file.begins_with("hero_atlas_") and file.ends_with(".png"):
+				files.append("res://assets/art/hero/" + file)
+		for path in files:
+			if ResourceLoader.load_threaded_request(path) == OK:
+				_pending.append(path)
+		return
 	var bandits := BanditView.world_kinds(Worlds.is_moon())  # (the chosen world's bandits alone)
 	for dir: String in PRELOAD_DIRS:
 		for file in ResourceLoader.list_directory(dir):
@@ -51,6 +59,11 @@ static func preload_art() -> void:
 ## The chosen world's pictures (Worlds.art: its own, else world 1's), but those it never draws (MOON_UNUSED).
 static func world_files() -> PackedStringArray:
 	var names := PackedStringArray()
+	if Worlds.is_stars():
+		for file in ResourceLoader.list_directory(Worlds.info().art):
+			if file.ends_with(".png"):
+				names.append(Worlds.info().art + file)
+		return names
 	var unused: Array = MOON_UNUSED if Worlds.is_moon() else []
 	for world: Dictionary in [Worlds.LIST[0], Worlds.info()]:
 		for file in ResourceLoader.list_directory(world.art):

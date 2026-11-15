@@ -85,3 +85,13 @@ STATE_OFF,Off,Non
 WORLD_SAVANNA,Savanna,Savane
 WORLD_MOON,Moon Kingdom,Royaume de la Lune
 NEXT_WORLD,Next world,Monde suivant
+WORLD_STARS,Star Weave,Tissage d’étoiles
+W3_HINT_LEAP,Swipe up to leap: follow the gold path,Glisse vers le haut pour sauter : suis le chemin d’or
+W3_HINT_WEAVE,Land back on your thread to weave a loop,Reviens sur ton fil pour tisser une boucle
+WOVEN,Woven,Tissé
+ANCESTOR_AWAKE,An ancestor awakes!,Un ancêtre s’éveille !
+W3_GATE_REACHED,The Sun Gate!,La Porte du Soleil !
+W3_NIGHT_TOOK,The night took you,La nuit t’a pris
+W3_BEADS,beads,perles
+W3_BANISHED,star-eaters banished,mangeurs d’étoiles chassés
+W3_CONTROLS,Swipe up: leap    Tap: chakram    Swipe down: dive    Swipe left or right: run that way,Glisse en haut : saut    Touche : chakram    Glisse en bas : plongeon    Glisse à gauche ou à droite : change de sens

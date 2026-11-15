@@ -33,6 +33,8 @@ var pressed := false
 
 func _draw(to: RID, rect: Rect2) -> void:
 	var size := rect.size - Vector2(depth * 0.6, depth)
+	if size.x <= ink_width * 2.0 or size.y <= ink_width * 2.0:
+		return  # (a plate still opening from nothing: its insets would divide by its zero height)
 	if not pressed and depth > 0.0:
 		_fill(to, _plate(Rect2(rect.position + Vector2(depth * 0.6, depth), size)), Color(0.06, 0.02, 0.03, 0.6))
 	var at := rect.position + (Vector2(depth * 0.3, depth * 0.5) if pressed else Vector2.ZERO)

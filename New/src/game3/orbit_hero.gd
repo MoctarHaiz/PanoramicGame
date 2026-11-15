@@ -1,0 +1,168 @@
+class_name OrbitHero
+extends Node2D
+## World 3: Panoramic on the sky-stones, drawn from his own frames (HeroView's atlas and its shader, his light and
+## ink as in the other worlds), turned so his feet are on the stone he runs round: his run, his leap's poses (push,
+## rise, the tuck at the top, the fall, the brace before a stone), his throw, the blow, the start's idle, the Sun
+## Gate's cheer and his fall. In the air he turns smoothly to stand on the stone pulling him.
+
+const THROW_TIME := 0.3
+const AIR_THROW := 0.25
+const HURT_TIME := 0.33
+const PUSH_TIME := 0.08
+const TURN_IN := 10.0  ## 1/s: how fast he turns in the air to the stone under him
+const SQUASH_IN := 12.0
+
+var world: OrbitWorld
+var _sprite := Sprite2D.new()
+var _material := ShaderMaterial.new()
+var _units := 0.43478
+var _clock := 0.0
+var _run := 0.0
+var _throw := 0.0
+var _hurt := 0.0
+var _air := 0.0
+var _turn := -PI / 2.0  # the angle of his up, drawn
+var _face := 1
+var _squash := Vector2.ONE
+var _end := 0.0
+
+
+func _init() -> void:
+	var data := HeroView.frames_data()
+	_units = float(data.units_per_px)
+	_sprite.centered = false
+	_sprite.region_enabled = true
+	_material.shader = preload("res://src/game/actor.gdshader")
+	for p: Array in [[&"outline_colour", HeroView.LINE], [&"line_colour", HeroView.LINE],
+			[&"line_inside", HeroView.LINE_INSIDE], [&"shade_amount", HeroView.SHADE], [&"form_amount", HeroView.FORM],
+			[&"form_colour", HeroView.FORM_COLOUR], [&"form_px", HeroView.FORM_PX],
+			[&"form_reach", HeroView.FORM_REACH], [&"key_amount", HeroView.KEY], [&"sil_colour", HeroView.LINE],
+			[&"sil_in_px", HeroView.SIL_IN], [&"sil_out_px", HeroView.SIL_OUT], [&"skin_lift", HeroView.SKIN_LIFT],
+			[&"form_split", HeroView.FORM_SPLIT], [&"shade_colour", HeroView.SHADE_COLOUR],
+			[&"light_gain", HeroView.LIGHT_GAIN], [&"rim", 0.0], [&"back_rim", 0.0], [&"outline_px", 0.0]]:
+		_material.set_shader_parameter(p[0], p[1])
+	_sprite.material = _material
+	add_child(_sprite)
+
+
+func threw() -> void:
+	_throw = AIR_THROW if world.in_air() else THROW_TIME
+
+
+func hurt() -> void:
+	_hurt = HURT_TIME
+	_squash = Vector2(1.12, 0.86)
+
+
+func landed() -> void:
+	_squash = Vector2(1.14, 0.84)
+
+
+func leapt() -> void:
+	_air = 0.0
+	_squash = Vector2(0.88, 1.14)
+
+
+## Drawn between the rules' last two steps (alpha), `delta` seconds after the last frame.
+func show_state(alpha: float, delta: float, phase: StringName) -> void:
+	var w := world
+	_clock += delta
+	_throw = maxf(_throw - delta, 0.0)
+	_hurt = maxf(_hurt - delta, 0.0)
+	_squash = _squash.lerp(Vector2.ONE, 1.0 - exp(-delta * SQUASH_IN))
+	var feet := w.prev_feet.lerp(w.feet, alpha)
+	var want := w.prev_up.slerp(w.up, alpha).angle()
+	var anim := &"run"
+	var index := 0
+	if phase == &"won":
+		_end += delta
+		anim = &"win"
+		var n := HeroView.frames(anim).size()
+		var f := int(_end * float(HeroView.frames_data().anims.win.fps))
+		index = f if f < n else HeroView.WIN_LOOP + (f - HeroView.WIN_LOOP) % (n - HeroView.WIN_LOOP)
+	elif phase == &"dead":
+		_end += delta
+		anim = &"die"
+		index = mini(int(_end * float(HeroView.frames_data().anims.die.fps)), HeroView.frames(anim).size() - 1)
+	elif phase == &"ready":
+		anim = &"idle"
+		index = int(_clock * float(HeroView.frames_data().anims.idle.fps)) % HeroView.frames(anim).size()
+	elif _hurt > 0.0:
+		anim = &"hurt"
+		index = mini(int((1.0 - _hurt / HURT_TIME) * HeroView.frames(anim).size()), HeroView.frames(anim).size() - 1)
+	elif w.in_air():
+		_air += delta
+		anim = &"jump"
+		var near := _nearest_stone(feet)
+		var out := 0.0  # his speed away from the stone pulling him
+		var gap := INF
+		if near >= 0:
+			var s := w.stones[near]
+			out = w.vel.dot((feet - s.at).normalized())
+			gap = feet.distance_to(s.at) - s.r
+		if _throw > 0.0:
+			index = HeroView.JUMP_THROW
+		elif _air < PUSH_TIME:
+			index = HeroView.JUMP_PUSH
+		elif out > 450.0:
+			index = HeroView.JUMP_RISE
+		elif out > -250.0:
+			index = HeroView.JUMP_TUCK if absf(out) < 160.0 else HeroView.JUMP_OPEN
+		elif gap < 70.0:
+			index = HeroView.JUMP_BRACE
+		else:
+			index = HeroView.JUMP_FALL
+		if near >= 0:
+			var k := w.vel.dot(OrbitWorld._tangent((feet - w.stones[near].at).angle()))
+			if absf(k) > 60.0:
+				_face = 1 if k > 0.0 else -1
+	else:
+		_face = w.dir
+		var pace := w.run_speed(w.stone) / OrbitWorld.RUN
+		_run = fmod(_run + delta * HeroView.RUN_FPS * pace * 1.05, float(HeroView.RUN_FRAMES))
+		if _throw > 0.0:
+			anim = &"throw"
+			var n := HeroView.frames(anim).size()
+			index = mini(int((1.0 - _throw / THROW_TIME) * n), n - 1)
+		else:
+			index = int(_run)
+	# his up: at once on a stone, turned smoothly in the air
+	if w.in_air() and phase == &"play":
+		_turn = lerp_angle(_turn, want, 1.0 - exp(-delta * TURN_IN))
+	else:
+		_turn = want
+	position = feet
+	rotation = _turn + PI / 2.0
+	_draw_frame(anim, index)
+
+
+func _draw_frame(anim: StringName, index: int) -> void:
+	var frames := HeroView.frames(anim)
+	var f: Dictionary = frames[clampi(index, 0, frames.size() - 1)]
+	var region: Array = f.region
+	var origin := Vector2(float(f.origin[0]), float(f.origin[1]))
+	var anchor_px := origin - Vector2(float(region[0]), float(region[1]))
+	_sprite.texture = HeroView._pages[int(f.page)]
+	_sprite.region_rect = Rect2(float(region[0]), float(region[1]), float(region[2]), float(region[3]))
+	_sprite.offset = -anchor_px
+	_sprite.flip_h = false
+	scale = Vector2(_units * _face, _units) * _squash
+	var size := _sprite.texture.get_size()
+	_material.set_shader_parameter(&"region", Vector4(float(region[0]) / size.x, float(region[1]) / size.y,
+			float(region[2]) / size.x, float(region[3]) / size.y))
+	_material.set_shader_parameter(&"figure_box", Vector4(-anchor_px.x, -anchor_px.y, float(region[2]), float(region[3])))
+	_material.set_shader_parameter(&"bounce_scale", 2.0 / maxf(float(region[2]), 1.0))
+	var flicker := world.mercy > 0.0 and fmod(world.mercy, 8.0 / 60.0) < 4.0 / 60.0
+	_material.set_shader_parameter(&"amount", 0.32 if flicker else 0.0)
+	_material.set_shader_parameter(&"tint", Color(1.0, 0.45, 0.35))
+
+
+func _nearest_stone(p: Vector2) -> int:
+	var best := -1
+	var near := INF
+	for i in world.stones.size():
+		var d := p.distance_to(world.stones[i].at) - world.stones[i].r
+		if d < near:
+			near = d
+			best = i
+	return best

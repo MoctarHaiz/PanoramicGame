@@ -7,6 +7,7 @@ const SCREENS := {
 	&"boot": "res://src/screens/boot_screen.gd",
 	&"menu": "res://src/screens/menu_screen.gd",
 	&"game": "res://src/game/game_screen.gd",
+	&"orbit": "res://src/game3/orbit_screen.gd",  ## world 3, the Star Weave
 
 	&"settings": "res://src/screens/settings_screen.gd",
 }

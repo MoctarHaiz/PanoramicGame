@@ -831,7 +831,7 @@ func _test_save_round_trip() -> void:
 		var v: Variant = a.get(key)
 		match typeof(v):
 			TYPE_BOOL: a.set(key, not v)
-			TYPE_INT: a.set(key, 2 if key in [&"best_stars", &"best_stars_2"] else (1 if key == &"world" else v + 7))
+			TYPE_INT: a.set(key, 2 if key in [&"best_stars", &"best_stars_2", &"best_stars_3"] else (1 if key == &"world" else v + 7))
 			TYPE_FLOAT: a.set(key, 0.375)
 			TYPE_STRING: a.set(key, "fr")
 	var dir := "user://qa_save_round_trip"
@@ -1476,8 +1476,54 @@ func _test_gameplay() -> void:
 	await _folded("what is drawn touching is what counts: rings, rock, blows", _gp_collisions)
 	await _folded("what the views read: phases, the landing foreseen, progress in the air", _gp_view_hooks)
 	await _folded("the game screen: dying, home, pausing at any moment", _gp_flow)
+	await _folded("world 3: the bot reaches the Sun Gate, three stars; every leap lands where the gold path said", _gp_star_weave)
 	if "--quick" not in OS.get_cmdline_user_args():
 		await _folded("the camera shows what the player must see, on every device", _gp_camera)
+
+
+## World 3, the Star Weave: its bot weaves the four constellations and lands on the Sun Gate, the three ancestors
+## woken; and the gold path tells the truth: a leap lands where its preview said (OrbitWorld.predict runs the flight
+## tick for tick as _step_air will).
+func _gp_star_weave() -> void:
+	var w := OrbitWorld.load_level("res://assets/level/level3.json")
+	var bot := OrbitBot.new(1)
+	w.start()
+	var ticks := 0
+	while w.state == OrbitWorld.State.RUNNING and ticks < 60 * 200:
+		bot.act(w)
+		w.step()
+		ticks += 1
+	_check(w.state == OrbitWorld.State.WON and w.woven.size() >= 4 and w.stars() == 3,
+			"world 3: the bot weaves four loops and reaches the Sun Gate, three stars (%s, %d loops, %d stars, %.1f s)" % [
+			OrbitWorld.State.keys()[w.state], w.woven.size(), w.stars(), w.time])
+	var g := OrbitWorld.load_level("res://assets/level/level3.json")
+	g.start()
+	g.lights = 1000000
+	var lost := [false]
+	g.lost.connect(func(_l: int) -> void: lost[0] = true)
+	var differ: Array[String] = []
+	for i in g.stones.size():
+		for way in [1, -1]:
+			for k in 24:
+				var a := TAU * k / 24.0 - PI
+				g.state = OrbitWorld.State.RUNNING
+				g.stone = i
+				g.dir = way
+				g._place_on(i, a)
+				var p := g.predict(a)
+				g.vel = Vector2.from_angle(a) * g.leap_speed(i) + OrbitWorld._tangent(a) * way * g.run_speed(i)
+				g.stone = -1
+				g.air_time = 0.0
+				g.void_time = 0.0
+				lost[0] = false
+				while not lost[0] and g.stone < 0:
+					g._step_air()
+				var real := -1 if lost[0] else g.stone
+				if real != (int(p.stone) if p.end != &"void" else -1):
+					differ.append("%d %+d %.2f" % [i, way, a])
+	_check(differ.is_empty(), "world 3: every leap lands where the gold path said (%d leaps; not: %s)" % [
+			g.stones.size() * 48, differ.slice(0, 5)])
+
 
 
 ## The camera's limits on every device (tests/capture.gd): through the real game screen, from moments

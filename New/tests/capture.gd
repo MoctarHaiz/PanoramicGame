@@ -198,6 +198,8 @@ func _capture(device: String, shot: String) -> void:
 	var picture: Image = null  # a shot that is not the screen (share)
 
 	match shot:
+		_ when Worlds.is_stars() and shot in STAR_SHOTS:
+			await _capture_stars(shot)
 		"game", "climb", "hang", "swim" when Worlds.is_moon():  # (world 2: its moments as they come, the bot playing on)
 			if shot == "game" and _moments.has("game"):
 				var m: World = _moments["game"]
@@ -419,6 +421,61 @@ func _capture(device: String, shot: String) -> void:
 		banner.queue_free()
 	vp.queue_free()
 	await get_tree().process_frame
+
+
+## (world 3, the Star Weave) its shots: the start card; "game", aiming on a stone, the gold path on the next one; "leap",
+## in the air laying the thread; "weave", a beat after the second loop closes (an ancestor woken); "fight", the
+## chakram round a stone at a star-eater; "pause"; "home", the Sun Gate's star chart; "gameover", the night's.
+const STAR_SHOTS := ["start", "game", "leap", "weave", "fight", "pause", "home", "gameover"]
+
+
+func _capture_stars(shot: String) -> void:
+	Nav.go(&"orbit", {})
+	await get_tree().process_frame
+	var g: Node = Nav.current
+	if shot == "start":
+		await _wait(1.0)
+		return
+	g.autopilot = OrbitBot.new(7)
+	var w: OrbitWorld = g.world
+	match shot:
+		"game":
+			await _wait_for(func() -> bool: return w.woven.size() >= 1 and not w.in_air() and w.stone == 3 \
+					and not g.view._preview.is_empty() and g.view._preview.end == &"stone", 40.0)
+			g.autopilot = null
+			await _wait(0.05)
+		"leap":
+			await _wait_for(func() -> bool: return w.woven.size() >= 1 and w.in_air() and w.chain.size() >= 3 \
+					and w.air_time > 0.35, 60.0)
+		"weave":
+			await _wait_for(func() -> bool: return w.woven.size() >= 2, 90.0)
+			await _wait(0.3)
+		"fight":
+			await _wait_for(func() -> bool: return w.chakram_on and w.chakram_stone >= 0 and w.chakram_turned > 0.6 \
+					and w.beasts.any(func(b: OrbitWorld.Beast) -> bool: return b.alive and b.stone == w.chakram_stone), 90.0)
+		"pause":
+			await _wait(4.0)
+			g.pause_game()
+			await _wait(0.8)
+		"home":
+			Engine.time_scale = 4.0
+			await _wait_for(func() -> bool: return w.state in [OrbitWorld.State.WON, OrbitWorld.State.DEAD], 60.0)
+			Engine.time_scale = 1.0
+			await _wait_for(func() -> bool: return g._results, 6.0)
+			await _wait(2.4)
+		"gameover":
+			await _wait(1.0)
+			g.autopilot = null
+			w.lights = 1
+			for k in 360:  # a leap into the void
+				var a := TAU * k / 360.0 - PI
+				if w._assisted(a) == a and w.predict(a).end == &"void":
+					w.ang = a
+					w._place_on(w.stone, a)
+					break
+			w.leap()
+			await _wait_for(func() -> bool: return g._results, 8.0)
+			await _wait(2.4)
 
 
 func _start_game(moment: String) -> void:
