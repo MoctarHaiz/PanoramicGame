@@ -172,7 +172,7 @@ func _place_camera(delta: float) -> void:
 		box = Rect2(feet - Vector2(0, 60), Vector2.ZERO)
 	var want := box.get_center()
 	if phase == &"ready":
-		want.y += 100.0  # the home stone over the start card's words
+		want += Vector2(300.0, 40.0)  # the home stone on the left, the start card's words on the right
 	if not _cam_placed:
 		_cam = want
 		_zoom = want_zoom
@@ -308,30 +308,32 @@ func _make_start_card() -> Control:
 	var card := Control.new()
 	card.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# TAP TO START: the gold-beaded pill (a tap anywhere starts; it only shows where)
+	var go := StarButton.make(tr("TAP_TO_START"), "play-fill", Vector2(440, 96), true)
+	go.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	go.idle(0.05)
+	card.add_child(go)
 	var clock := [0.0]
 	card.draw.connect(func() -> void:
 		var v := card.get_rect().size
 		var f: Font = Ui.font_slant
 		var lines := [[tr("WORLD_STARS").to_upper(), 66, Color("ffd36b")],
 				[tr("W3_HINT_LEAP"), 30, Color("fff1d6")],
-				[tr("W3_HINT_WEAVE"), 30, Color("fff1d6")],
-				[tr("TAP_TO_START"), 38, Color("ffd36b")]]
-		var y := v.y * 0.66
+				[tr("W3_HINT_WEAVE"), 30, Color("fff1d6")]]
+		var y := v.y * 0.36
+		var cx := v.x * 0.64
 		# a soft dark pool under the words (they lie over the home stone and the sky)
-		card.draw_texture_rect_region(BeadArt.texture(), Rect2(Vector2(v.x * 0.5 - 560.0, y - 150.0), Vector2(1120.0, 400.0)),
+		card.draw_texture_rect_region(BeadArt.texture(), Rect2(Vector2(cx - 480.0, y - 130.0), Vector2(960.0, 420.0)),
 				Rect2(BeadArt.CELL, 0, BeadArt.CELL, BeadArt.CELL), Color(0.03, 0.02, 0.09, 0.5))
 		for l: Array in lines:
-			if l == lines[3]:
-				y += 22.0
 			var size: int = l[1]
 			var text: String = l[0]
 			var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 			var a := 1.0
-			if l == lines[3]:
-				a = 0.7 + 0.3 * sin(clock[0] * 4.0)
-			card.draw_string_outline(f, Vector2((v.x - w) * 0.5, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 14, Color(OrbitHud.INK, a))
-			card.draw_string(f, Vector2((v.x - w) * 0.5, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(l[2], a))
-			y += size * 1.35)
+			card.draw_string_outline(f, Vector2(cx - w * 0.5, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 14, Color(OrbitHud.INK, a))
+			card.draw_string(f, Vector2(cx - w * 0.5, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(l[2], a))
+			y += size * 1.35
+		go.position = Vector2(cx - go.size.x * 0.5, y - 6.0))
 	card.set_process(true)
 	var t := Timer.new()
 	t.wait_time = 1.0 / 30.0

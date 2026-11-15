@@ -77,10 +77,9 @@ func _on_light_lost(_lights: int) -> void:
 
 
 func _on_wove(_loop: PackedVector2Array, n: int, gain: int, woke: Array) -> void:
-	pop(tr("WOVEN") + "!", GOLD, 58)
-	pop("×%d   +%d" % [n, gain], CREAM, 36)
+	pop("%s!  ×%d  +%d" % [tr("WOVEN"), n, gain], GOLD, 52)
 	if not woke.is_empty():
-		pop(tr("ANCESTOR_AWAKE"), Color("3fd0c9"), 38)
+		pop(tr("ANCESTOR_AWAKE"), Color("3fd0c9"), 34)
 
 
 func pop(text: String, colour: Color, size: int) -> void:

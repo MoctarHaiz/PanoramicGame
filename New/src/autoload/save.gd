@@ -108,7 +108,7 @@ func record_stars_run(w: OrbitWorld) -> Dictionary:
 		wins += 1
 	else:
 		game_overs_since_ad += 1
-	var news := {"best": w.score > best_score_3, "best_stars": w.stars() > best_stars_3}
+	var news := {"best": w.score > best_score_3, "best_stars": w.stars() > best_stars_3, "was_progress": best_progress_3}
 	best_score_3 = maxi(best_score_3, w.score)
 	best_stars_3 = maxi(best_stars_3, w.stars())
 	best_progress_3 = maxf(best_progress_3, w.progress())

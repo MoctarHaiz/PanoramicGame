@@ -263,6 +263,13 @@ func _draw_front() -> void:
 		for i in range(1, n):
 			var k := float(i) / float(n)
 			BeadArt.bead(c, pts[i], 8.5 * (1.0 - 0.35 * k) + 2.5, Color(col, 1.0 - k * 0.45))
+		if _preview.end == &"stone":
+			# the stone it lands on: a gold ring breathing round it
+			var t := w.stones[int(_preview.stone)]
+			var beat := 0.5 + 0.5 * sin(_clock * 7.0)
+			var rr := t.r + 26.0 + 8.0 * beat
+			c.draw_arc(t.at, rr, 0.0, TAU, 64, Color(NIGHT_INK, 0.55), 13.0, true)
+			c.draw_arc(t.at, rr, 0.0, TAU, 64, Color(PREVIEW_GO, 0.6 + 0.4 * beat), 7.0, true)
 		if _preview.end != &"void" and n > 0:
 			var end := pts[n - 1]
 			var pulse := 1.0 + 0.15 * sin(_clock * 10.0)

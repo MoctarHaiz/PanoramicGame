@@ -75,11 +75,11 @@ func _draw() -> void:
 			BeadArt.bead(self, p, 8.0, OrbitView.BEAD_TONES[(k / 2) % OrbitView.BEAD_TONES.size()])
 	var f: Font = Ui.font_slant
 	var title := TranslationServer.translate("W3_GATE_REACHED" if _won else "W3_NIGHT_TOOK")
-	_text(f, title, 64, Vector2(v.x * 0.5, v.y * 0.16), GOLD if _won else CREAM)
+	_text(f, title, 64, Vector2(v.x * 0.5, v.y * 0.13), GOLD if _won else CREAM)
 	# the three ancestors
 	var cx := v.x * 0.5
 	for k in 3:
-		var at := Vector2(cx + (k - 1) * 150.0, v.y * 0.33)
+		var at := Vector2(cx + (k - 1) * 150.0, v.y * 0.28)
 		var lit := k < world.stars()
 		var since := _clock - (0.4 + STAR_STEP * k)
 		var pop := 1.0
@@ -96,18 +96,43 @@ func _draw() -> void:
 		if lit:
 			OrbitView._star(self, at, 26.0 * pop, 9.0 * pop, 8, Color("fff6d8"), 0.0)
 	# the score in its disc
-	var disc := Vector2(cx, v.y * 0.555)
-	BeadArt.dot(self, disc, 76.0, INK)
+	var disc := Vector2(cx, v.y * 0.5)
+	BeadArt.dot(self, disc, 64.0, INK)
 	for k in 36:
 		var a := TAU * k / 36.0 + _clock * 0.25
-		BeadArt.shiny(self, disc + Vector2.from_angle(a) * 76.0, 6.6, OrbitView.BEAD_TONES[k % OrbitView.BEAD_TONES.size()])
-	_text(f, str(int(round(_shown))), 56, disc + Vector2(0, 20), CREAM)
+		BeadArt.shiny(self, disc + Vector2.from_angle(a) * 64.0, 6.0, OrbitView.BEAD_TONES[k % OrbitView.BEAD_TONES.size()])
+	_text(f, str(int(round(_shown))), 50, disc + Vector2(0, 18), CREAM)
 	var line := "%d / %d %s     %d %s" % [world.beads_got, world.beads.size(), TranslationServer.translate("W3_BEADS"),
 			world.knocked, TranslationServer.translate("W3_BANISHED")]
-	_text(Ui.font_strong, line, 26, disc + Vector2(0, 112), Color(CREAM, 0.85))
+	_text(Ui.font_strong, line, 26, disc + Vector2(0, 98), Color(CREAM, 0.85))
+	# how near he came: the way to the Sun Gate (a lost night), or the ancestors left asleep
+	if _clock > 0.4 + STAR_STEP * 3.0:
+		var k := clampf((_clock - (0.4 + STAR_STEP * 3.0)) / 0.3, 0.0, 1.0)
+		if not _won:
+			var got := world.progress()
+			var was := float(news.get("was_progress", 0.0))
+			var words: String = TranslationServer.translate("W3_WAY").format([int(got * 100.0)])
+			if was > got:
+				words = TranslationServer.translate("W3_WAY_BEST").format([int(got * 100.0), int(was * 100.0)])
+			_text(Ui.font_strong, words, 26, disc + Vector2(0, 130), Color(GOLD, k))
+			var x0 := v.x * 0.5 - 300.0
+			var n := 40
+			for j in n + 1:
+				var t := float(j) / n
+				var at := Vector2(x0 + t * 600.0, disc.y + 152.0)
+				BeadArt.bead(self, at, 6.0, Color(Color(GOLD) if t <= got else Color(0.3, 0.26, 0.48), k))
+			if was > got:
+				var b := Vector2(x0 + was * 600.0, disc.y + 152.0)
+				OrbitView._star(self, b, 15.0, 5.5, 4, Color(INK, k), 4.0)
+				OrbitView._star(self, b, 15.0, 5.5, 4, Color(CREAM, k), 0.0)
+		elif world.stars() < 3:
+			var left := 3 - world.stars()
+			var words: String = TranslationServer.translate("W3_ASLEEP_1") if left == 1 \
+					else TranslationServer.translate("W3_ASLEEP_N").format([left])
+			_text(Ui.font_strong, words, 26, disc + Vector2(0, 130), Color(Color("3fd0c9"), k))
 	if news.get("best", false) and _clock > 0.4 + STAR_STEP * 3.0 + 0.8:
 		# a gold-beaded seal stamped down beside it
-		var at := disc + Vector2(196, -6)
+		var at := disc + Vector2(180, -6)
 		var k := clampf((_clock - (0.4 + STAR_STEP * 3.0 + 0.8)) / 0.15, 0.0, 1.0)
 		var r := 54.0 * (2.0 - k)
 		BeadArt.dot(self, at, r, Color(INK, k))

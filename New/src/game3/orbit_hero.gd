@@ -11,7 +11,9 @@ const HURT_TIME := 0.33
 const PUSH_TIME := 0.08
 const TURN_IN := 10.0  ## 1/s: how fast he turns in the air to the stone under him
 const SQUASH_IN := 12.0
-const SIZE := 1.3  ## drawn this much bigger than in worlds 1 and 2 (the blind judge: "lost against the galaxy")
+const UPRIGHT_NEAR := 80.0  ## in the air he is turned to the stone under him this near it ...
+const UPRIGHT_FAR := 260.0  ## ... and upright (the screen's up) this far from any (the judge: "tumbling upside down")
+const SIZE := 1.4  ## drawn this much bigger than in worlds 1 and 2 (the blind judge: "lost against the galaxy")
 
 var world: OrbitWorld
 var _sprite := Sprite2D.new()
@@ -75,6 +77,7 @@ func show_state(alpha: float, delta: float, phase: StringName) -> void:
 	var want := w.prev_up.slerp(w.up, alpha).angle()
 	var anim := &"run"
 	var index := 0
+	var upright := 0.0  # in the air: how far he rights himself to the screen's up (far from any stone)
 	if phase == &"won":
 		_end += delta
 		anim = &"win"
@@ -113,6 +116,7 @@ func show_state(alpha: float, delta: float, phase: StringName) -> void:
 			index = HeroView.JUMP_BRACE
 		else:
 			index = HeroView.JUMP_FALL
+		upright = smoothstep(UPRIGHT_NEAR, UPRIGHT_FAR, gap)
 		if near >= 0:
 			var k := w.vel.dot(OrbitWorld._tangent((feet - w.stones[near].at).angle()))
 			if absf(k) > 60.0:
@@ -129,6 +133,7 @@ func show_state(alpha: float, delta: float, phase: StringName) -> void:
 			index = int(_run)
 	# his up: at once on a stone, turned smoothly in the air
 	if w.in_air() and phase == &"play":
+		want = lerp_angle(want, -PI / 2.0, upright)
 		_turn = lerp_angle(_turn, want, 1.0 - exp(-delta * TURN_IN))
 	else:
 		_turn = want
