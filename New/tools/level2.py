@@ -189,8 +189,11 @@ arc(213, [8, 6, 4, 3, 3, 3, 4, 5, 6, 8, 10])  # the spring's arc over the water
 
 # --- 216-330 the Deep ------------------------------------------------------------------------------------------------
 lake(216, 330)
-isle(232, 236)  # an islet to come down on (or past it into the water)
-bobs(233, 235, 10)
+# an islet to come down on (or past it into the water); (round 24, the j9_9 judge of the camp fire's spring: "the right
+# 60% is empty sky and water with only a sliver of landing pad: make the next platform bigger") ten columns, was five
+isle(229, 238)
+bobs(230, 237, 10)
+deco(236, BUSH)
 shoal(244, 13, 4)
 pike(262, 17)  # in the deep: it lunges along its depth when he comes level with it
 curve([(251, 15), (254, 13), (260, 13)])  # over the pike, out of its sight (it sees him within 70 units of its depth)
