@@ -18,6 +18,12 @@ uniform float end_w = 38.0;  // units an end's piece is long,
 uniform float end_out = 6.0;  // ... of them outside the cell's open side
 uniform float bulge = 4.5;  // units the top's end stands out half way between its far and near edges
 uniform float line = 0.9;  // units: the ink line along an end
+// round 38 (world 2; its A/B judge: "give the platform tops a brighter, sharper edge so the gap and the landing spot
+// stand out clearly from the waterline: the dark ledges blend into the water"): the moon on the top: a
+// pale lip along its far edge, broken along the run, and its top a value step lighter than the water
+uniform float lip_k = 0.0;
+uniform float lift = 0.25;
+uniform vec3 lip_colour : source_color = vec3(0.78, 0.87, 0.98);
 
 varying float along;
 varying vec3 light;
@@ -38,6 +44,13 @@ void fragment() {
 	float inside = smoothstep(-aa, aa, d);
 	vec3 c = mix(ink_colour.rgb, tex.rgb, smoothstep(line - aa, line + aa, d));
 	float a = tex.a * inside;
+	if (lip_k > 0.0) {  // (the near half under the lake's surface: the top he lands on is the far half, lit)
+		float wob = 0.5 + 0.25 * sin(UV.x * 140.0) + 0.25 * sin(UV.x * 61.0 + 1.7);  // (0..1 along the run)
+		float far_lip = smoothstep(0.0, 0.008, t) * (1.0 - smoothstep(0.035, 0.06 + 0.03 * wob, t));
+		float top = 1.0 - smoothstep(0.6, 0.66, t);
+		c *= 1.0 + lift * top * lip_k;
+		c = mix(c, lip_colour, far_lip * 0.85 * lip_k * smoothstep(line + 1.0, line + 3.0, d));
+	}
 	// under the near edge: the bank and the blades hanging over it, from a little inside the corner
 	a *= mix(1.0, smoothstep(3.0, 13.0, x), smoothstep(near_v - 0.01, near_v + 0.02, UV.y));
 	COLOR = vec4(c * light, a);

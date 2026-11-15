@@ -304,6 +304,7 @@ func build(lvl: Level, first_col: int, end_col: int) -> void:
 	painted.shader = LANE
 	painted.set_shader_parameter(&"end_w", T + LANE_END)
 	painted.set_shader_parameter(&"end_out", LANE_END)
+	painted.set_shader_parameter(&"lip_k", 1.0 if lvl.moon else 0.0)  # (round 38: world 2's tops, a moonlit lip)
 	for layer: Node2D in [lane, back]:
 		layer.material = painted
 		layer.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED  # (an end's piece reads past the strip's ends)
