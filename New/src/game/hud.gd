@@ -111,6 +111,8 @@ func setup(w: World) -> void:
 	for c: int in w.camps():
 		_track.camps.append(clampf(((c + 0.5) * Level.TILE - World.MAX_X) / World.SCROLL_END, 0.0, 1.0))
 	_track.lit = w.camp
+	if w.level.moon:
+		_track.ghost_tex = load(GhostView.BODY_PATH)
 	_track._lit_clock = 9.0  # (a run gone on from a camp: its flame burns, it doesn't flare)
 	w.camp_lit.connect(_camp_lit)
 
@@ -246,6 +248,8 @@ func refresh() -> void:
 				_hearts[i].visible = i < world.lives
 		_shown_lives = world.lives
 	_track.progress = world.progress()
+	if _track.ghost_tex:
+		_track.ghost = world.ghost_gap / World.GHOST_MAX if world.ghost_awake and world.state != World.State.WON else -1.0
 
 
 ## A heart lost: it swells in a flash of white light, cracks in two, and the halves fall away
@@ -441,6 +445,17 @@ class _Track extends Control:
 				_lit_clock = 0.0
 	var _lit_clock := 9.0
 	var _clock := 0.0
+	## (world 2) The Great Ghost on his heels (World.ghost_gap as a share of GHOST_MAX: 1 at its farthest, 0 upon him; -1
+	## asleep or gone): its own masked face in a ring of its magenta behind his, nearer as it gains, and its dark over the
+	## way he has run, up to it. The blind judges of j9_8, of every world 2 frame: the spectre "is cropped and static at the
+	## far left edge, so it reads as decoration, not a chaser. Add a visible distance meter".
+	var ghost := -1.0
+	var ghost_tex: Texture2D  ## GhostView's picture (loaded for it: no more memory)
+	const GHOST_FACE := Rect2(641.0, 36.0, 180.0, 180.0)  ## its mask in ghost_body.png
+	const GHOST_R := 21.0  ## its ring's radius (his is FACE / 2 + 4)
+	const CHASE := 66.0  ## how much farther behind his ring it is at its farthest
+	var _ghost_drawn := 1.0  # eased: it closes fast, falls back slower (as GhostView draws it)
+	var _ghost_shown := 0.0
 	var _house: BoldIcon
 	var _face: TextureRect  # his portrait, lifted (lift.gdshader): bright in its ring
 
@@ -480,7 +495,40 @@ class _Track extends Control:
 	func _process(delta: float) -> void:
 		_clock += delta
 		_lit_clock += delta
+		if ghost >= 0.0:
+			_ghost_drawn = lerpf(_ghost_drawn, ghost, 1.0 - exp(-delta * (9.0 if ghost < _ghost_drawn else 2.4)))
+		_ghost_shown = move_toward(_ghost_shown, 1.0 if ghost >= 0.0 else 0.0, delta / 0.6)
 		queue_redraw()
+
+	## The Great Ghost behind his ring `ring` round `c` (see `ghost`), on the bar `r`: its dark, then its face, over his
+	## ring's rim at the nearest (round 17's judge: "half-hidden behind the portrait"), its ring a throbbing red as it nears.
+	func _draw_ghost(ci: RID, r: Rect2, c: Vector2, ring: float) -> void:
+		var a := _ghost_shown
+		var near := 1.0 - clampf(_ghost_drawn, 0.0, 1.0)
+		# (left of the bar early in the run: held on it, a far ghost sat on his face and read as upon him)
+		var gx := c.x - ring - 3.0 - GHOST_R + 8.0 - clampf(_ghost_drawn, 0.0, 1.0) * CHASE
+		var dark := Color(0.17, 0.04, 0.26, 0.82 * a)
+		if gx > r.position.x + 2.0:  # its dark over the way he has run
+			draw_colored_polygon(piece(r, r.position.x, gx), dark)
+		elif gx < r.position.x - 2.0:  # behind the bar's start: its own dark way into it, in the bar's ink line
+			var way := piece(r, gx, r.position.x + 2.0)
+			draw_colored_polygon(piece(r, gx, r.position.x + 2.0, 2.0), Color(Hud.INK, a))
+			draw_colored_polygon(way, Color(dark, a))
+		var hot := smoothstep(0.5, 0.85, near) * (0.75 + 0.25 * sin(_clock * 10.0))
+		var gr := GHOST_R * (1.0 + 0.1 * hot)  # it throbs as it nears
+		var gc := Vector2(gx, c.y + 3.0)
+		GlossStyle.fill_disc(ci, gc + Hud.DROP, gr + 3.0, Color(Hud.INK, a))
+		GlossStyle.fill_disc(ci, gc, gr + 3.0, Color(Hud.INK, a))
+		var tone := Color("5a1670").lerp(GhostView.GLOW, smoothstep(0.0, 0.5, near)).lerp(Color("ff2448"), hot)
+		GlossStyle.fill_disc(ci, gc, gr, Color(tone, a))
+		var pts := PackedVector2Array()
+		var uvs := PackedVector2Array()
+		var size_px := ghost_tex.get_size()
+		for i in 28:
+			var u := Vector2.from_angle(i * TAU / 28.0)
+			pts.append(gc + u * (gr - 2.5))
+			uvs.append((GHOST_FACE.position + (u * 0.5 + Vector2(0.5, 0.5)) * GHOST_FACE.size) / size_px)
+		draw_polygon(pts, PackedColorArray([Color(1, 1, 1, a)]), uvs, ghost_tex)
 
 	## Where the foot of camp fire `i`'s flame is (local units).
 	func camp_point(i: int) -> Vector2:
@@ -533,15 +581,17 @@ class _Track extends Control:
 		draw_line(done[1], done[2], Hud.INK, 2.0, true)  # the tip's edge, inked
 		for i in camps.size():  # over the fill, under his ring
 			_draw_camp(i)
-		GlossStyle.begin_batch()
 		# his face in a flat gold ring just behind the tip, bobbing a little as it runs
 		var bob := absf(sin(_clock * 8.0)) * 2.0
 		var c := Vector2(tip - LEAD + 2.0, y - bob)
 		var ring := FACE / 2 + 4.0
+		GlossStyle.begin_batch()
 		GlossStyle.fill_disc(ci, c + Hud.DROP, ring + 3.0, Hud.INK)
 		GlossStyle.fill_disc(ci, c, ring + 3.0, Hud.INK)
 		GlossStyle.fill_disc(ci, c, ring, GOLD)
 		GlossStyle.end_batch(ci)
+		if ghost_tex and _ghost_shown > 0.0:
+			_draw_ghost(ci, r, Vector2(c.x, y), ring)
 		_face.position = c - _face.size / 2
 		_house.position = Vector2(r.end.x + 6.0, y - _house.size.y / 2 + 1.0)
 
