@@ -78,6 +78,21 @@ def arc(c0, rows):
             put(c0 + i, r, BOB)
 
 
+def curve(points, every=1):
+    """Red Bobs along a smooth line through these (column, row) points, one each `every` columns (blind round j9_4, of
+    the straight rows: "dead-straight lines with no risk attached; route them past the skull spirit"). A wisp drifts at
+    him and meets him about 7 columns before its own, a moon-fish about 9 (2026-11-15, the bot's runs): a jump's arc is
+    drawn there, its top at row 5 (his centre rises from 10 to 4)."""
+    for c in range(points[0][0], points[-1][0] + 1, every):
+        for (a, ra), (b, rb) in zip(points, points[1:]):
+            if a <= c <= b:
+                t = (c - a) / max(b - a, 1)
+                r = int(ra + (rb - ra) * t * t * (3 - 2 * t) + 0.5)
+                assert g[r][c] in (-1, LAKE), "a Red Bob over a spirit or a wall at %d, %d" % (c, r)
+                put(c, r, BOB)
+                break
+
+
 def bandit(c, kind, row=ISLE):
     put(c, row - 1, kind)
 
@@ -120,8 +135,9 @@ def deco(c, kind, row=ISLE):
 
 # --- 0-34 Moonrise Isle ----------------------------------------------------------------------------------------------
 isle(0, 34)
-bobs(12, 20, 10)
+bobs(12, 18, 10)
 wisp(30, 10)  # the first wisp, at his head: a ring, or a jump
+curve([(19, 10), (23, 5), (27, 10)])  # ... the jump's arc, where it meets him
 deco(6, TREE)
 deco(24, ROCK)
 
@@ -142,7 +158,7 @@ lake(83, 132)
 bobs(85, 90, 14)
 shoal(96, 13, 4)
 shoal(108, 14, 3)
-bobs(95, 112, 17, 2)  # pearls deep, under the shoals
+curve([(95, 17), (99, 18), (109, 18), (113, 17)], 2)  # pearls deep, under the shoals (they meet him at 87-103, rows 13-15)
 arc(118, [16, 15, 13, 11, 9, 8, 8, 9, 10])  # up from the deep and out: a leap onto the isle
 shoal(124, 13, 3)
 
@@ -156,8 +172,10 @@ deco(146, TREE2)
 # --- 161-200 the Bridge Water ----------------------------------------------------------------------------------------
 lake(161, 200)
 bridge(161, 176)
-bobs(163, 175, 10)  # along the bridge
-bobs(165, 175, 17, 2)  # ... or deep under it
+bobs(163, 165, 10)  # along the bridge, a hop on it
+curve([(166, 10), (169, 5), (172, 10)])
+bobs(173, 175, 10)
+curve([(163, 14), (167, 17), (173, 17), (177, 14)], 2)  # ... or a dive under it
 wisp(184, 11)  # low over the water: under them
 wisp(190, 11)
 wisp(196, 11)
@@ -175,14 +193,14 @@ isle(232, 236)  # an islet to come down on (or past it into the water)
 bobs(233, 235, 10)
 shoal(244, 13, 4)
 pike(262, 17)  # in the deep: it lunges along its depth when he comes level with it
-bobs(250, 258, 15)
+curve([(251, 15), (254, 13), (260, 13)])  # over the pike, out of its sight (it sees him within 70 units of its depth)
 bobs(266, 280, 16, 2)
 shoal(272, 13, 3)
 arc(286, [15, 13, 11, 10, 10, 11, 13, 15])  # a leap in open water
 shoal(298, 14, 4)
 pike(318, 15)
-bobs(304, 314, 17, 2)
-bobs(320, 328, 14)
+curve([(300, 16), (304, 18), (314, 18), (317, 17)], 2)  # under the pike's reach: it lunges along row 15
+curve([(321, 14), (323, 13), (328, 13)])  # ... and up over its body to the float line (blind A/B: not through it)
 
 # --- 331-380 the Twin Masks ------------------------------------------------------------------------------------------
 isle(331, 380)
@@ -214,17 +232,22 @@ rune(440)
 bandit(446, PLAIN)
 lake(449, 470)
 bridge(449, 462)
-bobs(450, 461, 10)
+bobs(450, 452, 10)
+curve([(453, 10), (456, 5), (459, 10)])  # a hop on the bridge
+bobs(460, 462, 10)
 shoal(452, 15, 4)
 bobs(463, 469, 14)
 deco(432, BUSH)
 
 # --- 471-540 the Wisp Isle -------------------------------------------------------------------------------------------
 isle(471, 540)
-bobs(473, 480, 10)
+bobs(473, 477, 10)
 wisp(488, 10)  # head height: ring it, or jump it
+curve([(478, 10), (481, 5), (484, 10)])  # ... the jump's arc, where it meets him
 wisp(498, 7)  # over a jump: don't jump into it
+bobs(489, 493, 10)  # ... the line runs under it
 wisp(506, 10)
+curve([(496, 10), (499, 5), (502, 10)])
 bandit(516, PLAIN)
 bobs(508, 514, 10)
 bandit(532, STRONG)
@@ -236,7 +259,7 @@ deco(526, ROCK)
 lake(541, 650)
 bobs(543, 550, 14)
 shoal(556, 13, 4)
-bobs(554, 566, 17, 2)
+curve([(552, 15), (556, 18), (564, 18), (568, 15)], 2)  # a dive under the shoal, then the leap
 pike(576, 16)
 arc(570, [15, 13, 11, 9, 8, 8, 9, 11, 13, 15])
 isle(592, 597)  # the spring islet
@@ -257,8 +280,9 @@ bandit(668, PLAIN)
 rune(684)
 lake(691, 715)
 bridge(691, 705)
-bobs(692, 704, 10)
-bobs(694, 704, 17, 2)
+curve([(692, 10), (695, 5), (698, 10)])  # two hops along the bridge
+curve([(699, 10), (702, 5), (705, 10)])
+curve([(692, 14), (696, 18), (702, 18), (706, 14)], 2)  # ... or a dive under the shoal
 shoal(698, 14, 3)
 deco(662, TREE)
 

@@ -30,6 +30,10 @@ HOSTILE = 302.0  ## deg: the threats' glow (spirits, the Great Ghost): magenta, 
 DEEP_W = 1280  ## px the lake's inside is across (~290 units tall in the game: ~1.9 px a unit)
 
 
+# (2026-11-15) the fish's eyes, measured on the saved pictures: what the turquoise search found on them was a fin's glint
+EYE_BY_HAND = {"fish_a": [21.0, 41.0], "fish_b": [19.3, 55.3]}
+
+
 def pieces(im: np.ndarray, grow: int) -> list:
     solid = im[..., 3] > 24
     lab, _ = ndi.label(ndi.binary_dilation(solid, iterations=grow))
@@ -117,6 +121,8 @@ def main() -> None:
         piece = {"centre": [round(centre[0] * k, 1), round(centre[1] * k, 1)]}
         if len(ex):
             piece["eye"] = [round(float(np.median(ex)) * k, 1), round(float(np.median(ey)) * k, 1)]
+        if name in EYE_BY_HAND:
+            piece["eye"] = EYE_BY_HAND[name]
         img = save(hostile(a), "spirit_" + name, k)
         piece["size"] = [img.width, img.height]
         info[name] = piece

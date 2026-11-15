@@ -18,6 +18,10 @@ const FADE := 0.24  ## seconds an ended spirit takes to fade out
 ## stay as they were: a near miss stays a miss), a hot core under their magenta: the only hot colour in the night
 const SIZE := 1.3
 const HEAT := Color(1.0, 0.36, 0.14)
+## (blind A/B, 2026-11-15: "make the small purple fish stand out from the dark water with a bright rim or eye glow") a
+## moon-fish's eye burns: a hot pink glint on its own eye in the picture (spirits.json "eye"), FISH_EYE_PX across
+const FISH_EYE := Color(1.0, 0.62, 0.95)
+const FISH_EYE_PX := 40.0
 
 var world: World
 var view_from := 0.0  ## level x of the view's left and right (WorldView, each frame)
@@ -81,7 +85,8 @@ func update(scroll: float, delta: float) -> void:
 			Level.FISH:
 				body.rotation = clampf((sp.y - sp.prev_y) * 0.07, -0.35, 0.35)
 				body.skew = sin(t * 13.0) * 0.12
-				glow.modulate.a = 0.2 + 0.06 * sin(t * 5.0)
+				glow.modulate.a = 0.28 + 0.06 * sin(t * 5.0)
+				(body.get_node(^"Eye") as Sprite2D).modulate.a = 0.85 + 0.15 * sin(t * 6.0)
 			Level.PIKE:
 				var eye: Sprite2D = node.get_node(^"Eye")
 				if sp.lunging:
@@ -153,6 +158,15 @@ func _make(sp: World.Spirit) -> Node2D:
 	body.offset = -_anchor(pic)
 	body.scale = Vector2.ONE / PX
 	node.add_child(body)
+	if sp.kind == Level.FISH:  # (a child of its picture: it turns and bends with it)
+		var glint := Sprite2D.new()
+		glint.name = &"Eye"
+		glint.texture = MoonView.soft()
+		glint.material = add
+		glint.modulate = FISH_EYE
+		glint.position = _eye(pic) - _anchor(pic)
+		glint.scale = Vector2.ONE * FISH_EYE_PX / glint.texture.get_width()
+		body.add_child(glint)
 	if sp.kind == Level.PIKE:
 		var eye := Sprite2D.new()
 		eye.name = &"Eye"

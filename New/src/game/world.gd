@@ -2208,10 +2208,11 @@ func progress() -> float:
 ## the river after the pillars (row 12, cols 596-628: the drop is fatal). 80 % of all 95 asked for
 ## 76 of the 79, without a hit: nearly no player's 3 stars. (84 of 104 until the level of 2026-11-13.)
 const BOBS_REACHABLE := 79
-## World 2's (the Moon Kingdom, tools/level2.py): all 230 (the probe takes 226; the 4 left are the end of the vine's line
-## after the terraces' spring, 493-502, which its tries can't reach because the bot it starts from lets go of the vine at 473:
-## a run that hangs on takes them, as it takes 469-490).
-const BOBS_REACHABLE_MOON := 371
+## World 2's (the Moon Kingdom, tools/level2.py): 390 of its 406, what one run can take: at each of the two bridges with a
+## dive line under them (cols 163-177, 692-706) he takes the line along the bridge or, the rune left unlit, the 8 under
+## it, not both (2026-11-15, tests/probes.gd --probe=bobs --world=2: 395 taken, the 14 left are those under the bridges,
+## as its bot lights each rune).
+const BOBS_REACHABLE_MOON := 390
 
 
 ## The Red Bobs of this level a run can take alive (the results' "/ N").
