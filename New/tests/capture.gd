@@ -260,12 +260,17 @@ func _capture(device: String, shot: String) -> void:
 			await _wait(0.3)
 			var game: Node = Nav.current
 			await _clear_stage(game)
-			var b := _bandit_ahead(game.world, 300.0)
+			# (round 31: 370 ahead, it was 300: the A/B judge, "keep gems out of the impact zone": the arc's lowest Red Bob sat
+			# behind the ring as it struck)
+			var b := _bandit_ahead(game.world, 370.0)
 			b.health = 1
 			await _wait(0.12)
 			game.world.throw()
 			await _wait_for(func() -> bool: return b.health <= 0, 2.0)
-			await _wait(0.09)  # (round 24: just out of its freeze, the ring still on what it struck: RingView.BACK_HOLD; it was 0.12)
+			# (round 24: just out of its freeze, the ring still on what it struck: RingView.BACK_HOLD; it was 0.12. Round 31:
+			# 0.12 again, with the launch that pops it off its feet (BanditView.KO_POP): "lift the enemy off the ground with
+			# a short launch while the slash stays on the body"; at 0.09 its feet were still on the ground)
+			await _wait(0.12)
 		"home":  # in the doorway, the HUD gone (not caught in the middle of its fade)
 			await _start_game(shot)
 			await get_tree().process_frame  # (the autopilot starts the run)

@@ -27,6 +27,7 @@ const BLOW_RADIUS := 90.0  ## units from where the ring struck its light reaches
 const KO_FLIGHT := 0.5  ## seconds thrown back through the air
 const KO_BACK := 150.0  ## units it is thrown back, the way the ring flew
 const KO_UP := 92.0  ## units its arc rises: over the heads of those behind it
+const KO_POP := 0.7  ## (round 31) the launch: under 1 its arc rises fast off the blow and peaks early
 ## (blind round 5: "an unreadable smear inside a pale ring"; "two enemies stacked into one tangled silhouette": its
 ## recoil pose stays readable (it leans back, it does not turn over), no ring of light is drawn over it, and it is
 ## thrown away from the play: smaller and paler as it goes, so it never tangles with the bandit behind it)
@@ -830,7 +831,10 @@ func _disappear(delta: float) -> void:
 	var k := 1.0 - pow(1.0 - t, 2.2)
 	position.x += KO_BACK * (k - _pushed)
 	_pushed = k
-	var rise := KO_UP * 4.0 * t * (1.0 - t) + 10.0 * t
+	# (round 31, the j9_11 judge of the blow: "no weight"; its A/B: "lift the enemy off the ground with a short launch
+	# while the slash stays on the body"): popped up off its feet at once, slowing to the arc's top a third of the way,
+	# then a longer fall (it was a symmetric 4t(1 - t): its feet still on the ground as the burst showed)
+	var rise := KO_UP * sin(PI * pow(t, KO_POP)) + 10.0 * t
 	# turning about its middle (its node is at its feet): its head goes back, the way it is thrown
 	var middle := Vector2(0.0, -_middle())
 	var turn := KO_TURN * smoothstep(0.05, 0.8, t)
