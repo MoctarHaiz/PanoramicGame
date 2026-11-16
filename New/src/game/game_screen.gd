@@ -292,6 +292,7 @@ func _layout() -> void:
 	view.view_width = v.x / k
 	_clip.position = Vector2.ZERO
 	_clip.size = Vector2(v.x, World.VIEW_H * k)
+	BanditView.hud_floor = hud_band()  # (round 12 of the polish pass: a knock-out's arc stays under it)
 	_below.position = Vector2(0, World.VIEW_H * k)
 	_below.size = Vector2(v.x, v.y - World.VIEW_H * k + 2)
 
@@ -877,9 +878,13 @@ const BURST_DELAY := 0.18
 func _on_bobs_burst(at: Vector2, n: int) -> void:
 	var from := _stage.get_global_transform() * at
 	var size := BobView.SIZE * _stage.scale.x
+	# (the polish pass, round 12: from a knock-out high on the screen the fan rose into the HUD's band and hung there
+	# over the progress bar) the fan stays under the band: flatter where the ground is high
+	var floor_y := minf(hud_band() + size * 0.6, from.y)
 	for i in n:
 		var a := lerpf(-1.85, -0.6, (i + 0.5) / n) + randf_range(-0.1, 0.1)  # up to up and ahead (the way it is thrown)
 		var to := from + Vector2.from_angle(a) * size * randf_range(3.4, 4.2)
+		to.y = maxf(to.y, floor_y)
 		Fx.bob_burst(_fliers, from, to, size, BURST_DELAY + i * 0.03, func(p: Vector2) -> void:
 			Fx.bob_flight(_fliers, p, hud.bob_target(), size, hud.BOB_ICON, hud.bob_arrived))
 

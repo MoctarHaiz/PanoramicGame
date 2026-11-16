@@ -170,6 +170,13 @@ var _ko_out := 0.0  # 0..1: shrinking into its puff
 var _ko_time := 0.0
 var _pushed := 0.0  # 0..1 of KO_BACK done
 var _poofed := false
+var _ko_lift := -1.0  # 0..1 of its arc's height it may rise (-1: not set yet; KO_HEADROOM)
+## (the polish pass, round 12: thrown off an island high on the screen, its arc rose into the HUD's band, through the
+## progress bar and the notice under it) the screen units the HUD keeps at the top (GameScreen sets it: hud_band();
+## 0 with no HUD), and how far under it its head stays at its arc's top: on a high ground the arc is lower
+static var hud_floor := 0.0
+const KO_HEADROOM := 10.0
+const KO_HEAD := 1.25  ## its drawn top over its feet, in its body's height (hair, horns, the club over its head)
 var _vault := -1.0  # 0..1 through the vault over him (-1: not vaulting)
 var _lift := 0.0  # units it is drawn above the ground (the vault)
 ## (2026-11-10, the user: "their animation are not quite good, and the interaction of the enemies in the world should
@@ -842,7 +849,9 @@ func _disappear(delta: float) -> void:
 	# (round 31, the j9_11 judge of the blow: "no weight"; its A/B: "lift the enemy off the ground with a short launch
 	# while the slash stays on the body"): popped up off its feet at once, slowing to the arc's top a third of the way,
 	# then a longer fall (it was a symmetric 4t(1 - t): its feet still on the ground as the burst showed)
-	var rise := KO_UP * sin(PI * pow(t, KO_POP)) + 10.0 * t
+	if _ko_lift < 0.0:  # set once, as it leaves its feet: the whole arc lower, its shape kept
+		_ko_lift = _lift_room()
+	var rise := (KO_UP * sin(PI * pow(t, KO_POP)) + 10.0 * t) * _ko_lift
 	# turning about its middle (its node is at its feet): its head goes back, the way it is thrown
 	var middle := Vector2(0.0, -_middle())
 	var turn := KO_TURN * smoothstep(0.05, 0.8, t)
@@ -864,6 +873,18 @@ func _disappear(delta: float) -> void:
 		var parent := get_parent()
 		Fx.dust(parent, at, 14, 230.0, 0.0, 1.5)
 		Confetti.make(parent, at).sparkle(7, KO_SPARKS, Vector2(150, 400), 0.9, Vector2(0.3, 0.55))
+
+
+## How much of its arc's height (KO_UP) a knock-out may rise, so its head stays KO_HEADROOM under the HUD's band.
+func _lift_room() -> float:
+	if hud_floor <= 0.0 or not is_inside_tree():
+		return 1.0
+	var t := get_global_transform_with_canvas()
+	var k := absf(t.get_scale().y)
+	if k <= 0.0:
+		return 1.0
+	var room := (t.origin.y - hud_floor - KO_HEADROOM) / k - _middle() * 2.0 * KO_HEAD
+	return clampf(room / (KO_UP + 10.0), 0.3, 1.0)
 
 
 ## How far over its feet its middle is, in units (what it turns about as it is thrown).

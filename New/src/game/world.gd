@@ -253,7 +253,10 @@ const GHOST_BOB := 3.0
 const GHOST_FOE := 20.0
 const GHOST_RUNE := 160.0
 const GHOST_LOSE := 1.6
-const GHOST_WAKE := 1600.0
+## (the polish pass, round 12: at 1600 it rose as world 2's first bandit came at him on the island after the first
+## swim, and its notice under the HUD's bar hid that bandit's head and pips: two new things at once) it wakes at the
+## first island's end, before the dive, so its notice is gone (its first-time hint all but) before that bandit shows
+const GHOST_WAKE := 960.0
 const RING_SPEED := 20.0 * KX  ## old: Projectile speedX = 20 px/tick (582 u/s)
 const RING_OFFSET := 40.0 * KX  ## old: thrown from centerX + 40
 ## New (collision pass): a ring's boxes are round its drawn middle, RING_CENTRE from its corner x, y (WorldView
