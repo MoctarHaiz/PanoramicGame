@@ -265,8 +265,31 @@ void fragment() {
 	c *= mix(vec3(1.0), deep_tint, smoothstep(40.0, 260.0, depth) * mix(0.6, 0.25, wide));
 	// cel light from the low sun on the left: the lit band, the mid tone, the shade band; (round 9)
 	// in rock each block takes the light of its centre, so the bands' edges run along its joints
+	// round 30 (world 2): a wide island's flanks under the lake (row 12, y 384) break into rock, chunky bulges and notches
+	// deeper on down (see the crag below). The polish pass, round 16: the steps down to home, the last island's face over
+	// the step and the step's over the home ground, were eroded as deep as a crag in the lake, down to the lower top: a
+	// notch of sky between the face and that top, the lane's end out over the air. A dry face, its foot on a lower top a
+	// few cells down (a face in the lake goes on under the screen), breaks in a little, none at its foot or under its
+	// lane; worked out here, before the light, so its shade band follows its broken edge (from the cell's ruled edge it
+	// was a straight dark band down the face, a seam)
+	bool crag_on = moon > 0.0 && width >= 200.0 && level_pos.y > 390.0;
+	float crag_wet = smoothstep(96.0, 224.0, to_foot);
+	float crag_el = 0.0;
+	float crag_er = 0.0;
+	if (crag_on) {
+		float grow = smoothstep(390.0, 470.0, level_pos.y);
+		grow *= mix(0.3 * smoothstep(0.0, 48.0, to_foot) * smoothstep(4.0, 36.0, depth), 1.0, crag_wet);
+		float wx = level_pos.x - from_left;  // (one pattern a side of each island)
+		crag_el = (0.1 + 0.6 * noise(level_pos.y * 0.013 + wx * 0.031) + 0.3 * noise(level_pos.y * 0.06 + wx * 0.05 + 9.0)) * 64.0 * grow;
+		crag_er = (0.1 + 0.6 * noise(level_pos.y * 0.015 + wx * 0.027 + 40.0) + 0.3 * noise(level_pos.y * 0.07 + wx * 0.05 + 3.0)) * 64.0 * grow;
+	}
 	float fl = mix(from_left, max(from_left + to_c.x, 0.0), rock_k);
 	float fr = mix(from_right, max(from_right - to_c.x, 0.0), rock_k);
+	if (crag_on && crag_wet < 1.0) {  // (a block's light from its centre: the band's inner edge a ruled joint)
+		float wob = (noise(level_pos.y * 0.05 + 17.0) - 0.5) * 14.0 + (noise(level_pos.y * 0.17 + 5.0) - 0.5) * 12.0;
+		fl = mix(from_left - crag_el + wob, fl, crag_wet);
+		fr = mix(from_right - crag_er + wob, fr, crag_wet);
+	}
 	float lit = 1.0 - smoothstep(0.0, min(46.0, width * 0.36), fl);
 	// (round 12, "the shading ignores the low sun on the left": a pillar's far face clearly in shade)
 	float away = 1.0 - smoothstep(0.0, min(56.0, width * 0.5), fr);
@@ -365,14 +388,10 @@ void fragment() {
 	// lake, not a box), its new edge inked; its stone kept whole (round 26's faded, see-through foot lost: "a flat,
 	// empty dark block")
 	float crag = 0.0;  // (round 30) on a world 2 island's flank under the lake: how near its broken edge
-	if (moon > 0.0 && width >= 200.0 && level_pos.y > 390.0) {
-		float grow = smoothstep(390.0, 470.0, level_pos.y);
-		float wx = level_pos.x - from_left;  // (one pattern a side of each island)
-		float el = (0.1 + 0.6 * noise(level_pos.y * 0.013 + wx * 0.031) + 0.3 * noise(level_pos.y * 0.06 + wx * 0.05 + 9.0)) * 64.0 * grow;
-		float er = (0.1 + 0.6 * noise(level_pos.y * 0.015 + wx * 0.027 + 40.0) + 0.3 * noise(level_pos.y * 0.07 + wx * 0.05 + 3.0)) * 64.0 * grow;
-		side_d = min(from_left - el, from_right - er);
-		erode = max(1.0 - smoothstep(el - 0.6, el + 0.6, from_left), 1.0 - smoothstep(er - 0.6, er + 0.6, from_right));
-		crag = 1.0 - smoothstep(0.0, 30.0, side_d);
+	if (crag_on) {  // (its sides' shape, crag_el and crag_er, worked out before the light)
+		side_d = min(from_left - crag_el, from_right - crag_er);
+		erode = max(1.0 - smoothstep(crag_el - 0.6, crag_el + 0.6, from_left), 1.0 - smoothstep(crag_er - 0.6, crag_er + 0.6, from_right));
+		crag = (1.0 - smoothstep(0.0, 30.0, side_d)) * crag_wet;  // (round 16: on a dry face a straight dark band, a seam)
 	}
 	// round 20 (the judges, j16: "a flat beige box with ruled brick lines, no AO under the grass cap: the
 	// cheapest-looking object on screen"): a narrow wall standing on the ground is a carved sandstone pillar:
@@ -567,7 +586,9 @@ void fragment() {
 	c = mix(c, murk * (0.7 + 0.5 * dot(c, vec3(0.33))), sub * by_water * 0.82);
 	// edges: the shape's light (R) and rim (B) kept as cel steps; ink (G and the eroded edge) thick
 	float l = shape.r - 0.5;
-	c = l > 0.0 ? mix(c, c * lit_colour * 1.35, step(0.12, l) * 0.8 * (1.0 - pillar_k) * (1.0 - low_k)) : c * (1.0 - step(0.12, -l) * 0.3 * (1.0 - low_k));  // (round 22: a pillar's planes are its own light; so are a low step's)
+	// (round 16: nor a dry face's in world 2: its edge cell's baked shade stopped at the cell, a ruled seam up the face)
+	float own_k = max(low_k, crag_on ? 1.0 - crag_wet : 0.0);
+	c = l > 0.0 ? mix(c, c * lit_colour * 1.35, step(0.12, l) * 0.8 * (1.0 - pillar_k) * (1.0 - own_k)) : c * (1.0 - step(0.12, -l) * 0.3 * (1.0 - own_k));  // (round 22: a pillar's planes are its own light; so are a low step's)
 	c = mix(c, min(c * 1.3 + rim_colour * 0.1, vec3(1.0)), step(0.35, shape.b) * 0.5 * (1.0 - low_k));
 	ink = max(ink, step(0.3, shape.g) * (1.0 - low_k));
 	float edge_line = (1.0 - smoothstep(mix(2.4, 2.2, pillar_k), mix(3.4, 3.2, pillar_k), side_d)) * step(side_d, 98.0);

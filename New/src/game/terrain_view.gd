@@ -530,9 +530,15 @@ func _cell(c: int, r: int, b: Dictionary) -> void:
 			while run < 3 and lane_top(c + run, r):
 				run += 1
 			var lay := HeroView.CAST_LAY
-			var up := minf(minf(tall * T * lay.y, LANE_FAR), (run * T + WEDGE_IN) * lay.y / lay.x)
+			# (the polish pass, round 16: world 2's wide rock, its crag face no longer eroded at its foot, stands at its
+			# cell's edge: a shadow starting 5 units into it was a dark strip down the face)
+			var wide := 0
+			while wide < 7 and solid(c - 1 - wide, r - 1):
+				wide += 1
+			var inset := 0.0 if _map != null and _map.moon and wide >= 7 else WEDGE_IN
+			var up := minf(minf(tall * T * lay.y, LANE_FAR), (run * T + inset) * lay.y / lay.x)
 			if tall > 1:
-				b[&"flat"].items.append([Rect2(x - WEDGE_IN, y - up, up * lay.x / lay.y, up), WEDGE,
+				b[&"flat"].items.append([Rect2(x - inset, y - up, up * lay.x / lay.y, up), WEDGE,
 						Color(HeroView.CAST_SHADE, HeroView.CAST_ALPHA)])
 			else:
 				# (2026-11-13, the blind check of the low step: "a hard-edged triangular dark shadow wedge on the right foot
