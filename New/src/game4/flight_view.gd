@@ -29,6 +29,7 @@ const PLANE_K := 0.68  ## the racer's art drawn at this scale (its 400 px: ~270 
 const FLY_PIVOT := Vector2(207.0, 98.0)  ## px in its "fly" art: the racer's middle (FlightWorld.pos)
 const GEAR_PIVOT := Vector2(200.0, 102.0)
 const BOB_R := 30.0
+const HOLES: Array[Vector2] = [Vector2(-30, -2), Vector2(44, 8), Vector2(-82, -10), Vector2(8, 14)]  ## where they hole him
 const INK_RING: Array[Vector2] = [Vector2(1, 0), Vector2(0.7, 0.7), Vector2(0, 1), Vector2(-0.7, 0.7), Vector2(-1, 0),
 		Vector2(-0.7, -0.7), Vector2(0, -1), Vector2(0.7, -0.7)]
 const MEADOW := Color("88984f")  ## the land's top, low: Kabylie's spring green
@@ -55,6 +56,7 @@ var fx := Node2D.new()
 var _clock := 0.0
 var _tex := {}  # sheet -> Texture2D
 var _reg := {}  # piece -> [sheet, Rect2]
+var _feet := {}  # a villager's piece -> x (px) of its feet in it
 var _bob_tex: Texture2D
 var _bob_px := 128.0
 var _layers := {}  # name -> [Node2D, parallax share]
@@ -76,12 +78,14 @@ var _dot_tex: Texture2D  # a round dot: the landscape's many small round things,
 func setup(w: FlightWorld) -> void:
 	world = w
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	for sheet in ["plane", "jets", "airport", "props", "clouds", "far"]:
+	for sheet in ["plane", "jets", "airport", "props", "clouds", "far", "folk"]:
 		_tex[sheet] = load(DIR + sheet + ".png")
 		var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR + sheet + ".json"))
 		for piece: String in d:
 			var r: Array = d[piece].region
 			_reg[StringName(piece)] = [sheet, Rect2(r[0], r[1], r[2], r[3])]
+			if d[piece].has("feet"):
+				_feet[StringName(piece)] = float(d[piece].feet)
 	var g := Gradient.new()
 	g.offsets = PackedFloat32Array([0.0, 0.92, 1.0])
 	g.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
@@ -164,16 +168,17 @@ func _piece(ci: CanvasItem, name: StringName, at: Vector2, k: float, pivot := Ve
 
 ## The same, inked: its silhouette first in ink a few units wider all round (the traffic's art is drawn thin; the
 ## racer's is inked), then it.
-func _inked(ci: CanvasItem, name: StringName, at: Vector2, k: float, pivot := Vector2(0.5, 1.0), w := 6.0) -> void:
+func _inked(ci: CanvasItem, name: StringName, at: Vector2, k: float, pivot := Vector2(0.5, 1.0), w := 6.0,
+		flip := false) -> void:
 	var r: Array = _reg[name]
 	var region: Rect2 = r[1]
 	var size := region.size
 	var tex: Texture2D = _tex[r[0]]
 	for d in INK_RING:
-		ci.draw_set_transform(at + d * w, 0.0, Vector2(k, k))
+		ci.draw_set_transform(at + d * w, 0.0, Vector2(-k if flip else k, k))
 		ci.draw_texture_rect_region(tex, Rect2(-pivot * size, size), region, Color(0.02, 0.0, 0.0))
 	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	_piece(ci, name, at, k, pivot)
+	_piece(ci, name, at, k, pivot, 0.0, flip)
 
 
 func size_of(name: StringName) -> Vector2:
@@ -577,12 +582,45 @@ func _draw_land() -> void:
 		var kind := StringName(wr[1])
 		_piece(ci, kind, Vector2(wx, float(wr[2]) + 14.0), 0.7, Vector2(0.5, 1.0))
 		_smoke_column(ci, Vector2(wx + 20.0, float(wr[2]) - 40.0), 0.7)
+	for sh in world.shooters:
+		if sh.at.x > seen.position.x and sh.at.x < seen.end.x:
+			_villager(ci, sh)
 	# his own wreck, a while
 	if world.time - world.wreck_time < 40.0 and world.crashes > 0:
 		_piece(ci, &"wreck", world.wreck + Vector2(0, 16.0), PLANE_K, Vector2(0.5, 1.0))
 		_smoke_column(ci, world.wreck + Vector2(40.0, -30.0), 1.0)
 		if world.time - world.wreck_time < 6.0:
 			_flames(ci, world.wreck + Vector2(60.0, -20.0), 1.4)
+
+
+## A villager below: standing, or (aiming, just fired) its weapon up at him, facing him; a kick back as it fires;
+## aiming, a red "!" over its head.
+func _villager(ci: CanvasItem, s: FlightWorld.Shooter) -> void:
+	var since := world.time - s.fired
+	var near := absf(s.at.x - world.pos.x) < 1500.0 and world.in_air()
+	var name := StringName(String(s.kind) + "_aim") if s.aim > 0.0 or (since < 2.5 and near) else s.kind
+	var size := size_of(name)
+	var at := s.at + Vector2(0, 8)
+	if since < 0.25:
+		at.x -= s.face * 14.0 * (1.0 - since / 0.25)
+	_dot(ci, s.at + Vector2(0, 6), 66.0, Color(0.1, 0.05, 0.02, 0.32), 0.2)
+	_inked(ci, name, at, FlightWorld.FOLK_K, Vector2(float(_feet.get(name, size.x * 0.5)) / size.x, 1.0), 2.0, s.face > 0.0)
+	if since < 2.5 and s.kind != &"granny":  # its gun still smoking
+		var m := s.muzzle()
+		for j in 4:
+			var u := fposmod(_clock * 0.9 + j * 0.25, 1.0)
+			_dot(ci, m + Vector2(sin(_clock * 3.0 + j) * 10.0 * u, -110.0 * u), 10.0 + 22.0 * u,
+					Color(0.9, 0.88, 0.84, 0.5 * (1.0 - u) * clampf((2.5 - since) / 0.8, 0.0, 1.0)))
+	if s.aim > 0.0:
+		_bang(ci, at + Vector2(-s.face * 10.0, -size.y * FlightWorld.FOLK_K - 44.0), 25.0 * (1.0 + 0.18 * sin(_clock * 20.0)))
+
+
+## A red "!" in a ring: someone about to shoot.
+func _bang(ci: CanvasItem, at: Vector2, r: float) -> void:
+	_dot(ci, at, r + 6.0, INK)
+	_dot(ci, at, r, Color("e8452c"))
+	ci.draw_rect(Rect2(at.x - r * 0.15, at.y - r * 0.64, r * 0.3, r * 0.78), Color.WHITE)
+	_dot(ci, at + Vector2(0, r * 0.47), r * 0.18, Color.WHITE)
 
 
 func _smoke_column(ci: CanvasItem, at: Vector2, k: float) -> void:
@@ -865,6 +903,31 @@ func _draw_air() -> void:
 				_inked(ci, j.kind, j.at, 0.72, Vector2(0.5, 0.5))
 				var burn := 0.6 + 0.4 * sin(_clock * 47.0)
 				ci.draw_circle(j.at + Vector2(168, 2), 16.0 * burn, Color(1.0, 0.7, 0.3, 0.55))
+	# the villagers' sights (dotted from the weapon to him, firmer as the aim ends) and their shots
+	var me := plane_at()
+	for s in world.shooters:
+		if s.aim <= 0.0:
+			continue
+		var u := 1.0 - s.aim / FlightWorld.AIM_TIME
+		var m := s.muzzle()
+		var to := me - m
+		var n := int((to.length() - 150.0) / 64.0)
+		var flow := fposmod(_clock * 3.0, 1.0)
+		for k in n:
+			_dot(ci, m + to.normalized() * (k + flow) * 64.0, 9.0, Color(0.95, 0.25, 0.15, 0.3 + 0.5 * u))
+	for sh in world.shots:
+		if sh.stone:
+			ci.draw_line(sh.at - sh.vel * 0.05, sh.at, Color(1, 1, 1, 0.35), 8.0)
+			ci.draw_circle(sh.at, 21.0, INK)
+			ci.draw_circle(sh.at, 16.0, Color("8f877a"))
+			ci.draw_circle(sh.at + Vector2(-4, -5), 6.0, Color("c9c1b2"))
+		else:
+			var tail := sh.at - sh.vel.normalized() * minf(170.0, sh.age * 1000.0)
+			ci.draw_line(tail, sh.at, Color(1.0, 0.5, 0.12, 0.5), 24.0)
+			ci.draw_line(tail.lerp(sh.at, 0.35), sh.at, Color(1.0, 0.92, 0.6, 0.85), 10.0)
+			ci.draw_circle(sh.at, 22.0, INK)
+			ci.draw_circle(sh.at, 17.0, Color("ff8a1e"))
+			ci.draw_circle(sh.at, 8.0, Color("fff0b8"))
 	# the puffs behind (exhaust, smoke, spray, tyre smoke)
 	for p: Array in _puffs:
 		var u: float = p[2] / p[3]
@@ -877,6 +940,7 @@ func _draw_air() -> void:
 			_piece(ci, &"chute", c, 0.62, Vector2(0.5, 0.72), sin(_clock * 2.2) * 0.1)
 		_:
 			_draw_plane(ci)
+			_draw_sights_on(ci)
 	# a crash's fireball
 	if _boom_age < 0.9:
 		var u := _boom_age / 0.9
@@ -914,8 +978,44 @@ func _draw_plane(ci: CanvasItem) -> void:
 	if world.fire > 0.0:
 		tint = Color(1.0, 0.86, 0.8)
 	_piece(ci, name, p + shake, PLANE_K, pivot, -th, false, tint)
+	var holes := (FlightWorld.HULL - world.hull) * 2  # the villagers' balls through his skin
+	for k in mini(holes, HOLES.size()):
+		var h := p + shake + HOLES[k].rotated(-th)
+		var back := Vector2(-1.0, 0.0).rotated(-th)
+		var side := back.orthogonal()
+		# soot blown back along his skin
+		ci.draw_colored_polygon(PackedVector2Array([h + side * 9.0, h + back * 70.0 + side * 4.0, h + back * 78.0,
+				h + back * 70.0 - side * 4.0, h - side * 9.0]), Color(0.08, 0.06, 0.06, 0.55))
+		# the torn skin round it
+		var star := PackedVector2Array()
+		for j in 10:
+			star.append(h + Vector2.from_angle(j * TAU / 10.0 + k) * (15.0 if j % 2 == 0 else 8.0))
+		ci.draw_colored_polygon(star, INK)
+		ci.draw_circle(h, 7.5, Color("1a1210"))
+		if fposmod(_clock * 7.0 + k * 1.7, 1.0) < 0.25:  # sparks
+			ci.draw_circle(h + Vector2.from_angle(_clock * 13.0 + k) * 10.0, 3.5, Color(1.0, 0.8, 0.3))
 	if world.fire > 0.0:
 		_flames(ci, p + Vector2(110.0, -8.0).rotated(-th), 1.1)
+
+
+## Someone below aiming at him: a red reticle round him, closing in and turning as the shot nears.
+func _draw_sights_on(ci: CanvasItem) -> void:
+	var u := -1.0
+	for s in world.shooters:
+		if s.aim > 0.0:
+			u = maxf(u, 1.0 - s.aim / FlightWorld.AIM_TIME)
+	if u < 0.0:
+		return
+	var c := plane_at()
+	var r := lerpf(250.0, 160.0, u)
+	var turn := _clock * 2.4
+	for k in 4:
+		var a := turn + k * TAU / 4.0
+		ci.draw_arc(c, r, a - 0.42, a + 0.42, 10, INK, 13.0)
+		ci.draw_arc(c, r, a - 0.4, a + 0.4, 10, Color("e8452c"), 7.0)
+		var d := Vector2.from_angle(a + TAU / 8.0)
+		ci.draw_line(c + d * (r - 26.0), c + d * (r + 16.0), INK, 11.0)
+		ci.draw_line(c + d * (r - 22.0), c + d * (r + 12.0), Color("e8452c"), 5.0)
 
 
 ## The way in to the next runway: the glide path dotted down to its marks; with the engine out, where his glide meets
@@ -980,6 +1080,12 @@ func _age_puffs(delta: float) -> void:
 			puff(p + Vector2(90.0, -10.0).rotated(-th), Vector2(-180, -40), 1.4, 18.0, 70.0, Color(0.12, 0.1, 0.1, 0.75))
 		elif not world.engine_out:
 			puff(p + Vector2(70.0, 30.0).rotated(-th), Vector2(-120, 10), 0.6, 6.0, 18.0, Color(0.9, 0.9, 0.92, 0.35))
+		if world.hull < FlightWorld.HULL:  # holed: smoking from the holes, black and thick at the last
+			var last := world.hull <= 1
+			var hole: Vector2 = HOLES[int(_clock * 20.0) % ((FlightWorld.HULL - world.hull) * 2)]
+			puff(p + hole.rotated(-th), Vector2(-170.0 + randf_range(-40, 40), -40.0 + randf_range(-50, 30)), 1.4 if last else 1.1,
+					randf_range(10.0, 16.0), randf_range(56.0, 76.0) if last else randf_range(38.0, 56.0),
+					Color(0.08, 0.07, 0.07, 0.85) if last else Color(0.16, 0.14, 0.14, 0.78))
 		if world.leak:
 			puff(tail + Vector2(30, -4), Vector2(-60, 30), 0.9, 4.0, 14.0, Color(0.95, 0.75, 0.9, 0.5))
 
@@ -991,6 +1097,26 @@ func boom(at: Vector2) -> void:
 	for k in 18:
 		var v := Vector2.from_angle(randf() * TAU) * randf_range(120.0, 520.0)
 		puff(at, v, randf_range(0.6, 1.4), 20.0, 80.0, Color(0.18, 0.14, 0.12, 0.8) if k % 3 else Color(1.0, 0.6, 0.2, 0.85))
+
+
+## A villager fires: a flash at its weapon's tip, white powder smoke rolling out along the shot.
+func muzzle(s: FlightWorld.Shooter) -> void:
+	var m := s.muzzle()
+	puff(m, s.dir * 120.0, 0.14, 26.0, 60.0, Color(1.0, 0.85, 0.4, 0.95))
+	if s.kind == &"granny":
+		return
+	for k in 7:
+		puff(m + s.dir * k * 12.0, s.dir * randf_range(50.0, 170.0) + Vector2(randf_range(-30, 30), -40.0), randf_range(0.9, 1.6),
+				14.0, 58.0, Color(0.93, 0.91, 0.86, 0.75))
+
+
+## A ball through his skin: sparks and a burst of black.
+func holed(at: Vector2) -> void:
+	for k in 10:
+		var v := Vector2.from_angle(randf() * TAU) * randf_range(220.0, 560.0)
+		puff(at, v, randf_range(0.18, 0.32), 9.0, 3.0, Color(1.0, 0.75, 0.3, 1.0) if k % 2 else Color(1.0, 0.95, 0.7, 1.0))
+	for k in 4:
+		puff(at, Vector2(randf_range(-260, -80), randf_range(-80, 40)), 0.8, 14.0, 50.0, Color(0.15, 0.12, 0.12, 0.75))
 
 
 ## A touchdown: tyre smoke.

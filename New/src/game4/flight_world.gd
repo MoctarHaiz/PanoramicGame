@@ -15,6 +15,11 @@ extends RefCounted
 ## - PROBLEMS: vultures (a strike sets the engine on fire: dive to blow it out), military jets head on (the radar's
 ##   TRAFFIC: CLIMB or DESCEND, a near miss pays), storms (turbulence, lightning: it shows where it will strike),
 ##   a fuel leak, a stuck gear (tap, tap, tap to shake it down, or land on the belly), an engine failure (glide home).
+## - THE VILLAGERS BELOW (Kabylie's: an old man in his white burnous with his moukhala, a young one in a brown burnous
+##   with a shotgun, a woman in the Kabyle dress with a rifle, a grandmother with a slingshot) shoot at him when he
+##   comes within their reach (SHOT_RANGE, never at his back): each raises its weapon ("!", AIM_TIME), then fires
+##   where he will be if he flies straight on (pull up or let go to dodge; a ball whistling past pays); a hit holes
+##   the racer (it smokes), the third (HULL) blows it up; a landing mends it.
 ## - RED BOBS hang in the sky along the way.
 ## Runs at TICK; the screen steps it and draws it between ticks (prev_* and alpha).
 
@@ -35,6 +40,10 @@ signal fuel_out
 signal traffic(jet: Jet, climb: bool)
 signal radio(key: String, args: Array)
 signal lightning(storm: Storm, at_him: bool)
+signal aimed(s: Shooter)  ## a villager below raises its weapon at him
+signal shot_fired(s: Shooter)
+signal shot_hit(at: Vector2)
+signal dodged(at: Vector2, points: int)  ## a villager's ball whistled past him
 signal go_around
 signal won
 signal died
@@ -82,6 +91,22 @@ const JET_LEAD := 4200.0  ## units ahead of him a jet shows (off the screen's ri
 const CARGO_SPEED := 240.0
 const BIRD_DRIFT := 50.0
 const CHARGE := 0.9  ## seconds inside a storm's dark body before a bolt finds him
+const SHOT_RANGE := 1000.0  ## a villager's reach: from its weapon's tip to him, him above it
+const AIM_RANGE := 1400.0  ## he comes this near: it raises its weapon
+const AIM_TIME := 0.85  ## it aims this long ("!") before it fires
+const RELOAD := 1.8
+const SHOT_SPEED := 760.0  ## a ball (slow enough to see coming and dodge); a stone flies slower and falls
+const STONE_SPEED := 640.0
+const STONE_FALL := 500.0
+const SHOT_R := 12.0
+const SHOT_LIFE := 2.0
+const HULL := 3  ## the villagers' hits the racer takes: the last blows it up
+const HIT_SAFE := 0.8  ## seconds after a hit no other one counts (a shotgun's three balls are one hit)
+const DODGE_PAY := 20  ## a ball whistling past him (within DODGE units)
+const DODGE := 90.0
+const FOLK_K := 0.64  ## the villagers' pictures, px to units (about 190 tall)
+## Each one's weapon's tip from its feet, aiming up to the left (folk.json's muzzle, by FOLK_K).
+const MUZZLE := {&"elder": Vector2(-74, -196), &"hunter": Vector2(-63, -190), &"woman": Vector2(-76, -192), &"granny": Vector2(-60, -183)}
 
 class Airport:
 	var x0 := 0.0
@@ -113,6 +138,28 @@ class Bird:
 	var home := Vector2.ZERO
 	var phase := 0.0
 	var alive := true
+
+class Shooter:
+	var kind := &"elder"  ## elder (his moukhala), hunter (a shotgun: three balls at once), woman (a rifle), granny (a slingshot: a stone)
+	var at := Vector2.ZERO  ## its feet on the land
+	var face := -1.0  ## -1 facing left, 1 right (toward him)
+	var aim := 0.0  ## counting down while it aims
+	var cool := 0.0  ## reloading
+	var fired := -10.0  ## when it last fired
+	var dir := Vector2(-0.7, -0.7)  ## where its weapon points
+
+	## Its weapon's tip.
+	func muzzle() -> Vector2:
+		var m: Vector2 = FlightWorld.MUZZLE[kind]
+		return at + Vector2(m.x * -face, m.y)
+
+class Shot:
+	var at := Vector2.ZERO
+	var vel := Vector2.ZERO
+	var stone := false
+	var age := 0.0
+	var near := INF  ## the closest it came to him (beyond touching)
+	var pays := false  ## (one of a shotgun's three)
 
 class Storm:
 	var at := Vector2.ZERO  ## its dark body's middle
@@ -179,6 +226,14 @@ var masts: Array = []  # [x, height, ground]
 var jets: Array[Jet] = []
 var birds: Array[Bird] = []
 var storms: Array[Storm] = []
+var shooters: Array[Shooter] = []
+var shots: Array[Shot] = []
+var volleys := 0  ## the villagers' shots this run, the ones that hit him, the ones he dodged
+var hits := 0
+var dodges := 0
+var _folk_told := false
+var hull := HULL
+var _hit_until := -10.0
 var bobs := PackedVector2Array()
 var bob_taken_at := PackedFloat32Array()  ## when each was taken (-1 not)
 var events: Array = []  # [x, kind, done]
@@ -234,6 +289,11 @@ func _build(d: Dictionary) -> void:
 		st.w = s[2]
 		st.bolt_t = 1.5 + _rng.randf() * 1.5
 		storms.append(st)
+	for f: Array in d.get("folk", []):
+		var sh := Shooter.new()
+		sh.kind = StringName(f[1])
+		sh.at = Vector2(f[0], ground_y(f[0]))
+		shooters.append(sh)
 	for b: Array in d.bobs:
 		bobs.append(Vector2(b[0], b[1]))
 		bob_taken_at.append(-1.0)
@@ -562,6 +622,7 @@ func _touch(i: int) -> void:
 	roll_time = 0.0
 	climb_out = 0.0
 	fire = 0.0
+	hull = HULL
 	leak = false
 	engine_out = false
 	gust = 0.0
@@ -667,6 +728,7 @@ func _place_on(i: int, first: bool) -> void:
 	fuel = 100.0
 	fire = 0.0
 	douse = 0.0
+	hull = HULL
 	leak = false
 	engine_out = false
 	gust = 0.0
@@ -689,6 +751,10 @@ func _place_on(i: int, first: bool) -> void:
 	for k in range(i + 1, airports.size()):
 		airports[k].passed = false
 		airports[k].low = INF
+	shots.clear()
+	for s in shooters:
+		s.aim = 0.0
+		s.cool = 0.0
 
 
 # --- the others: jets, birds, storms, events -------------------------------------------------------------------------
@@ -733,6 +799,7 @@ func _others() -> void:
 						fire_started.emit(&"bird")
 						radio.emit("W4_RADIO_FIRE", [])
 					break
+	_folk(flying)
 	for s in storms:
 		s.flash += TICK
 		if absf(s.at.x - pos.x) > 3000.0:
@@ -771,6 +838,93 @@ func _others() -> void:
 		h.low = INF
 		go_around.emit()
 		radio.emit("W4_RADIO_AROUND", [])
+
+
+## The villagers below: each one he flies within reach of aims ("!"), then fires where he will be; their shots fly.
+func _folk(flying: bool) -> void:
+	for s in shooters:
+		s.cool = maxf(0.0, s.cool - TICK)
+		if absf(s.at.x - pos.x) > 3000.0:
+			s.aim = 0.0
+			continue
+		s.face = -1.0 if pos.x < s.at.x else 1.0
+		var to := pos - s.muzzle()
+		var ahead := pos.x < s.at.x + 200.0  # (never at his back: a shot from behind him can't be seen coming)
+		var reach := flying and ahead and to.y < -60.0 and to.length() < SHOT_RANGE
+		if s.aim > 0.0:
+			s.dir = to.normalized()
+			s.aim -= TICK
+			if s.aim <= 0.0:
+				s.aim = 0.0
+				s.cool = RELOAD
+				if reach:
+					_shoot(s)
+		elif flying and ahead and to.y < -60.0 and to.length() < AIM_RANGE and s.cool <= 0.0:
+			s.aim = AIM_TIME
+			s.dir = to.normalized()
+			aimed.emit(s)
+			if not _folk_told:
+				_folk_told = true
+				radio.emit("W4_RADIO_FOLK", [])
+	for k in range(shots.size() - 1, -1, -1):
+		var sh := shots[k]
+		sh.age += TICK
+		if sh.stone:
+			sh.vel.y += STONE_FALL * TICK
+		sh.at += sh.vel * TICK
+		var d := INF
+		for p in hit_points():
+			d = minf(d, p.distance_to(sh.at) - HIT_R - SHOT_R)
+		if flying and d < 0.0:
+			shots.remove_at(k)
+			_hit_by(sh)
+			continue
+		sh.near = minf(sh.near, d)
+		if sh.pays and flying and sh.near < DODGE and d > sh.near + 80.0:  # it whistled past him
+			sh.pays = false
+			dodges += 1
+			score += DODGE_PAY
+			dodged.emit(sh.at, DODGE_PAY)
+		if sh.age > SHOT_LIFE or sh.at.y > ground_y(sh.at.x):
+			shots.remove_at(k)
+
+
+func _shoot(s: Shooter) -> void:
+	s.fired = time
+	volleys += 1
+	var m := s.muzzle()
+	var stone := s.kind == &"granny"
+	var spd := STONE_SPEED if stone else SHOT_SPEED
+	var t := m.distance_to(pos) / spd  # where he will be when it gets there, flying straight on
+	for k in 3:
+		t = m.distance_to(pos + vel * t) / spd
+	var aim_at := pos + vel * t
+	if stone:  # (a stone, aimed over him for its fall)
+		aim_at.y -= 0.5 * STONE_FALL * t * t
+	var dir := (aim_at - m).normalized().rotated(_rng.randf_range(-0.035, 0.035))
+	s.dir = dir
+	for a: float in ([-0.07, 0.0, 0.07] if s.kind == &"hunter" else [0.0]):
+		var sh := Shot.new()
+		sh.at = m
+		sh.vel = dir.rotated(a) * spd
+		sh.stone = stone
+		sh.pays = a == 0.0
+		shots.append(sh)
+	shot_fired.emit(s)
+
+
+## A shot in him: the racer holed (it smokes); the last one blows it up.
+func _hit_by(sh: Shot) -> void:
+	if time < _hit_until:
+		return
+	_hit_until = time + HIT_SAFE
+	hits += 1
+	hull -= 1
+	shot_hit.emit(sh.at)
+	if hull <= 0:
+		_crash(&"shot")
+	else:
+		radio.emit("W4_RADIO_HIT" if hull == HULL - 1 else "W4_RADIO_HULL", [])
 
 
 func _jet_step(j: Jet, flying: bool) -> void:

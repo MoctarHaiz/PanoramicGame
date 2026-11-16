@@ -74,6 +74,8 @@ const SFX := {
 	&"pike": ["sfx_pike"],
 	&"ghost_moan": ["sfx_ghost_moan"],
 	&"ghost_strike": ["sfx_ghost_strike"],
+	&"musket": ["sfx_musket_1", "sfx_musket_2", "sfx_musket_3"],
+	&"hull_hit": ["sfx_hull_hit_1", "sfx_hull_hit_2", "sfx_hull_hit_3"],
 	&"ghost_push": ["sfx_ghost_push"],
 	&"ghost_near": ["sfx_ghost_near"],
 }
@@ -123,6 +125,8 @@ const HOW := {
 	&"rune": {"vary": 0.0, "priority": 3, "duck": 4.0},
 	&"moon_spring": {"vary": 0.3, "priority": 2},
 	&"flare": {"vary": 0.4, "voices": 2, "priority": 2},
+	&"musket": {"vary": 1.0, "spread": 2.0, "voices": 3, "priority": 2},
+	&"hull_hit": {"vary": 0.8, "voices": 2, "priority": 3, "duck": 4.0},
 	&"blink": {"vary": 0.8, "voices": 2, "priority": 2},
 	&"plunge": {"vary": 0.6, "voices": 1, "priority": 2},
 	&"dive": {"vary": 1.0, "voices": 2},

@@ -149,6 +149,9 @@ W4_RADIO_NOFUEL,Mayday! Out of fuel: glide to the runway!,Mayday ! Plus de carb
 W4_RADIO_MAYDAY,"Mayday, mayday! Eject!","Mayday, mayday ! Éjection !"
 W4_RADIO_AGAIN,{0}: Spare plane ready. Hold to take off.,{0} : Avion de rechange prêt. Maintiens pour décoller.
 W4_RADIO_FIRE,Engine fire! Dive to blow it out!,Feu moteur ! Pique pour l’éteindre !
+W4_RADIO_FOLK,Radar: villagers shooting from below! Climb!,Radar : on te tire d’en bas ! Monte !
+W4_RADIO_HIT,Hit! Two more and she blows!,Touché ! Encore deux et l’avion explose !
+W4_RADIO_HULL,Hit again! One more and she blows!,Encore touché ! Une de plus et ça explose !
 W4_RADIO_LEAK,"Fuel leak! Land at {0}, fast!",Fuite de carburant ! Pose-toi vite à {0} !
 W4_RADIO_GEAR,"Gear stuck! Tap, tap, tap to shake it down!","Train bloqué ! Tape, tape, tape pour le sortir !"
 W4_RADIO_ENGINE,Engine failure! Glide to {0}!,Panne moteur ! Plane jusqu’à {0} !
@@ -160,6 +163,7 @@ W4_HOW,Hold: nose up    Let go: nose down,Maintiens : nez en haut    Lâche : 
 W4_CONTROLS,Hold: nose up    Let go: nose down    Tap: shake a stuck gear,Maintiens : nez en haut    Lâche : nez en bas    Tape : secoue un train bloqué
 W4_PULL_UP,PULL UP!,REMONTE !
 W4_CLIMB,TRAFFIC: CLIMB!,TRAFIC : MONTE !
+W4_SHOTS,SHOTS: CLIMB!,TIRS : MONTE !
 W4_DESCEND,TRAFFIC: DESCEND!,TRAFIC : DESCENDS !
 W4_FIRE,FIRE! DIVE!,FEU ! PIQUE !
 W4_GEAR_TAP,GEAR STUCK: TAP!,TRAIN BLOQUÉ : TAPE !
@@ -174,6 +178,9 @@ W4_HARD,HARD!,DUR !
 W4_BELLY,BELLY LANDING!,SUR LE VENTRE !
 W4_MARKS,ON THE MARKS +{0},SUR LES MARQUES +{0}
 W4_NEAR,NEAR MISS +{0},FRÔLÉ +{0}
+W4_DODGED,DODGED +{0},ESQUIVÉ +{0}
+W4_HULL,HULL,CARLINGUE
+W4_HIT_POP,HIT!,TOUCHÉ !
 W4_LOW_PASS,LOW PASS +{0},PASSAGE BAS +{0}
 W4_FIRE_OUT,FIRE OUT +{0},FEU ÉTEINT +{0}
 W4_GEAR_FREE,GEAR DOWN +{0},TRAIN SORTI +{0}

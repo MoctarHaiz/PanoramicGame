@@ -41,6 +41,7 @@ var _clock := 0.0
 var _shown_score := 0.0
 var _radio := ""
 var _radio_at := -10.0
+var _radio_x := 0.0
 var _pops: Array = []  # [text, at (screen), age, colour, size, big]
 var _plates := StyleBoxFlat.new()
 var _warn_box := StyleBoxFlat.new()
@@ -151,8 +152,8 @@ func _draw() -> void:
 	_draw_radio(safe)
 	_draw_traffic_edge(safe)
 	_draw_landing(safe)
-	_draw_warning(safe)
 	_draw_pops(safe)
+	_draw_warning(safe)  # (over the pops: a pop never garbles it)
 
 
 # --- the instruments -------------------------------------------------------------------------------------------------
@@ -209,6 +210,21 @@ func _draw_planes(at: Vector2) -> void:
 			draw_line(m + Vector2(15, -12), m + Vector2(-15, 12), INK, 8.0)
 			draw_line(m + Vector2(-15, -12), m + Vector2(15, 12), RED, 4.5)
 			draw_line(m + Vector2(15, -12), m + Vector2(-15, 12), RED, 4.5)
+	# holed by the villagers: under them his hull, a bar of HULL pieces (the last one blinks red)
+	if world.hull < FlightWorld.HULL and world.in_air():
+		var hb := Rect2(box.position + Vector2(0, box.size.y + 6.0), Vector2(box.size.x, 30.0))
+		draw_style_box(_plates, hb)
+		var f: Font = Ui.font_strong
+		draw_string(f, hb.position + Vector2(10, 21), tr("W4_HULL"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(CREAM, 0.85))
+		var lw := f.get_string_size(tr("W4_HULL"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 18.0
+		var pw := (hb.size.x - lw - 10.0) / FlightWorld.HULL
+		for i in FlightWorld.HULL:
+			var cell := Rect2(hb.position + Vector2(lw + i * pw, 8.0), Vector2(pw - 5.0, 14.0))
+			var on := i < world.hull
+			var col := (RED if world.hull <= 1 else AMBER) if on else Color(CREAM, 0.15)
+			if on and world.hull <= 1 and fposmod(_clock, 0.4) < 0.2:
+				col = CREAM
+			draw_rect(cell, col)
 
 
 func _draw_route(safe: Rect2) -> void:
@@ -317,6 +333,9 @@ func _draw_radar(c: Vector2) -> void:
 		if j.on and not j.done:
 			var col := RED if j.kind in [&"fighter", &"delta"] else AMBER
 			blip.call(j.at, col, 5.5)
+	for s in world.shooters:  # the villagers below: red, blinking while one aims
+		if s.aim <= 0.0 or fposmod(_clock, 0.3) < 0.18:
+			blip.call(s.at, RED, 4.0)
 	# him: a little white racer
 	var mc := c - Vector2(r * 0.35, 0)
 	draw_colored_polygon(PackedVector2Array([mc + Vector2(9, 0), mc + Vector2(-7, -5.5), mc + Vector2(-7, 5.5)]), CREAM)
@@ -343,6 +362,15 @@ func _draw_radio(safe: Rect2) -> void:
 	var tw := f.get_string_size(_radio, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var a := clampf((5.5 - age) / 0.4, 0.0, 1.0)
 	var box := Rect2(v.x * 0.5 - (tw + 90.0) * 0.5, safe.end.y - 66.0, tw + 90.0, 50.0)
+	# never over the villagers below: aside to the bottom's other end (eased)
+	var want := box.position.x
+	for s in world.shooters:
+		var sx := to_screen(s.at).x
+		if sx > box.position.x - 70.0 and sx < box.end.x + 70.0:
+			want = safe.position.x + 12.0 if sx > v.x * 0.5 else safe.end.x - 12.0 - box.size.x
+			break
+	_radio_x = want if age < 0.05 else lerpf(_radio_x, want, minf(1.0, get_process_delta_time() * 8.0))
+	box.position.x = _radio_x
 	var st := _plates.duplicate() as StyleBoxFlat
 	st.bg_color = Color(PLATE, 0.9 * a)
 	st.border_color = Color(GREEN, 0.8 * a)
@@ -433,6 +461,9 @@ func _draw_warning(safe: Rect2) -> void:
 			charge = maxf(charge, s.charge)
 		var traffic := false
 		var climb := true
+		var shots := false
+		for s in world.shooters:
+			shots = shots or s.aim > 0.0
 		for j in world.jets:
 			if j.on and not j.done and j.told and j.kind in [&"fighter", &"delta"] and j.at.x > world.pos.x - 100.0:
 				traffic = true
@@ -445,6 +476,8 @@ func _draw_warning(safe: Rect2) -> void:
 			text = tr("W4_FIRE")
 		elif traffic:
 			text = tr("W4_CLIMB") if climb else tr("W4_DESCEND")
+		elif shots:
+			text = tr("W4_SHOTS")
 		elif world.gear_stuck:
 			text = tr("W4_GEAR_TAP")
 			tone = AMBER
@@ -476,7 +509,7 @@ func _draw_warning(safe: Rect2) -> void:
 			draw_circle(c, 10.0, INK)
 			draw_circle(c, 7.0, AMBER if k < taps else Color(CREAM, 0.3))
 	# with the arrow it asks for: up, down
-	if text == tr("W4_PULL_UP") or text == tr("W4_CLIMB") or text == tr("W4_DESCEND") or text == tr("W4_FIRE"):
+	if text in [tr("W4_PULL_UP"), tr("W4_CLIMB"), tr("W4_DESCEND"), tr("W4_FIRE"), tr("W4_SHOTS")]:
 		var up := text != tr("W4_DESCEND") and text != tr("W4_FIRE")
 		var ax := box.end.x + 36.0
 		var ay := box.get_center().y
@@ -506,6 +539,7 @@ func _draw_pops(safe: Rect2) -> void:
 			at = Vector2(v.x * 0.5, v.y * 0.38) + p[1]
 		else:
 			at = p[1] + Vector2(0, -60.0 * age)
+			a *= clampf((at.y - safe.position.y - TOP - 62.0 - fs * 0.4) / 18.0, 0.0, 1.0)  # (fades out under the top plates)
 		draw_set_transform(at, -0.06 if big and p[1] == Vector2.ZERO else 0.0, Vector2(k, k))
 		draw_string_outline(f, Vector2(-tw * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(8, fs / 5), Color(INK, a))
 		draw_string(f, Vector2(-tw * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(p[3], a))

@@ -488,6 +488,33 @@ def ghost_moan() -> np.ndarray:
     return room(out, 0.4, 1.2, 4000)
 
 
+def musket(v: int) -> np.ndarray:
+    """A villager's old gun fired up at him from the valley: a dry crack, a short powder boom, its echo rolling off the
+    hills (world 4)."""
+    seed(3100 + v)
+    k = 1 + 0.05 * (v - 1)
+    out = buf(0.9)
+    place(out, 0, snap(0.03, 1500 * k, 7000, 0.005), 1.0)
+    place(out, 0, thud(0.1, 400, 1800, k, 0.025), 0.8)
+    place(out, 0, thump(150 * k, 55, 0.3, 0.07, 2.2), 0.7)
+    place(out, 0.01, whoosh(0.5, 2600, 400, 1.2, 0.05), 0.35)
+    place(out, 0.28, lp(snap(0.05, 900, 3000, 0.02), 2200), 0.18)  # the echo off the far side of the valley
+    return phone(room(out, 0.3, 1.0, 3500))
+
+
+def hull_hit(v: int) -> np.ndarray:
+    """A ball through the racer's skin: a hard metallic clank, a rattle of the panel ringing, a hiss of air."""
+    seed(3200 + v)
+    k = 1 + 0.05 * (v - 1)
+    out = buf(0.45)
+    place(out, 0, snap(0.02, 2500, 8000, 0.003), 1.0)
+    place(out, 0, thud(0.1, 500, 2200, k), 0.7)
+    place(out, 0.001, modal(0.35, [(1730 * k, 1.0, 0.09), (1730 * k * 2.31, 0.6, 0.05), (1730 * k * 3.97, 0.35, 0.03),
+                                   (1730 * k * 0.53, 0.5, 0.12)]), 0.55)
+    place(out, 0.02, whoosh(0.3, 5000, 2500, 0.8, 0.1), 0.2)
+    return phone(room(out, 0.08, 0.3))
+
+
 def ghost_strike() -> np.ndarray:
     """The Great Ghost's hand closes on him: a sharp icy hiss rushing in, a low cold boom, a short breathy wail
     falling away."""
@@ -771,6 +798,10 @@ RECIPES = {
                    "kalimba and bells with a shimmer; 0.6 s."),
     "sfx_hurt": (hurt, 5, -16.0, "Hit by a club: a whack, a heavy body thud with weight, a short breath knocked out, "
                  "a sour low tone underneath; 0.4 s."),
+    "sfx_musket": (musket, 3, -20.0, "A villager's old gun fired from the valley below: a dry crack, a short powder "
+                   "boom, an echo off the hills; 0.9 s."),
+    "sfx_hull_hit": (hull_hit, 3, -17.0, "A ball through the racer's skin: a hard metallic clank, the panel rattling, "
+                     "a hiss of air; 0.45 s."),
     "sfx_death": (lambda v: death(), 1, -14.0, "Caught for good: the hardest blow of the game, a low boom falling "
                   "away, a dark rush, the body hitting the ground at 0.45 s; 0.8 s (the stinger follows)."),
     "sfx_fall": (fall, 2, -16.0, "Off the edge into the pit: air rushing past, cloth flapping, a dull far thud at "
@@ -848,7 +879,7 @@ RECIPES = {
 
 ## Hits made denser before mastering (a fast compressor: the body and tail come up under the crack),
 ## so they reach their loudness under the -3 dBTP ceiling: dB of compression wanted at the peak.
-PUNCH = {"sfx_ghost_strike": 8.0, "sfx_ring_hit": 12.0, "sfx_knock_out": 8.0, "sfx_hurt": 14.0, "sfx_death": 10.0, "sfx_fall": 6.0,
+PUNCH = {"sfx_hull_hit": 10.0, "sfx_musket": 6.0, "sfx_ghost_strike": 8.0, "sfx_ring_hit": 12.0, "sfx_knock_out": 8.0, "sfx_hurt": 14.0, "sfx_death": 10.0, "sfx_fall": 6.0,
          "sfx_bump": 8.0, "sfx_grab": 8.0, "sfx_land": 6.0, "sfx_heart_break": 6.0, "sfx_last_heart": 6.0,
          "sfx_star": 6.0, "sfx_splash": 6.0}
 ## Longest each may last (s): the frequent ones are short, so they never run over the next event.

@@ -11,6 +11,8 @@ other worlds (the screen 640 tall at zoom 1); y grows downward, the ground is ne
 - jets: military jets met head on (x, y, kind, pair): they show up off the right edge when he reaches x;
 - cargo: a cargo plane (x, y), slow, flying left; helis: a helicopter hovering (x, y);
 - storms: (x, y, width): turbulence and lightning inside;
+- folk: the villagers below who shoot at him (x, kind: elder, hunter, woman, granny), men and women together,
+  in the low valleys, never on a way in to a runway (they would shoot down a landing) nor under a jet or a storm;
 - bobs: the Red Bobs in the sky (x, y);
 - events: (x, kind): leak (the fuel leaks till he lands), gear (the gear sticks on the next approach),
   engine (the engine dies: a glide home);
@@ -63,6 +65,8 @@ JETS = [
 CARGO = [(6900, -520), (33200, -560)]
 HELIS = [(37000, -620), (41800, -560)]
 STORMS = [(20800, -1500, 1600), (44200, -760, 1400), (57600, -1330, 1300)]
+FOLK = [(4000, "elder"), (4160, "woman"), (17450, "hunter"), (17610, "granny"), (17770, "elder"), (30300, "woman"),
+	(30460, "hunter"), (48300, "granny"), (48460, "elder")]
 EVENTS = [(42200, "leak"), (47800, "gear"), (58800, "engine")]
 WRECKS = [(6200, "wreck"), (17300, "jet_wreck"), (30600, "jet_wreck"), (33900, "wreck"), (36200, "jet_wreck"),
           (44800, "wreck"), (55500, "jet_wreck")]
@@ -170,7 +174,8 @@ def props(pts):
 		x += rng.randint(260, 640)
 		if any(x0 - 900 <= x <= x1 + 900 for x0, x1, *_ in AIRPORTS):
 			continue
-		if any(abs(x - mx) < 260 for mx, _ in MASTS) or any(abs(x - wx) < 400 for wx, _ in WRECKS):
+		if any(abs(x - mx) < 260 for mx, _ in MASTS) or any(abs(x - wx) < 400 for wx, _ in WRECKS) \
+				or any(abs(x - fx) < 240 for fx, _ in FOLK):
 			continue
 		h = -base_height(x)
 		if h > 500:  # high up (Kabylie's crests): limestone and olive trees
@@ -196,6 +201,7 @@ def main():
 		"cargo": [list(c) for c in CARGO],
 		"helis": [list(h) for h in HELIS],
 		"storms": [list(s) for s in STORMS],
+		"folk": [list(f) for f in FOLK],
 		"bobs": bobs(pts),
 		"events": [list(e) for e in EVENTS],
 		"props": props(pts),

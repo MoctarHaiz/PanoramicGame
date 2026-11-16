@@ -2,7 +2,8 @@ class_name FlightBot
 extends RefCounted
 ## Plays world 4 (FlightWorld) for the captures and the tests, as a pilot holding and letting go: it flies to a
 ## height (above the land and the masts ahead, round the jets as the radar says, over or under a storm's dark body,
-## over vultures, through the Red Bobs where it is safe), down the glide path to each runway and flares over it
+## over vultures, through the Red Bobs where it is safe), dodges the villagers' shots (holding or letting go,
+## whichever passes them wider), down the glide path to each runway and flares over it
 ## (holding while it sinks faster than its height allows), dives to blow a fire out, taps a stuck gear down, and on
 ## the runway rolls till refuelled and presses to take off. `miss`: a share of its flares and Red Bobs it lets go by
 ## (a novice's FIRM landings), `late`: ticks it reacts late (a player's thumb), from its seed.
@@ -12,6 +13,7 @@ const LOOK := 1900.0  ## units ahead it keeps clear of
 const AROUND := 340.0  ## room round a jet, a cargo plane, a helicopter
 
 var miss := 0.0
+var dodges := true  ## false: it flies on through the villagers' fire (the tests, the captures)
 var late := 0
 var _rng := RandomNumberGenerator.new()
 var _queue: Array[bool] = []
@@ -79,7 +81,43 @@ func decide(w: FlightWorld) -> bool:
 		return false  # dive: blow the fire out
 	target_y = tgt
 	var err := w.pos.y - tgt + (w.vel.y - _slope * w.vel.x) * 0.55  # (down the glide path: its own slope)
-	return err > 0.0
+	return _dodge(w, err > 0.0) if dodges else err > 0.0
+
+
+## A villager's shot coming at it: as it would, unless the other way passes the shot wider.
+func _dodge(w: FlightWorld, want: bool) -> bool:
+	if w.shots.is_empty():
+		return want
+	var mine := _gap(w, want)
+	if mine > 50.0:
+		return want
+	return not want if _gap(w, not want) > mine else want
+
+
+## How wide it passes the shots flying on 1.6 s holding or letting go (beyond touching; -INF into the land).
+func _gap(w: FlightWorld, holding: bool) -> float:
+	var dt := 0.05
+	var p := w.pos
+	var th := w.pitch
+	var sp := w.speed
+	var shots: Array = []
+	for sh in w.shots:
+		shots.append([sh.at, sh.vel, sh.stone])
+	var gap := INF
+	for k in 32:
+		var want := (0.06 if holding else -0.2) if w.engine_out else (FlightWorld.PITCH_UP if holding else FlightWorld.PITCH_DOWN)
+		th += clampf((want - th) * FlightWorld.PITCH_EASE * dt, -FlightWorld.PITCH_RATE * dt, FlightWorld.PITCH_RATE * dt)
+		sp = move_toward(sp, FlightWorld.CRUISE * (1.0 - 0.3 * sin(th)), 280.0 * dt)
+		p += Vector2(cos(th), -sin(th)) * sp * dt
+		if p.y + FlightWorld.BELLY + 40.0 > w.ground_y(p.x):
+			return -INF
+		for s: Array in shots:
+			if s[2]:
+				s[1] += Vector2(0.0, FlightWorld.STONE_FALL * dt)
+			s[0] += s[1] * dt
+			for c: Vector2 in [Vector2(96.0, 8.0), Vector2(0.0, 6.0), Vector2(-100.0, -4.0)]:
+				gap = minf(gap, (p + c.rotated(-th)).distance_to(s[0]) - FlightWorld.HIT_R - FlightWorld.SHOT_R)
+	return gap
 
 
 ## Its height over the land and the masts ahead.

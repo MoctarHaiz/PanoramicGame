@@ -8,6 +8,10 @@ stand as the style reference; prompts in gen/kie/world4/):
 - props.png: Kabylie's (w4k_props.png): an olive tree, a fig tree, a prickly pear hedge, limestone boulders by a
   dry-stone wall, a donkey with its baskets, a village of red-tiled stone houses on a crest;
 - clouds.png: four fair-weather clouds and two storm clouds;
+- folk.png: Kabylie's villagers who shoot at him (w4k_folk.png): an old man in a white burnous with his moukhala, a
+  young man in a brown burnous with a shotgun, a woman in the Kabyle dress with a rifle, a grandmother with a
+  slingshot; each at rest and aiming up to the upper left ("feet": px from its left; "muzzle": the weapon's tip,
+  px from its feet);
 - far.png: Kabylie's far mountains (w4k_far.png): the Djurdjura's long snowy limestone crest, a high snowy peak
   (Lalla Khedidja), a green ridge with its village along the top, low forested hills.
 - the sky is Kabylie's too (w4k_sky.png): the day over Tizi Ouzou. (The first savanna pictures, w4_*.png, are kept.)
@@ -38,8 +42,10 @@ SHEETS = {
     "props": (3, 2, [("olive", 380), ("fig", 340), ("cactus", 330), ("stones", 320), ("donkey", ("h", 220)), ("village", 480)]),
     "clouds": (3, 2, [("cumulus", 560), ("towering", 360), ("bank", 480), ("puff", 200), ("storm", 680), ("squall", 400)]),
     "far": (2, 2, [("djurdjura", 760), ("khedidja", 640), ("crest", 680), ("forest", 640)]),
+    "folk": (4, 2, [("elder", ("h", 300)), ("hunter", ("h", 300)), ("woman", ("h", 296)), ("granny", ("h", 284)),
+                    ("elder_aim", "elder"), ("hunter_aim", "hunter"), ("woman_aim", "woman"), ("granny_aim", "granny")]),
 }
-SOURCE = {"props": "w4k_props", "far": "w4k_far"}
+SOURCE = {"props": "w4k_props", "far": "w4k_far", "folk": "w4k_folk"}
 FEATHER = {"djurdjura": 0.12, "khedidja": 0.1, "crest": 0.16, "forest": 0.22}  ## piece -> share of its width faded at each end  ## sheet -> its picture in gen/kie (else w4_<sheet>)
 
 
@@ -91,9 +97,13 @@ def sheet(name: str) -> None:
     cuts = pieces_of(name, cols, rows)
     imgs, info = [], {}
     k = None
+    ks = {}
     for (piece, size), cut in zip(names, cuts):
-        if size is not None:
+        if isinstance(size, str):  # the same scale as that piece (a pose of the same figure)
+            k = ks[size]
+        elif size is not None:
             k = size[1] / cut.shape[0] if isinstance(size, tuple) else size / cut.shape[1]
+        ks[piece] = k
         img = Image.fromarray(cut).resize((max(1, round(cut.shape[1] * k)), max(1, round(cut.shape[0] * k))), Image.LANCZOS)
         if piece in FEATHER:  # (its ends were cut straight: they fade into the haze)
             a = np.asarray(img).astype(np.float32)
@@ -103,6 +113,14 @@ def sheet(name: str) -> None:
             img = Image.fromarray(a.astype(np.uint8))
         imgs.append((piece, img))
         info[piece] = {}
+        if name == "folk":  # its feet (px from its left: the middle of its lowest rows) and the weapon's tip (its
+            a = np.asarray(img)[..., 3] > 128  # most up-left solid pixel), from its feet
+            ys, xs = np.nonzero(a)
+            feet = float(xs[ys > img.height * 0.93].mean())
+            info[piece]["feet"] = round(feet, 1)
+            if piece.endswith("_aim"):
+                i = np.argmin(xs + ys)
+                info[piece]["muzzle"] = [round(float(xs[i] - feet)), int(ys[i] - img.height)]
     width = max(1024, min(2048, 1 << int(np.ceil(np.log2(max(i.width for _, i in imgs) + 4)))))
     atlas, regions = pack(imgs, width)
     atlas.save(OUT / ("%s.png" % name), optimize=True)

@@ -497,9 +497,11 @@ func _capture_stars(shot: String) -> void:
 
 ## (world 4, Sky Pilot) its shots: the start card; "game", cruising with a fighter close; "approach", low on the way in
 ## to the second airport, its runway ahead; "storm", inside a storm's rough air; "trouble", a problem on board (the
-## fire, the leak, the gear or the engine); "crash", a beat after the racer came down, Panoramic under his chute;
+## fire, the leak, the gear or the engine); "folk", the first villagers below shooting at him (a ball on its way, one
+## still aiming: its "!", the sight, the reticle round him); "holed", a beat after a ball holed him (flown straight on:
+## the holes, the smoke, the HULL bar); "crash", a beat after the racer came down, Panoramic under his chute;
 ## "pause"; "home", the logbook of a won run; "gameover", the logbook of a lost one.
-const SKY_SHOTS := ["start", "game", "approach", "storm", "trouble", "crash", "pause", "home", "gameover", "card"]
+const SKY_SHOTS := ["start", "game", "approach", "storm", "trouble", "folk", "holed", "crash", "pause", "home", "gameover", "card"]
 
 
 func _capture_sky(shot: String) -> void:
@@ -530,6 +532,13 @@ func _capture_sky(shot: String) -> void:
 			await _wait_for(func() -> bool: return w.fire > 0.5 or (w.leak and w.fuel < 70.0) or w.gear_stuck \
 					or w.engine_out, 150.0)
 			await _wait(1.1)
+		"folk":
+			await _wait_for(func() -> bool: return w.shots.any(func(s: FlightWorld.Shot) -> bool: return s.age > 0.12) \
+					and w.shooters.any(func(s: FlightWorld.Shooter) -> bool: return s.aim > 0.0), 70.0)
+		"holed":
+			g.autopilot.dodges = false
+			await _wait_for(func() -> bool: return w.hits >= 1, 70.0)
+			await _wait(0.7)
 		"crash":
 			await _wait_for(func() -> bool: return w.landings() >= 1 and w.in_air() and w.climb_out <= 0.0 \
 					and w.ground_y(w.pos.x) - w.pos.y > 300.0, 90.0)

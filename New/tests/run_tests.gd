@@ -1562,9 +1562,10 @@ func _gp_sky_pilot() -> void:
 		w.step()
 		ticks += 1
 	var graded := w.airports.slice(1).all(func(a: FlightWorld.Airport) -> bool: return a.grade != &"")
-	_check(w.state == FlightWorld.State.WON and w.stars() == 3 and w.crashes == 0 and graded,
-			"world 4: the bot lands at every airport, three stars, no crash (%s, %d stars, %d crashes, %.1f s)" % [
-			FlightWorld.State.keys()[w.state], w.stars(), w.crashes, w.time])
+	_check(w.state == FlightWorld.State.WON and w.stars() == 3 and w.crashes == 0 and graded and w.volleys > 0
+			and w.dodges > 0 and w.hits <= 1,
+			"world 4: the bot lands at every airport, three stars, no crash, dodging the villagers (%s, %d stars, %d crashes, %.1f s; %d shots, %d dodged, %d hit)" % [
+			FlightWorld.State.keys()[w.state], w.stars(), w.crashes, w.time, w.volleys, w.dodges, w.hits])
 	var n := FlightWorld.load_level("res://assets/level/level4.json")
 	var novice := FlightBot.new(3, 0.4, 10)
 	n.took_off.connect(func() -> void: novice.roll_dice(n.next_airport()))
@@ -1594,10 +1595,31 @@ func _gp_sky_pilot() -> void:
 	while d.mode != FlightWorld.Mode.ROLL and ticks < 60 * 40:
 		d.step()
 		ticks += 1
+	# flown straight on through the villagers' fire: they hit it; a landing mends it; a last hit blows it up
+	var f := FlightWorld.load_level("res://assets/level/level4.json")
+	var straight := FlightBot.new(1)
+	straight.dodges = false
+	f.start()
+	ticks = 0
+	while f.landings() < 2 and f.state == FlightWorld.State.RUNNING and ticks < 60 * 120:
+		straight.act(f)
+		f.step()
+		ticks += 1
+	var holed := f.hits
+	var mended := f.hull == FlightWorld.HULL
+	while not (f.in_air() and f.climb_out <= 0.0 and f.ground_y(f.pos.x) - f.pos.y > 300.0) and ticks < 60 * 160:
+		straight.act(f)
+		f.step()
+		ticks += 1
+	f.hull = 1
+	var ball := FlightWorld.Shot.new()
+	ball.at = f.pos
+	f.shots.append(ball)
+	f.step()
 	_check(n.state == FlightWorld.State.WON and d.crashes == 1 and d.planes == FlightWorld.PLANES - 1 and chute
-			and d.rolling_on == d.landed_at and d.landed_at == 1,
-			"world 4: a novice gets home (%s, %d racers left); a dive crashes, the chute, back on runway %d" % [
-			FlightWorld.State.keys()[n.state], n.planes, d.rolling_on])
+			and d.rolling_on == d.landed_at and d.landed_at == 1 and holed > 0 and mended and f.crashes == 1,
+			"world 4: a novice gets home (%s, %d racers left); a dive crashes, the chute, back on runway %d; flown straight the villagers hit it (%d), a landing mends it, a last hit blows it up (%d)" % [
+			FlightWorld.State.keys()[n.state], n.planes, d.rolling_on, holed, f.crashes])
 
 
 ## The camera's limits on every device (tests/capture.gd): through the real game screen, from moments

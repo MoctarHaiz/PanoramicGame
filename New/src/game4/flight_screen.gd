@@ -97,6 +97,22 @@ func enter(data: Dictionary) -> void:
 		Audio.play_sfx(&"door")
 		hud.pop(tr("W4_GEAR_FREE").format([points]), view.plane_at() + Vector2(0, -120), Color("7fe07a"), 40))
 	world.fuel_out.connect(func() -> void: Audio.play_sfx(&"fell"))
+	world.aimed.connect(func(s: FlightWorld.Shooter) -> void:
+		if absf(s.at.x - _cam.x) < 2400.0:
+			Audio.play_sfx(&"blink", 0.7))
+	world.shot_fired.connect(func(s: FlightWorld.Shooter) -> void:
+		view.muzzle(s)
+		Audio.play_sfx(&"throw" if s.kind == &"granny" else &"musket"))
+	world.shot_hit.connect(func(at: Vector2) -> void:
+		view.holed(at)
+		Audio.play_sfx(&"hull_hit")
+		Haptics.hurt()
+		hud.flash()
+		hud.pop(tr("W4_HIT_POP"), view.plane_at() + Vector2(0, 210), Color("ff4a3a"), 46)  # (under him: the bobs' +10 rise above)
+		_shake = maxf(_shake, 0.6))
+	world.dodged.connect(func(_at: Vector2, points: int) -> void:
+		Audio.play_sfx(&"ghost_push", 0.7)
+		hud.pop(tr("W4_DODGED").format([points]), view.plane_at() + Vector2(0, -120), Color("ffb02e"), 36))
 	world.traffic.connect(func(_j: FlightWorld.Jet, _climb: bool) -> void: Audio.play_sfx(&"blink"))
 	world.lightning.connect(func(s: FlightWorld.Storm, at_him: bool) -> void:
 		view.bolt(s, at_him)
