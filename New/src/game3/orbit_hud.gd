@@ -360,6 +360,13 @@ func _draw() -> void:
 	var y0 := get_rect().size.y * _pop_y
 	var ys := PackedFloat32Array([y0, y0])  # each stack's line: the moment now's, the pushed-out lines'
 	var lasts := PackedFloat32Array([0.0, 0.0])
+	# (the polish pass, round 9: "a star-eater bit you" rose onto his lights' tab) a line never crosses the top's
+	# clusters it is under (the dial and its lights, the score's disc and pill): the moment's lines stop under them,
+	# all together; the pushed-out lines fade before they reach them
+	var sx := disc.x - DISC - 100.0
+	var blocks: Array[Rect2] = [dial_rect.grow(8.0), Rect2(sx, 0.0, get_rect().size.x - sx, disc.y + DISC + 26.0)]
+	var lines: Array = []  # [text, colour, size, at, w, a, out]
+	var drop := 0.0
 	for p: Array in _pops:
 		var out := float(p[4]) >= 0.0
 		var s := 1 if out else 0
@@ -379,8 +386,19 @@ func _draw() -> void:
 		var w := f.get_string_size(str(p[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		var at := Vector2(clampf(get_rect().size.x * 0.5 - w * 0.5, 20.0, maxf(20.0, get_rect().size.x - w - 20.0)),
 				ys[s] - lift)
-		draw_string_outline(f, at, str(p[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, size, 14, Color(INK, a))
-		draw_string(f, at, str(p[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, size, Color(p[1], a))
+		var top := at.y - float(p[2]) * POP_CAP
+		for b in blocks:
+			if at.x < b.end.x and at.x + w > b.position.x:
+				if out:
+					a *= clampf((top - b.end.y) / 18.0, 0.0, 1.0)
+				else:
+					drop = maxf(drop, b.end.y - top)
+		lines.append([str(p[0]), p[1], size, at, w, a, out])
+	for L: Array in lines:
+		var f: Font = Ui.font_slant
+		var at: Vector2 = L[3] + (Vector2.ZERO if L[6] else Vector2(0.0, drop))
+		draw_string_outline(f, at, L[0], HORIZONTAL_ALIGNMENT_LEFT, -1, L[2], 14, Color(INK, L[5]))
+		draw_string(f, at, L[0], HORIZONTAL_ALIGNMENT_LEFT, -1, L[2], Color(L[1], L[5]))
 
 
 ## The score's disc: a ring of beads round it, and under it one bead for each stone in the thread he is laying.
