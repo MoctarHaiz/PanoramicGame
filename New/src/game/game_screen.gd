@@ -143,6 +143,7 @@ var _start_push := 1.0  # the camera pushed in on him on the start card (START_P
 var _fight := 0.0  # 0..1: how far the camera has closed in on a fight (FIGHT_PUSH)
 var _fight_x := 0.0  # the play x it closes in about (between him and the bandit)
 var _fight_hold := 0.0  # seconds left of the push after a blow
+var _fight_cap := FIGHT_PUSH  # the most the push closes in now: what keeps his head under the HUD (_push_under), eased back
 var _punch_time := -1.0  # seconds since the blow that punched the camera in (< 0: none)
 var _zoom_placed_ready := false  # the camera was first placed on the start card
 var _start_clock := 0.0  # seconds the start card has shown
@@ -322,35 +323,13 @@ func _process(delta: float) -> void:
 	hud.refresh()
 
 
-## (world 2) The Great Ghost rises: its name across the screen a moment (and, the first time, what keeps it back).
+## (world 2) The Great Ghost rises: its name under the HUD's bar a moment (and, the first time, what keeps it back:
+## HUD.ghost_woke).
 func _ghost_callout() -> void:
-	var box := VBoxContainer.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_theme_constant_override(&"separation", 4)
-	var title := Ui.display_text(tr("GHOST_WAKES"), 54, Color("e6fffa"), Ui.NIGHT, Color("62e3cb"))
-	title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	box.add_child(title)
 	var hint_too := not Save.tutorial_learned & Tutorial.GHOST_SEEN
 	if hint_too:
 		Save.tutorial_learned |= Tutorial.GHOST_SEEN
-		var hint := Ui.display_text(tr("GHOST_HINT"), 28, Ui.WHITE, Ui.NIGHT)
-		hint.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		box.add_child(hint)
-	box.z_index = OVERLAY_Z
-	add_child(box)
-	box.size = box.get_combined_minimum_size()
-	var v := get_viewport_rect().size
-	var fit := minf(1.0, (v.x - 48.0) / box.size.x)
-	box.position = Vector2((v.x - box.size.x) / 2.0, v.y * 0.3 - box.size.y / 2.0)
-	box.pivot_offset = box.size / 2.0
-	box.modulate.a = 0.0
-	box.scale = Vector2.ONE * 1.25 * fit
-	var t := box.create_tween().set_parallel()
-	t.tween_property(box, ^"modulate:a", 1.0, 0.25)
-	t.tween_property(box, ^"scale", Vector2.ONE * fit, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	t.chain().tween_interval(2.2 if hint_too else 1.0)
-	t.chain().tween_property(box, ^"modulate:a", 0.0, 0.4)
-	t.chain().tween_callback(box.queue_free)
+	hud.ghost_woke(hint_too)
 
 
 ## (world 2) The Great Ghost close behind him: his heart beats, faster and louder the nearer it is.
@@ -453,27 +432,36 @@ func _place_camera(delta: float) -> void:
 		_start_push = lerpf(START_PUSH, 1.0, smoothstep(START_HOLD, START_HOLD + START_REVEAL, _start_clock))
 	else:
 		_start_push = 1.0
+	var hair := p.y - World.HERO_SIZE.y / 2 - HAIR  # (play y: the top of his hair)
+	var under_hud := hud_band() + START_HEAD_GAP
 	if _start_push > 1.0005:
 		var s := _start_push
-		var head := at.y + (p.y - World.HERO_SIZE.y / 2 - HAIR) * zoom_k
-		var top := hud_band() + START_HEAD_GAP
+		var head := at.y + hair * zoom_k
 		var mark_y := _clip.size.y
-		if mark_y + (head - mark_y) * s < top:  # (s - 1 > 0.0005 here)
-			mark_y = (head * s - top) / (s - 1.0) if head > top else head
+		if mark_y + (head - mark_y) * s < under_hud:  # (s - 1 > 0.0005 here)
+			mark_y = (head * s - under_hud) / (s - 1.0) if head > under_hud else head
 		var mark := Vector2(at.x + p.x * zoom_k, mark_y)
 		at = mark + (at - mark) * _start_push
 		zoom_k *= _start_push
 	var fought := _fight_at(p, delta)
 	var punch := 1.0 + HIT_PUNCH * _punch(delta) * _fight
 	if _fight > 0.0005:
-		var f := 1.0 + (FIGHT_PUSH - 1.0) * _fight
+		# (the polish pass, round 3: jumping at a bandit, the push and the blow's punch-in lifted his head behind the
+		# HUD's portrait) each closes in only as far as keeps the top of his hair under the HUD band: less while he
+		# is high in the air, so the ground they stand on stays in the shot too
 		var about := at + Vector2(fought, _support - FIGHT_CHEST) * zoom_k
+		var cap := _push_under(FIGHT_PUSH, about.y, at.y + hair * zoom_k, under_hud)
+		_fight_cap = cap if cap < _fight_cap else lerpf(_fight_cap, cap, 1.0 - exp(-delta * FIGHT_OUT))
+		var f := minf(1.0 + (FIGHT_PUSH - 1.0) * _fight, _fight_cap)
 		at = about + (at - about) * f
 		zoom_k *= f
 		# the blow's punch-in closes in about the ground under them: their feet and the turf stay in the shot
 		about = at + Vector2(fought, _support - HIT_PUNCH_FEET) * zoom_k
+		punch = _push_under(punch, about.y, at.y + hair * zoom_k, under_hud)
 		at = about + (at - about) * punch
 		zoom_k *= punch
+	else:
+		_fight_cap = FIGHT_PUSH
 	var z := 1.0 + 2.0 * shake / (World.VIEW_H * _k)
 	zoom_k *= z
 	at = at * z + _clip.size / 2.0 * (1.0 - z)
@@ -498,6 +486,14 @@ func _punch(delta: float) -> float:
 		return 0.0
 	var back := smoothstep(0.0, 1.0, (_punch_time - HIT_PUNCH_IN - HIT_PUNCH_HOLD) / HIT_PUNCH_OUT)
 	return smoothstep(0.0, 1.0, _punch_time / HIT_PUNCH_IN) * (1.0 - back)
+
+
+## How far a push about the screen y `about` closes in (`s` at most, 1 at least) and keeps `head` (a screen y over
+## it: the top of his hair) at or under `top`.
+static func _push_under(s: float, about: float, head: float, top: float) -> float:
+	if head >= about or about + (head - about) * s >= top:
+		return s
+	return clampf((about - top) / (about - head), 1.0, s)
 
 
 ## The fight's framing (FIGHT_PUSH): eases _fight in or out and returns the play x the push closes in about.

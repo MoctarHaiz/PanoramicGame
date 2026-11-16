@@ -320,6 +320,55 @@ func _camp_lit(i: int) -> void:
 	t.tween_callback(pill.queue_free)
 
 
+const GHOST_HOLD := 1.2  ## seconds the Great Ghost's notice stays, once in (GHOST_HINT_HOLD the first time, with its hint)
+const GHOST_HINT_HOLD := 2.6
+
+## (world 2) The Great Ghost rose: its name under the bar on a plate in its own teal, and the first time what keeps it
+## back (the polish pass, round 3: a callout across the middle of the screen hid a bandit coming at him and the Red
+## Bobs he was reaching for; in the HUD's band, like the camp fire's notice, nothing of the play is covered).
+func ghost_woke(hint: bool) -> void:
+	var pill := PanelContainer.new()
+	var plate := Ui.plate_style(false, 46.0)
+	plate.drop = DROP
+	plate.content_margin_left = 24.0
+	plate.content_margin_right = 26.0
+	plate.content_margin_top = 4.0
+	plate.content_margin_bottom = 9.0
+	pill.add_theme_stylebox_override(&"panel", plate)
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var lines := VBoxContainer.new()
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.add_theme_constant_override(&"separation", 0)
+	var word := Ui.label(tr("GHOST_WAKES"), 32, Color("e6fffa"), Ui.font_strong)
+	word.add_theme_color_override(&"font_outline_color", INK)
+	word.add_theme_constant_override(&"outline_size", 8)
+	lines.add_child(word)
+	if hint:
+		var why := Ui.label(tr("GHOST_HINT"), 21, Color("9ff0dd"), Ui.font_body_bold)
+		why.add_theme_color_override(&"font_outline_color", INK)
+		why.add_theme_constant_override(&"outline_size", 6)
+		lines.add_child(why)
+	pill.add_child(lines)
+	add_child(pill)
+	pill.reset_size()
+	var origin := get_global_rect().position
+	var bar := _track.get_global_rect()
+	var room := get_viewport_rect().size.x - 32.0
+	var fit := minf(1.0, room / pill.size.x)
+	var top := bar.end.y + 14.0 - origin.y
+	pill.pivot_offset = Vector2(pill.size.x / 2.0, 0.0)
+	pill.scale = Vector2.ONE * fit
+	var cx := clampf(bar.get_center().x - origin.x, 16.0 + pill.size.x * fit / 2.0, room + 16.0 - pill.size.x * fit / 2.0)
+	pill.position = Vector2(cx - pill.size.x / 2.0, top - 10.0)
+	pill.modulate.a = 0.0
+	var t := pill.create_tween()
+	t.tween_property(pill, "modulate:a", 1.0, 0.15)
+	t.parallel().tween_property(pill, "position:y", top, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_interval(GHOST_HINT_HOLD if hint else GHOST_HOLD)
+	t.tween_property(pill, "modulate:a", 0.0, 0.35)
+	t.tween_callback(pill.queue_free)
+
+
 const STREAK_GAP := 10.0  ## units between the streak's plate and the counter's
 
 ## A streak of `n` Red Bobs in a row: "×N" beside the counter on a small quiet plate, swelling as it grows (the tier's
