@@ -8,7 +8,9 @@ extends Node2D
 
 const DEEP_PATH := "res://assets/art/world2/lake_deep.png"  ## (loaded when it is made, not with the script: world 1)
 const TOP_PAD := 8.0  ## units each rect starts above the surface (its waves)
-const BANK := 10.0  ## units the inside runs under the islands' banks
+const BANK := 64.0  ## units the inside runs on under the banks at the lake's two ends (the polish pass, round 6: it was
+## 10, and the rock's side, worn narrower than its cells, left a gap there: the far plain behind showed between the
+## water's straight end and the last island's rock, a seam from the surface to the bed)
 const BUBBLE_RISE := 70.0  ## units a second a bubble rises
 const BED_BUBBLES := 0.9  ## bubbles a second from the bed in sight
 const ISLE_LIGHT := 34.0  ## units under the surface the water over an island's rock takes to go from the lake's light tint
@@ -54,7 +56,8 @@ func _init(w: World) -> void:
 	var surface := w.lake_top(first * Level.TILE + 1.0)
 	var deep: Texture2D = load(DEEP_PATH)
 	_add_rect(self, first * Level.TILE - BANK, (last + 1) * Level.TILE + BANK, surface, preload("res://src/game/lake.gdshader"), {
-		"deep_tex": deep, "tile_w": (World.VIEW_H + 40.0 - surface) * deep.get_width() / deep.get_height()})
+		"deep_tex": deep, "tile_w": (World.VIEW_H + 40.0 - surface) * deep.get_width() / deep.get_height(),
+		"open_x": Vector2(first * Level.TILE, (last + 1) * Level.TILE)})
 	_spans.append([first * Level.TILE - BANK, (last + 1) * Level.TILE + BANK, surface])
 	var c := first
 	while c <= last:

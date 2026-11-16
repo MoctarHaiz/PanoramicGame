@@ -8,6 +8,12 @@ uniform float x_offset;  // level x of the rect's left
 uniform float top_pad;  // units the rect starts above the surface
 uniform float tile_w;  // units one repeat of the painting spans
 uniform float time;
+// (the polish pass, round 6) the level x the water itself runs between: past it the inside runs on under the banks at the
+// lake's two ends, where lake_front.gdshader's tint is not laid over it: it is laid here (its colour, depth and light
+// band under the surface: the same), so no lighter column stands between the water and the bank's rock
+uniform vec2 open_x = vec2(-1.0e9, 1.0e9);
+uniform vec4 bank_tint : source_color = vec4(0.05, 0.13, 0.22, 1.0);  // (lake_front.gdshader's tint)
+uniform vec4 bank_silver : source_color = vec4(0.8, 0.9, 0.98, 1.0);
 
 void fragment() {
 	vec2 u = UV * rect_size;
@@ -21,5 +27,10 @@ void fragment() {
 	float dx = dFdx(span);
 	vec2 uv = vec2(x, depth / (rect_size.y - top_pad));
 	vec4 c = textureGrad(deep_tex, uv, vec2(abs(dx), 0.0), vec2(0.0, dFdy(uv.y)));
+	if (lx < open_x.x || lx > open_x.y) {
+		float t = 1.0 - smoothstep(2.0, 16.0, depth);
+		float a = mix(mix(0.14, 0.42, smoothstep(0.0, rect_size.y - top_pad, depth)), 0.16, t);
+		c.rgb = mix(c.rgb, mix(bank_tint.rgb, bank_silver.rgb, t), a);
+	}
 	COLOR = vec4(c.rgb, 1.0);
 }

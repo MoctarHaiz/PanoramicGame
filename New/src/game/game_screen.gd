@@ -571,7 +571,9 @@ func _keep_fair(zoom: float, at: Vector2) -> Array:
 	var lo := area.position - need.position * zoom
 	var hi := area.end - need.end * zoom
 	at.x = clampf(at.x, lo.x, hi.x)
-	at.y = clampf(at.y, maxf(lo.y, _clip.size.y - World.VIEW_H * zoom), hi.y)
+	# (the polish pass, round 6: diving to the lake's bed his feet ask for room under the world's bottom; the clamp gave
+	# it, and past the last island's rock the screen's foot was a white strip) the bottom of the world wins
+	at.y = maxf(clampf(at.y, lo.y, hi.y), _clip.size.y - World.VIEW_H * zoom)
 	return [zoom, at]
 
 

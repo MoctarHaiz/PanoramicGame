@@ -872,7 +872,14 @@ func _find_feet() -> void:
 			top_right = top_right and i < _cols and _solid[(r - 1) * _cols + i] == 0
 			# (not across a one-cell stack's foot: the river's painted pinnacles flare wide over it, the strip ran across one)
 			var pinnacle := i - start == 1 and start < _poles.size() and _poles[start] >= 0 and _poles[start] / 10000 == 1
-			if (top_left or top_right) and i - start <= 16 and not pinnacle:
+			# (the polish pass, round 6: world 2's last island, sixteen cells of rock from the lake up to its top, with a
+			# lower step of ground on its right only: the step's painted ground ran on across the island's whole face, a
+			# second strip of turf halfway down its rock) a block wider than a pillar with open air or water on its other
+			# side at that height is a cliff, not a wall standing on the ground: no ground runs on under it
+			var open_side := (not top_left and start > 0 and _solid[(r + 1) * _cols + start - 1] == 0) \
+					or (not top_right and i < _cols and _solid[(r + 1) * _cols + i] == 0)
+			var cliff := open_side and i - start > NARROW_CELLS
+			if (top_left or top_right) and i - start <= 16 and not pinnacle and not cliff:
 				for k in range(start, i):
 					_feet[r * _cols + k] = 1
 
