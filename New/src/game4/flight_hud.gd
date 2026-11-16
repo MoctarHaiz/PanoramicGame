@@ -42,6 +42,7 @@ var _shown_score := 0.0
 var _radio := ""
 var _radio_at := -10.0
 var _radio_x := 0.0
+var _warn_y := -1.0  ## the warning plate's height on the screen, eased (-1: none shown)
 var _pops: Array = []  # [text, at (screen), age, colour, size, big]
 var _plates := StyleBoxFlat.new()
 var _warn_box := StyleBoxFlat.new()
@@ -55,7 +56,7 @@ func setup(w: FlightWorld, v: FlightView) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	_plates.bg_color = Color(PLATE, 0.88)
+	_plates.bg_color = Color(PLATE, 0.95)  # (0.88 let a red sight's arcs show through them)
 	_plates.set_corner_radius_all(18)
 	_plates.border_color = Color(BEZEL, 0.9)
 	_plates.set_border_width_all(3)
@@ -220,13 +221,17 @@ func _draw_planes(at: Vector2) -> void:
 	if world.hull < FlightWorld.HULL and world.in_air():
 		var f: Font = Ui.font_strong
 		var lw := f.get_string_size(tr("W4_HULL"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 18.0
-		# (its pieces never squeezed by a long word, CARLINGUE, beside small racers on an iPad)
-		var hb := Rect2(box.position + Vector2(0, box.size.y + 6.0), Vector2(maxf(box.size.x, lw + FlightWorld.HULL * 34.0 + 10.0), 30.0))
+		# (its pieces never squeezed by a long word, CARLINGUE, beside small racers on an iPad: there the word goes over
+		# the pieces, the plate as wide as the racers' (the polish pass: wider, it ran under the route's plate)
+		var stacked := lw + FlightWorld.HULL * 34.0 + 10.0 > box.size.x
+		var hb := Rect2(box.position + Vector2(0, box.size.y + 6.0), Vector2(box.size.x, 50.0 if stacked else 30.0))
 		draw_style_box(_plates, hb)
 		draw_string(f, hb.position + Vector2(10, 21), tr("W4_HULL"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(CREAM, 0.85))
-		var pw := (hb.size.x - lw - 10.0) / FlightWorld.HULL
+		var cells_x := 10.0 if stacked else lw
+		var cells_y := 28.0 if stacked else 8.0
+		var pw := (hb.size.x - cells_x - 10.0 + (5.0 if stacked else 0.0)) / FlightWorld.HULL
 		for i in FlightWorld.HULL:
-			var cell := Rect2(hb.position + Vector2(lw + i * pw, 8.0), Vector2(pw - 5.0, 14.0))
+			var cell := Rect2(hb.position + Vector2(cells_x + i * pw, cells_y), Vector2(pw - 5.0, 14.0))
 			var on := i < world.hull
 			var col := (RED if world.hull <= 1 else AMBER) if on else Color(CREAM, 0.15)
 			if on and world.hull <= 1 and fposmod(_clock, 0.4) < 0.2:
@@ -242,7 +247,7 @@ func _draw_route(safe: Rect2) -> void:
 	var w := clampf(right - left - 60.0, 160.0, 520.0)
 	var x0 := (left + right) * 0.5 - w * 0.5
 	var y := safe.position.y + TOP + 22.0
-	draw_style_box(_plates, Rect2(x0 - 30.0, y - 22.0, w + 60.0, 62.0))
+	draw_style_box(_plates, Rect2(x0 - 30.0, y - 22.0, w + 60.0, 70.0))
 	var a0 := world.airports[0].x1
 	var span := world.home().x0 - a0
 	draw_line(Vector2(x0, y), Vector2(x0 + w, y), Color(CREAM, 0.35), 4.0)
@@ -274,7 +279,8 @@ func _draw_route(safe: Rect2) -> void:
 		var dist := maxi(0, int((world.airports[nxt].x0 - view.plane_at().x) / 100.0))
 		var line := "%s  ·  %d" % [name, dist] if dist > 0 else name
 		var lw := f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
-		draw_string(f, Vector2(x0 + w * 0.5 - lw * 0.5, y + 31.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(GREEN, 0.95))
+		# (low enough under the next stop's ring that it never strikes an accent through: DRAÂ)
+		draw_string(f, Vector2(x0 + w * 0.5 - lw * 0.5, y + 39.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(GREEN, 0.95))
 
 
 func _draw_score(safe: Rect2) -> void:
@@ -499,6 +505,7 @@ func _draw_warning(safe: Rect2) -> void:
 			text = tr("W4_FUEL_LOW")
 			tone = AMBER
 	if text == "":
+		_warn_y = -1.0
 		return
 	var v := get_rect().size
 	var f: Font = Ui.font_slant
@@ -506,6 +513,18 @@ func _draw_warning(safe: Rect2) -> void:
 	var tw := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var on := fposmod(_clock, 0.5) < 0.32 or tone == AMBER
 	var box := Rect2(v.x * 0.5 - (tw + 60.0) * 0.5, safe.position.y + TOP + 92.0, tw + 60.0, 60.0)
+	# never over him (the polish pass, an iPad: "the TRAFFIC banner covers most of the plane"): under him, or over him
+	# when under would reach the radio's plate
+	var want := box.position.y
+	var pc := to_screen(view.plane_at())
+	var half := Vector2(150.0, 62.0) * stage_k
+	var him := Rect2(pc - half, half * 2.0).grow(12.0)
+	if him.intersects(Rect2(box.position, box.size + Vector2(64.0, 40.0 if taps >= 0 else 0.0))):
+		want = him.end.y
+		if want + box.size.y + 40.0 > safe.end.y - 80.0:
+			want = maxf(him.position.y - box.size.y, safe.position.y + TOP + 92.0)
+	_warn_y = want if _warn_y < 0.0 else lerpf(_warn_y, want, minf(1.0, get_process_delta_time() * 10.0))
+	box.position.y = _warn_y
 	var st := _warn_box.duplicate() as StyleBoxFlat
 	st.bg_color = tone if on else Color(tone.darkened(0.55))
 	draw_style_box(st, box)

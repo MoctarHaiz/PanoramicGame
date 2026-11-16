@@ -79,6 +79,10 @@ func update(scroll: float, delta: float) -> void:
 		if not sp.active and sp.kind == Level.WISP:  # (where its wave starts from: no jump as it wakes)
 			y = sp.base_y + sin(World.WISP_FREQ + sp.phase) * World.WISP_WAVE
 		node.position = Vector2(x, y)
+		if sp.kind != Level.WISP:  # (turned back at a shore it faces its new way, turning over a few frames)
+			var face: float = move_toward(node.get_meta(&"face", 1.0), sp.dir, delta * 7.0)
+			node.set_meta(&"face", face)
+			node.scale.x = SIZE * (face if absf(face) > 0.15 else signf(face if face != 0.0 else sp.dir) * 0.15)
 		var t := _time + sp.phase
 		var body: Sprite2D = node.get_node(^"Body")
 		var glow: Sprite2D = node.get_node(^"Glow")
@@ -210,6 +214,7 @@ func _make(sp: World.Spirit) -> Node2D:
 		sign.draw.connect(_draw_alert.bind(sign))
 		node.add_child(sign)
 	node.scale = Vector2.ONE * SIZE
+	node.set_meta(&"face", sp.dir)  # (one met already turned back faces its way at once)
 	add_child(node)
 	_nodes[sp.id] = node
 	return node
@@ -221,6 +226,7 @@ func _fade(node: Node2D) -> void:
 	if not node.visible:
 		return
 	var t := node.create_tween().set_parallel()
-	t.tween_property(node, ^"scale", Vector2.ONE * SIZE * 1.5, FADE).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	t.tween_property(node, ^"scale", Vector2(signf(node.scale.x), 1.0) * SIZE * 1.5, FADE).set_ease(Tween.EASE_OUT) \
+			.set_trans(Tween.TRANS_CUBIC)
 	t.tween_property(node, ^"modulate:a", 0.0, FADE)
 	t.chain().tween_callback(node.hide)

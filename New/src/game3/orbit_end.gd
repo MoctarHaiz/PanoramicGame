@@ -9,7 +9,8 @@ extends Control
 ## new pattern won (a narrow screen: the rank and its beads in the top corner, the beads to go under them).
 ## A wide screen gives him the left: Panoramic himself, big, on a stone of his own: springing into his victory pose on
 ## the Sun Gate's stone in its rays, or down on one knee on a moonlit stone (the judges: "the hero a sliver behind the
-## stars ... make the end card one big focal result"); the world's own figure of him is hidden meanwhile.
+## stars ... make the end card one big focal result"); the world's own figure of him is hidden meanwhile (on a narrow
+## screen too, where there is no room for him).
 
 const INK := Color("120a24")
 const GOLD := Color("ffd36b")
@@ -90,8 +91,8 @@ func _process(delta: float) -> void:
 	var wide := size.x >= WIDE
 	var mid := size.x * 0.41 if wide else size.x * 0.5  # (under the result: the left is his, the right the goals')
 	_hero.visible = wide
-	if world_hero:
-		world_hero.visible = not wide
+	if world_hero:  # (a narrow screen has no room for him: the world's figure of him stood half hidden behind the
+		world_hero.visible = false  # ancestors and the score's disc, "tucked behind the ring": the card is the result's alone)
 	if wide:
 		_place_hero()
 	_row.position = Vector2(mid - _row.size.x * 0.5, size.y - 36.0 - _row.size.y)

@@ -208,7 +208,8 @@ bobs(230, 238, 11)
 wisp(243, 8)
 curve([(234, 7), (237, 4), (240, 7)])
 deco(229, BUSH)
-shoal(244, 13, 4)
+# (the polish pass, 2026-11-16: a shoal at 244 swam under the islet's rock to meet him; kept to its water it waited at
+# the islet's foot where he comes down, the wisp over him at the same time: the Deep now opens on the wisp alone)
 pike(262, 17)  # in the deep: it lunges along its depth when he comes level with it
 curve([(251, 15), (254, 13), (260, 13)])  # over the pike, out of its sight (it sees him within 70 units of its depth)
 bobs(266, 280, 16, 2)
@@ -237,7 +238,8 @@ arc(390, [10, 8, 7, 7, 8, 10])
 bobs(396, 400, 17)
 isle(404, 405)
 arc(402, [9, 7, 6, 6, 7, 9])
-shoal(408, 15, 3)
+shoal(409, 16, 2)  # (was 3 at 408, row 15: they swam through the islet at 404 to meet him diving for 396-400; kept to
+# this little pool they patrol its deep, under the leap)
 isle(414, 415)
 arc(412, [10, 8, 7, 7, 8, 10])
 bobs(417, 420, 14)
@@ -252,7 +254,7 @@ bridge(449, 462)
 bobs(450, 452, 10)
 curve([(453, 10), (456, 5), (459, 10)])  # a hop on the bridge
 bobs(460, 462, 10)
-shoal(452, 15, 4)
+shoal(460, 15, 4)  # (was 452: it met him under the rune's isle, through its rock; now under the bridge, after the shore)
 bobs(463, 469, 14)
 deco(432, BUSH)
 
@@ -300,7 +302,7 @@ bridge(691, 705)
 curve([(692, 10), (695, 5), (698, 10)])  # two hops along the bridge
 curve([(699, 10), (702, 5), (705, 10)])
 curve([(692, 14), (696, 18), (702, 18), (706, 14)], 2)  # ... or a dive under the shoal
-shoal(698, 14, 3)
+shoal(707, 14, 3)  # (was 698: it met him in the isle's rock at its end; now past the dive's deepest, row 18)
 deco(662, TREE)
 
 # --- 716-760 the Last Water -------------------------------------------------------------------------------------------

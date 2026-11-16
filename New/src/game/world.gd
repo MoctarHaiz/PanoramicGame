@@ -224,7 +224,7 @@ const HIDE_DEPTH := 70.0  ## units under the float line where the Great Ghost lo
 ## The spirits (Spirit): a wisp drifts at him in a slow wave over land and water; a moon-fish swims at him in a wave under
 ## it; a ghost pike waits in the deep and, when he comes level with it in the water ahead (PIKE_SEE, PIKE_LEVEL), its eyes
 ## flare PIKE_WARN ticks and it lunges along its depth (PIKE_LUNGE). Each takes a heart (with the bandits' mercy) and one
-## ring ends it.
+## ring ends it. A fish or a pike keeps to its own water: at a shore it turns back (_spirit_swim).
 const WISP_DRIFT := 1.6
 const WISP_WAVE := 26.0
 const WISP_FREQ := 0.11
@@ -350,11 +350,13 @@ class Spirit:
 	var gone := false
 	var touched := false
 	var id := 0
+	var dir := 1.0  ## (a fish or a pike) 1 swimming left, at him; -1 turned back at a shore (_spirit_swim)
 
 	func copy() -> Spirit:
 		var s := Spirit.new()
 		s.kind = kind; s.x = x; s.y = y; s.prev_x = prev_x; s.prev_y = prev_y; s.base_y = base_y; s.phase = phase
 		s.age = age; s.flare = flare; s.lunging = lunging; s.active = active; s.gone = gone; s.touched = touched; s.id = id
+		s.dir = dir
 		return s
 
 
@@ -1636,18 +1638,19 @@ func _update_spirits() -> void:
 				sp.x -= WISP_DRIFT
 				sp.y = sp.base_y + sin(sp.age * WISP_FREQ + sp.phase) * WISP_WAVE
 			Level.FISH:
-				sp.x -= FISH_SWIM
+				_spirit_swim(sp, FISH_SWIM, FISH_BOX)
 				sp.y = sp.base_y + sin(sp.age * FISH_FREQ + sp.phase) * FISH_WAVE
 			Level.PIKE:
 				if sp.lunging:
-					sp.x -= PIKE_LUNGE
+					if not _spirit_swim(sp, PIKE_LUNGE, PIKE_BOX):
+						sp.lunging = false  # (its lunge ends at the shore)
 				elif sp.flare > 0:
 					sp.flare -= 1
 					sp.lunging = sp.flare == 0
 				else:
-					sp.x -= 0.4
+					_spirit_swim(sp, 0.4, PIKE_BOX)
 					var ahead := sp.x - scroll - x
-					if swimming and ahead > 0.0 and ahead < PIKE_SEE and absf(sp.y - y) < PIKE_LEVEL:
+					if swimming and sp.dir > 0.0 and ahead > 0.0 and ahead < PIKE_SEE and absf(sp.y - y) < PIKE_LEVEL:
 						sp.flare = PIKE_WARN
 						pike_flared.emit(sp)
 		if sp.x - scroll < -160.0:
@@ -1664,6 +1667,20 @@ func _update_spirits() -> void:
 		stung.emit(sp, lives)
 		if state != State.RUNNING:
 			return
+
+
+## (world 2) A fish or a pike swims `speed` units its way (Spirit.dir); where its front would leave the lake (an island's
+## or an islet's rock) it turns back instead. The polish pass, 2026-11-16: shoals swam through the islands' rock to meet
+## him (under the isles before the bridges, through the Leaping Stones' islets); now each keeps to its own water and
+## patrols it. False when it turned.
+func _spirit_swim(sp: Spirit, speed: float, box: Rect2) -> bool:
+	var nx := sp.x - speed * sp.dir
+	var front := nx + (box.position.x if sp.dir > 0.0 else box.end.x)
+	if level.lake_row(floori(front / TILE)) < 0:
+		sp.dir = -sp.dir
+		return false
+	sp.x = nx
+	return true
 
 
 ## The columns of this level's camp fires.

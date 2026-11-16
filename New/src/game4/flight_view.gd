@@ -1007,7 +1007,7 @@ func _draw_sights_on(ci: CanvasItem) -> void:
 	if u < 0.0:
 		return
 	var c := plane_at()
-	var r := lerpf(250.0, 160.0, u)
+	var r := lerpf(195.0, 140.0, u)  # (from 250 it reached over the HUD's plates on an iPad: round him, not round the screen)
 	var turn := _clock * 2.4
 	for k in 4:
 		var a := turn + k * TAU / 4.0
