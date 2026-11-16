@@ -5,17 +5,21 @@ stand as the style reference; prompts in gen/kie/world4/):
 - plane.png: his racer flying (gear up), with its gear down, him under his parachute, its wreck;
 - jets.png: two fighter jets, a cargo plane, a helicopter (all facing left), a vulture with its wings up and down;
 - airport.png: the control tower, the radar's lattice tower, its dish, a hangar, a fuel truck, a fighter's wreck;
-- props.png: an acacia, a baobab, a termite mound, a kopje, a giraffe, a village;
+- props.png: Kabylie's (w4k_props.png): an olive tree, a fig tree, a prickly pear hedge, limestone boulders by a
+  dry-stone wall, a donkey with its baskets, a village of red-tiled stone houses on a crest;
 - clouds.png: four fair-weather clouds and two storm clouds;
-- far.png: four far mountains (a snow-capped volcano, a table mountain, three peaks, a low range).
+- far.png: Kabylie's far mountains (w4k_far.png): the Djurdjura's long snowy limestone crest, a high snowy peak
+  (Lalla Khedidja), a green ridge with its village along the top, low forested hills.
+- the sky is Kabylie's too (w4k_sky.png): the day over Tizi Ouzou. (The first savanna pictures, w4_*.png, are kept.)
 Each sheet's pieces are found by their own pixels (a piece's stray bits, a propeller's blur or a raindrop, join the
 piece whose grid cell their middle falls in), trimmed, drawn to their size in px (SIZES: across, or "h" tall) and
 shelf-packed into one picture with its .json: per piece its region in it. The plane's pieces share one scale (the
 gear's plane is the flying one with wheels: their top left corners matched).
 
-    python3 tools/art/kie/flight_art.py
+    python3 tools/art/kie/flight_art.py [sheet ...]   (all, or only those, e.g. props far sky)
 """
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -31,14 +35,16 @@ SHEETS = {
     "plane": (2, 2, [("fly", 400), ("gear", None), ("chute", None), ("wreck", None)]),
     "jets": (3, 2, [("fighter", 460), ("delta", 460), ("cargo", 640), ("heli", 420), ("vulture_up", 190), ("vulture_down", 170)]),
     "airport": (3, 2, [("tower", ("h", 560)), ("radar", ("h", 470)), ("dish", 240), ("hangar", 560), ("truck", 330), ("jet_wreck", 440)]),
-    "props": (3, 2, [("acacia", 380), ("baobab", 320), ("termites", ("h", 230)), ("kopje", 320), ("giraffe", ("h", 290)), ("village", 440)]),
+    "props": (3, 2, [("olive", 380), ("fig", 340), ("cactus", 330), ("stones", 320), ("donkey", ("h", 220)), ("village", 480)]),
     "clouds": (3, 2, [("cumulus", 560), ("towering", 360), ("bank", 480), ("puff", 200), ("storm", 680), ("squall", 400)]),
-    "far": (2, 2, [("volcano", 720), ("table", 700), ("peaks", 640), ("range", 640)]),
+    "far": (2, 2, [("djurdjura", 760), ("khedidja", 640), ("crest", 680), ("forest", 640)]),
 }
+SOURCE = {"props": "w4k_props", "far": "w4k_far"}
+FEATHER = {"djurdjura": 0.12, "khedidja": 0.1, "crest": 0.16, "forest": 0.22}  ## piece -> share of its width faded at each end  ## sheet -> its picture in gen/kie (else w4_<sheet>)
 
 
 def pieces_of(name: str, cols: int, rows: int) -> list:
-    im = np.asarray(Image.open(GEN / ("w4_%s.png" % name)).convert("RGBA"))
+    im = np.asarray(Image.open(GEN / ("%s.png" % SOURCE.get(name, "w4_" + name))).convert("RGBA"))
     h, w = im.shape[:2]
     solid = im[..., 3] > 20
     lab, n = ndi.label(ndi.binary_dilation(solid, iterations=6))
@@ -89,6 +95,12 @@ def sheet(name: str) -> None:
         if size is not None:
             k = size[1] / cut.shape[0] if isinstance(size, tuple) else size / cut.shape[1]
         img = Image.fromarray(cut).resize((max(1, round(cut.shape[1] * k)), max(1, round(cut.shape[0] * k))), Image.LANCZOS)
+        if piece in FEATHER:  # (its ends were cut straight: they fade into the haze)
+            a = np.asarray(img).astype(np.float32)
+            w = a.shape[1]
+            x = np.arange(w, dtype=np.float32)
+            a[..., 3] *= np.clip(np.minimum(x, w - 1 - x) / (FEATHER[piece] * w), 0.0, 1.0)[None, :]
+            img = Image.fromarray(a.astype(np.uint8))
         imgs.append((piece, img))
         info[piece] = {}
     width = max(1024, min(2048, 1 << int(np.ceil(np.log2(max(i.width for _, i in imgs) + 4)))))
@@ -101,7 +113,7 @@ def sheet(name: str) -> None:
 
 
 def sky() -> None:
-    img = Image.open(GEN / "w4_sky.png").convert("RGB")
+    img = Image.open(GEN / "w4k_sky.png").convert("RGB")
     img = img.resize((SKY_W, round(img.height * SKY_W / img.width)), Image.LANCZOS)
     img = ImageEnhance.Color(img).enhance(0.8)  # (the owner: "still too much saturation")
     img.save(OUT / "sky.png", optimize=True)
@@ -110,6 +122,8 @@ def sky() -> None:
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
-    for s in SHEETS:
-        sheet(s)
-    sky()
+    for s in (sys.argv[1:] or SHEETS):
+        if s != "sky":
+            sheet(s)
+    if not sys.argv[1:] or "sky" in sys.argv[1:]:
+        sky()

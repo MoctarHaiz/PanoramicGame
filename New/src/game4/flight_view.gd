@@ -2,11 +2,15 @@ class_name FlightView
 extends Node2D
 ## World 4's picture (FlightWorld), in the level's units (the screen 640 tall at zoom 1, y down), drawn between the
 ## rules' ticks (alpha). Back to front:
-## - far: the far mountains (Kilimanjaro's snows, a table mountain, peaks) on a hazy plain, at a small share of the
-##   camera's moves; hills: a hazy ridge nearer; clouds behind: cumulus at their own depth;
+## The land is Kabylie's, round Tizi Ouzou (the owner's wish, 2026-11-15):
+## - far: the Djurdjura's long snowy limestone wall and its high peak (Lalla Khedidja) along the horizon, green
+##   ridges with their villages and forested hills in front of it, over the hazy Sebaou valley, at a small share of
+##   the camera's moves; hills: green ridges nearer, olive groves on their slopes, villages of red-tiled houses
+##   packed on their crests; clouds behind: cumulus at their own depth;
 ## - the storms' dark bodies, their rain and their bolts;
-## - the land: one slab with an inked top, savanna gold low, rock grey-violet high, a band of grass, strata and bushes;
-##   on it the props (acacias, baobabs, termite mounds, kopjes, giraffes, villages), the radio masts (red and white
+## - the land: one slab with an inked top, spring green low, limestone grey high, red earth under it, a band of
+##   grass, strata and maquis bushes; on it the props (olive and fig trees, prickly pear hedges, limestone boulders by
+##   a dry-stone wall, donkeys with their baskets, villages), the radio masts (red and white
 ##   lattice, a red light blinking on top), the wrecks smoking;
 ## - the airports: buildings by kind (a control tower, a radar mast with its dish turning, hangars, a fuel truck that
 ##   drives to him while he rolls, parked jets at the air base, bunting at home), a windsock, the runway (asphalt,
@@ -27,12 +31,15 @@ const GEAR_PIVOT := Vector2(200.0, 102.0)
 const BOB_R := 30.0
 const INK_RING: Array[Vector2] = [Vector2(1, 0), Vector2(0.7, 0.7), Vector2(0, 1), Vector2(-0.7, 0.7), Vector2(-1, 0),
 		Vector2(-0.7, -0.7), Vector2(0, -1), Vector2(0.7, -0.7)]
-const SAVANNA := Color("c9a24e")
-const SAVANNA_DEEP := Color("9a6a32")
-const GRASS := Color("b7b14a")
-const ROCK := Color("9a8a9a")
-const ROCK_DEEP := Color("6a5a70")
-const SOIL := Color("7a4a2a")
+const MEADOW := Color("88984f")  ## the land's top, low: Kabylie's spring green
+const GRASS := Color("7f9a47")
+const ROCK := Color("aba597")  ## ... high: limestone
+const ROCK_DEEP := Color("6d675f")
+const SOIL := Color("7b4129")  ## the red earth under it
+const ROOF := Color("b4532f")  ## the villages' red clay tiles
+const ROOF_SHADE := Color("85391f")
+const WALL := Color("e6dcc6")
+const WALL_SHADE := Color("b5aa98")
 const HAZE := Color("c6cfdc")
 const ASPHALT := Color("4a4a52")
 const GRADE_TONES := {&"butter": Color("ffd84a"), &"smooth": Color("7fe07a"), &"firm": Color("ffab3a"),
@@ -63,6 +70,7 @@ var _truck_ap := -1
 var _far_seeds: Array = []
 var _cloud_seeds: Array = []
 var _front_seeds: Array = []
+var _dot_tex: Texture2D  # a round dot: the landscape's many small round things, two triangles each (not a circle's fan)
 
 
 func setup(w: FlightWorld) -> void:
@@ -74,15 +82,31 @@ func setup(w: FlightWorld) -> void:
 		for piece: String in d:
 			var r: Array = d[piece].region
 			_reg[StringName(piece)] = [sheet, Rect2(r[0], r[1], r[2], r[3])]
+	var g := Gradient.new()
+	g.offsets = PackedFloat32Array([0.0, 0.92, 1.0])
+	g.colors = PackedColorArray([Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)])
+	var dot := GradientTexture2D.new()
+	dot.gradient = g
+	dot.fill = GradientTexture2D.FILL_RADIAL
+	dot.fill_from = Vector2(0.5, 0.5)
+	dot.fill_to = Vector2(1.0, 0.5)
+	dot.width = 96
+	dot.height = 96
+	_dot_tex = dot
 	BobView.load_art()
 	_bob_tex = BobView._sheet
 	_bob_px = BobView._frame_px
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 404
 	var x := -6000.0
-	while x < world.end_x + 6000.0:  # the far mountains (their own units: the far layer moves 0.12 of the camera)
-		_far_seeds.append([x, [&"volcano", &"table", &"peaks", &"range", &"peaks", &"range"][rng.randi() % 6], rng.randf_range(1.9, 2.6)])
-		x += rng.randf_range(900.0, 1500.0)
+	while x < world.end_x + 6000.0:  # the far mountains (their own units: the far layer moves 0.12 of the camera):
+		# the Djurdjura's wall, unbroken along the horizon, its high peak now and then ...
+		_far_seeds.append([x, &"khedidja" if rng.randi() % 4 == 0 else &"djurdjura", rng.randf_range(1.5, 1.85), 0])
+		x += rng.randf_range(850.0, 1150.0)
+	x = -5400.0
+	while x < world.end_x + 6000.0:  # ... and in front of it the green ridges with their villages, the forested hills
+		_far_seeds.append([x, [&"crest", &"forest", &"crest"][rng.randi() % 3], rng.randf_range(1.15, 1.5), 1])
+		x += rng.randf_range(1300.0, 2100.0)
 	x = -4000.0
 	while x < world.end_x + 8000.0:  # clouds behind (0.6 of the camera)
 		_cloud_seeds.append([x, rng.randf_range(-1600.0, -520.0), [&"cumulus", &"puff", &"bank", &"towering", &"puff"][rng.randi() % 5],
@@ -177,17 +201,27 @@ func _draw_far() -> void:
 	var ci: Node2D = _layers[&"far"][0]
 	var seen := _seen(0.12, 1800.0)
 	var base := 250.0
-	for s: Array in _far_seeds:
-		var k: float = s[2]
-		var w := size_of(s[1]).x * k
-		if float(s[0]) + w * 0.5 < seen.position.x or float(s[0]) - w * 0.5 > seen.end.x:
-			continue
-		_piece(ci, s[1], Vector2(s[0], base + 8.0), k, Vector2(0.5, 1.0), 0.0, false, Color(0.92, 0.94, 1.0))
-	# the plain under them: one ground going away, hazy at the mountains' feet, warmer gold toward him, its far
-	# acacias smaller and paler the farther
+	var mist := Color("c9d5df")
+	for row in 2:
+		for s: Array in _far_seeds:
+			if int(s[3]) != row:
+				continue
+			var k: float = s[2]
+			var w := size_of(s[1]).x * k
+			if float(s[0]) + w * 0.5 < seen.position.x or float(s[0]) - w * 0.5 > seen.end.x:
+				continue
+			_piece(ci, s[1], Vector2(s[0], base + (34.0 if row == 1 else 8.0)), k, Vector2(0.5, 1.0), 0.0, false,
+					Color(0.95, 0.97, 1.0) if row == 1 else Color(0.9, 0.93, 1.0))
+		if row == 0:  # the Djurdjura far away: the haze thickens down to its feet
+			var top := base - 360.0
+			ci.draw_polygon(PackedVector2Array([Vector2(seen.position.x, top), Vector2(seen.end.x, top),
+					Vector2(seen.end.x, base + 10.0), Vector2(seen.position.x, base + 10.0)]),
+					PackedColorArray([Color(mist, 0.0), Color(mist, 0.0), Color(mist, 0.45), Color(mist, 0.45)]))
+	# the valley under them (the Sebaou's): one ground going away, hazy blue-green at the mountains' feet, greener
+	# toward him, its far olive trees and villages smaller and paler the farther
 	var l := seen.position.x
 	var r := seen.end.x
-	var rows := [[base, Color("d9cdb0")], [base + 260.0, Color("d3c095")], [base + 900.0, Color("c9ad74")], [base + 6000.0, Color("bf9f60")]]
+	var rows := [[base, Color("b9c6b2")], [base + 260.0, Color("a8b892")], [base + 900.0, Color("9cad82")], [base + 6000.0, Color("8c9f70")]]
 	for k in rows.size() - 1:
 		var y0: float = rows[k][0]
 		var y1: float = rows[k + 1][0]
@@ -198,7 +232,11 @@ func _draw_far() -> void:
 		var h := fposmod(x * 0.731, 5.0)
 		if h < 1.4:
 			var d := fposmod(x * 0.377, 1.0)  # its distance: 0 at the mountains' feet
-			_far_acacia(ci, Vector2(x + h * 60.0, base + 20.0 + d * d * 520.0), 0.35 + 0.9 * d, Color("b9a77c").lerp(Color("9a8650"), d))
+			var at := Vector2(x + h * 60.0, base + 20.0 + d * d * 520.0)
+			if h < 0.35:
+				_village(ci, at, 0.3 + 0.7 * d, int(x * 0.01), 0.55 - 0.3 * d)
+			else:
+				_far_olive(ci, at, 0.35 + 0.9 * d, Color("9fae8e").lerp(Color("6f8158"), d))
 		x += 230.0
 
 
@@ -206,15 +244,16 @@ func _hill_y(x: float) -> float:
 	return 120.0 - 150.0 * (0.5 + 0.5 * sin(x / 1900.0)) - 90.0 * (0.5 + 0.5 * sin(x / 730.0 + 1.3)) - 30.0 * sin(x / 310.0)
 
 
-## The savanna's far hills: gold a step lighter and hazier than the land in front, in bands that come darker toward
-## him, each a value step (its fields, its long grass); flat-topped acacias on its ridge; in the nearer bands the
-## savanna's own things small with distance (acacias, giraffes, termite mounds, kopjes, each on its shadow) and tufts
-## of grass along the bands' edges, bigger the nearer: one ground going away, not a beige wall.
+## Kabylie's hills: green a step lighter and hazier than the land in front, in bands that come darker toward him,
+## each a value step (its slopes, its maquis); along its crests the villages, red-tiled houses packed on the tops, a
+## white minaret here and there; olive trees dotted down its slopes, bigger the nearer; in the nearer bands its own
+## things small with distance (olive and fig trees, prickly pears, limestone, each on its shadow): one ground going
+## away, not a green wall.
 func _draw_hills() -> void:
 	var ci: Node2D = _layers[&"hills"][0]
 	var seen := _seen(0.4, 600.0)
 	var x0 := floorf(seen.position.x / 160.0) * 160.0
-	var tones := [Color("dcc98a"), Color("cfb776"), Color("c1a463"), Color("af9152")]
+	var tones := [Color("a9b78e"), Color("96a978"), Color("839b65"), Color("718c54")]
 	var drops := [0.0, 70.0, 170.0, 320.0]
 	var ridge := PackedVector2Array()
 	var edges: Array[PackedVector2Array] = []
@@ -233,67 +272,146 @@ func _draw_hills() -> void:
 		poly.append(Vector2(pts[0].x, 6000.0))
 		ci.draw_colored_polygon(poly, tones[b])
 		if b > 0:
-			ci.draw_polyline(pts, Color(0.45, 0.33, 0.15, 0.3), 3.0, true)
-	ci.draw_polyline(ridge, Color("8f7a46"), 3.5, true)
-	# painted patches of darker, greener grass and loose tufts scattered in each band, bigger toward him
+			ci.draw_polyline(pts, Color(0.18, 0.26, 0.1, 0.3), 3.0, true)
+	ci.draw_polyline(ridge, Color("5f7045"), 3.5, true)
+	# the slopes worked by hand: stretches of terraces along the contour (a dry-stone wall, its light top over a dark
+	# foot) planted with olive groves in rows (the painted olive tree, small), and warm patches of dry grass and red
+	# earth between them
+	var tall := [87.0, 168.0, 305.0, 300.0]
+	for b in edges.size():
+		var e := edges[b]
+		var band := (tones[b] as Color)
+		var wall := band.lerp(Color("ddd5c2"), 0.4)
+		var foot := band.darkened(0.25)
+		var warm := band.lerp(Color("b48c58"), 0.5)
+		var sc := 0.55 + 0.2 * b
+		var k := 0.05 + 0.025 * b
+		var tint := Color(0.86, 0.9, 0.86).lerp(Color.WHITE, 0.33 * b / 3.0)
+		var trees := 5 if b < 2 else 4
+		for i in e.size() - 1:
+			var a := e[i]
+			var c := e[i + 1]
+			var h := fposmod(floorf(a.x / 160.0) * 0.4137 + b * 0.53, 1.0)
+			if h < 0.5:
+				for t in 2:
+					var off: float = tall[b] * (0.3 + 0.38 * t)
+					var p0 := a + Vector2(0, off)
+					var p1 := c + Vector2(0, off)
+					ci.draw_line(p0 + Vector2(0, 2.5 * sc), p1 + Vector2(0, 2.5 * sc), foot, 2.5 * sc)
+					ci.draw_line(p0, p1, wall, 2.0 * sc)
+					for q in trees:
+						var j := fposmod(h * 7.0 + q * 0.37 + t * 0.21, 1.0)
+						var at := p0.lerp(p1, (q + 0.25 + 0.5 * j) / trees) + Vector2(0, 1.0 * sc)
+						_piece(ci, &"olive", at, k * (0.85 + 0.3 * j), Vector2(0.5, 0.97), 0.0, j > 0.5, tint)
+			elif h < 0.75:  # dry grass, red earth
+				var at := a.lerp(c, 0.5) + Vector2(0, tall[b] * 0.45)
+				_dot(ci, at, 80.0 + 30.0 * b, Color(warm, 0.6), 0.2)
+	# patches of darker maquis, olive trees dotted down the slopes, bigger toward him
 	for b in range(1, edges.size()):
 		var e := edges[b]
 		var band := (tones[b] as Color)
-		var patch := band.lerp(Color("97904e"), 0.35)
-		var tuft := band.darkened(0.3)
+		var patch := band.lerp(Color("5d7a3c"), 0.35)
+		var olive := band.lerp(Color("4c5b38"), 0.6)
 		var depth := 60.0 + 70.0 * b
 		for i in e.size() - 1:
 			var h := fposmod(e[i].x * 0.0731 + b * 0.37, 1.0)
 			var h2 := fposmod(e[i].x * 0.1193 + b * 0.61, 1.0)
-			if h < 0.55:
+			if h < 0.5:
 				var at := e[i].lerp(e[i + 1], h2) + Vector2(0, 20.0 + depth * h)
-				ci.draw_set_transform(at, 0.0, Vector2(1.0, 0.16))
-				ci.draw_circle(Vector2.ZERO, (70.0 + 140.0 * h2) * (0.7 + 0.25 * b), Color(patch, 0.55))
-				ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			for q in 2:
+				_dot(ci, at, (70.0 + 140.0 * h2) * (0.7 + 0.25 * b), Color(patch, 0.55), 0.16)
+			for q in 3:
 				var u := fposmod(h * 3.7 + q * 0.43 + h2, 1.0)
-				if u > 0.6:
+				if u > 0.7:
 					continue
 				var d := fposmod(h2 * 5.3 + q * 0.29, 1.0)
-				var at := e[i].lerp(e[i + 1], fposmod(u * 1.7 + q * 0.5, 1.0)) + Vector2(0, 6.0 + depth * d)
-				var t := (0.7 + 0.5 * b) * (0.7 + 0.6 * d)
-				for blade in 4:
-					var lean := -6.0 + blade * 4.0 + 2.0 * sin(at.x)
-					ci.draw_line(at, at + Vector2(lean, -10.0 - 4.0 * (blade % 2)) * t, Color(tuft, 0.8), 1.8 * t)
-	# acacias: on the ridge, a few down in the bands, the nearer ones bigger
-	for p in ridge:
-		var h := fposmod(p.x * 0.37, 7.0)
-		if h < 1.6:
-			_far_acacia(ci, p + Vector2(h * 30.0, 2.0), 0.8 + 0.25 * h, Color("8a8048"))
-		var g := fposmod(p.x * 0.53 + 2.0, 9.0)
-		if g < 1.2:
-			_far_acacia(ci, p + Vector2(40.0, 140.0 + g * 60.0), 1.1 + 0.3 * g, Color("7e7440"))
-	# the savanna's things in the nearer bands, small with distance, each on its shadow
+				var at := e[i].lerp(e[i + 1], fposmod(u * 1.7 + q * 0.33, 1.0)) + Vector2(0, 8.0 + depth * d)
+				_far_olive(ci, at, (0.45 + 0.22 * b) * (0.8 + 0.4 * d), olive)
+	# the villages on the crests (each top of the ridge, and more along it), a few olive trees between them
+	for i in range(1, ridge.size() - 1):
+		var p := ridge[i]
+		var seed := int(floorf(p.x / 160.0))
+		var top := p.y <= ridge[i - 1].y and p.y < ridge[i + 1].y
+		if top or posmod(seed * 7, 10) < 2:
+			_village(ci, p + Vector2(0, 8.0), (1.25 if top else 1.0) + 0.1 * float(posmod(seed, 3)), seed, 0.15)
+			continue
+		var g := fposmod(p.x * 0.37, 7.0)
+		if g < 2.0:
+			_far_olive(ci, p + Vector2(g * 30.0, 3.0), 0.75 + 0.2 * g, Color("6f7d55"))
+	# Kabylie's own things in the nearer bands, small with distance, each on its shadow
 	for b in [2, 3]:
 		var e := edges[b]
 		var k := 0.2 if b == 2 else 0.3
-		var tint := Color(0.9, 0.88, 0.84) if b == 2 else Color(0.97, 0.95, 0.92)
+		var tint := Color(0.9, 0.92, 0.9) if b == 2 else Color(0.97, 0.98, 0.96)
 		for i in e.size() - 1:
 			var h := fposmod(e[i].x * 0.271 + b * 3.1, 11.0)
 			if h > 3.0:
 				continue
-			var kind: StringName = [&"acacia", &"giraffe", &"termites", &"kopje"][int(fposmod(e[i].x * 0.013 + b, 4.0))]
+			var kind: StringName = [&"olive", &"fig", &"cactus", &"stones"][int(fposmod(e[i].x * 0.013 + b, 4.0))]
 			var at := e[i].lerp(e[i + 1], 0.5) + Vector2(0, 26.0 + 40.0 * (b - 2) + h * 14.0)
 			var w := size_of(kind).x * k
-			ci.draw_set_transform(at + Vector2(0, -2.0), 0.0, Vector2(1.0, 0.16))
-			ci.draw_circle(Vector2.ZERO, w * 0.45, Color((tones[b] as Color).darkened(0.3), 0.7))
-			ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			_dot(ci, at + Vector2(0, -2.0), w * 0.45, Color((tones[b] as Color).darkened(0.3), 0.7), 0.16)
 			_piece(ci, kind, at, k, Vector2(0.5, 0.97), 0.0, h > 1.5, tint)
 
 
-func _far_acacia(ci: CanvasItem, at: Vector2, k: float, col: Color) -> void:
-	ci.draw_line(at, at + Vector2(-3.0, -24.0) * k, col, 3.5 * k)
-	ci.draw_line(at + Vector2(-2.0, -14.0) * k, at + Vector2(9.0, -24.0) * k, col, 2.5 * k)
-	var crown := PackedVector2Array()
-	for a in 14:
-		var t := TAU * a / 14.0
-		crown.append(at + Vector2(2.0 + 30.0 * cos(t), -30.0 + 7.5 * sin(t) - (3.0 if sin(t) < 0.0 else 0.0)) * k)
-	ci.draw_colored_polygon(crown, col)
+## A far olive tree: a short trunk and a round, lumpy crown.
+func _far_olive(ci: CanvasItem, at: Vector2, k: float, col: Color) -> void:
+	ci.draw_line(at, at + Vector2(-2.0, -12.0) * k, col.darkened(0.25), 4.0 * k)
+	_dot(ci, at + Vector2(-6.0, -18.0) * k, 10.0 * k, col)
+	_dot(ci, at + Vector2(6.0, -19.0) * k, 11.0 * k, col)
+	_dot(ci, at + Vector2(0.0, -26.0) * k, 10.0 * k, col.lightened(0.08))
+
+
+## A round dot of radius r at `at`, squashed to an ellipse by `squash` (its height over its width).
+func _dot(ci: CanvasItem, at: Vector2, r: float, col: Color, squash := 1.0) -> void:
+	ci.draw_texture_rect(_dot_tex, Rect2(at.x - r, at.y - r * squash, r * 2.0, r * 2.0 * squash), false, col)
+
+
+## A Kabyle village on a crest at `at` (its foot): its stone houses packed close, higher toward the middle, cream walls
+## (the right side in shade), low red tile roofs, dark little windows; one in three has a white minaret. `haze` (0..1)
+## fades it toward the sky's haze with distance.
+func _village(ci: CanvasItem, at: Vector2, k: float, seed: int, haze: float) -> void:
+	var mist := Color("c9d4dc")
+	var wall := WALL.lerp(mist, haze)
+	var wall_shade := WALL_SHADE.lerp(mist, haze)
+	var roof := ROOF.lerp(mist, haze)
+	var roof_shade := ROOF_SHADE.lerp(mist, haze)
+	var dark := Color("4a3a32").lerp(mist, haze)
+	var n := 5 + posmod(seed * 13, 4)
+	var houses := []
+	for j in n:
+		var u := (j + 0.5) / n - 0.5  # -0.5 .. 0.5 across
+		var hw := (13.0 + 5.0 * float(posmod(seed * 31 + j * 17, 3))) * k
+		var hh := (16.0 + 6.0 * float(posmod(seed * 11 + j * 7, 3))) * k
+		var lift := (1.0 - absf(u) * 2.0) * 22.0 * k  # higher toward the middle: the crest
+		var row := posmod(j + seed, 2)
+		houses.append([at.x + u * n * 22.0 * k, at.y - lift - row * 9.0 * k, hw, hh, row])
+	houses.sort_custom(func(p: Array, q: Array) -> bool: return p[4] > q[4])  # the back row first
+	if posmod(seed, 3) == 0:  # the minaret, in the back
+		var mx := at.x + 4.0 * k
+		var top := at.y - 74.0 * k
+		ci.draw_rect(Rect2(mx - 5.0 * k, top, 10.0 * k, 64.0 * k), wall)
+		ci.draw_rect(Rect2(mx + 1.0 * k, top, 4.0 * k, 64.0 * k), wall_shade)
+		ci.draw_rect(Rect2(mx - 6.5 * k, top - 3.0 * k, 13.0 * k, 4.0 * k), wall_shade)
+		ci.draw_colored_polygon(PackedVector2Array([Vector2(mx - 5.0 * k, top - 3.0 * k), Vector2(mx, top - 11.0 * k),
+				Vector2(mx + 5.0 * k, top - 3.0 * k)]), roof)
+	for hs: Array in houses:
+		var cx: float = hs[0]
+		var base: float = hs[1]
+		var hw: float = hs[2]
+		var hh: float = hs[3]
+		var body := Rect2(cx - hw, base - hh, hw * 2.0, hh)
+		ci.draw_rect(body, wall)
+		ci.draw_rect(Rect2(cx + hw * 0.3, base - hh, hw * 0.7, hh), wall_shade)
+		ci.draw_rect(Rect2(cx - hw * 0.55, base - hh * 0.62, 3.5 * k, 4.5 * k), dark)
+		ci.draw_rect(Rect2(cx + hw * 0.05, base - hh * 0.62, 3.5 * k, 4.5 * k), dark)
+		var eave := base - hh
+		var ridge_y := eave - hw * 0.42
+		ci.draw_colored_polygon(PackedVector2Array([Vector2(cx - hw - 3.0 * k, eave + 1.0 * k), Vector2(cx, ridge_y),
+				Vector2(cx + hw + 3.0 * k, eave + 1.0 * k)]), roof)
+		ci.draw_colored_polygon(PackedVector2Array([Vector2(cx, ridge_y), Vector2(cx + hw + 3.0 * k, eave + 1.0 * k),
+				Vector2(cx + hw * 0.25, eave + 1.0 * k)]), roof_shade)
+		if k > 0.6:
+			ci.draw_line(Vector2(cx - hw - 3.0 * k, eave + 1.0 * k), Vector2(cx + hw + 3.0 * k, eave + 1.0 * k), dark, 1.5)
 
 
 func _draw_clouds_back() -> void:
@@ -403,7 +521,7 @@ func _draw_land() -> void:
 	for p in top:
 		var hi := clampf((-p.y - 250.0) / 700.0, 0.0, 1.0)
 		pts.append(p)
-		cols.append(SAVANNA.lerp(ROCK, hi))
+		cols.append(MEADOW.lerp(ROCK, hi))
 	for k in range(top.size() - 1, -1, -1):
 		var p := top[k]
 		var hi := clampf((-p.y - 250.0) / 700.0, 0.0, 1.0)
@@ -422,11 +540,19 @@ func _draw_land() -> void:
 		band.append(p + Vector2(0, 16.0))
 	ci.draw_polyline(band, Color(GRASS, 0.9), 26.0)
 	for p in top:
+		if world.airport_at(p.x) >= 0:
+			continue
 		var h := fposmod(p.x * 0.618, 3.0)
-		if h < 1.0 and world.airport_at(p.x) < 0:
+		if h < 1.4:  # the maquis: dark green bushes
 			var bp := p + Vector2(h * 40.0, 4.0)
-			ci.draw_circle(bp, 14.0 + 8.0 * h, Color("6f7a2c"))
-			ci.draw_circle(bp + Vector2(10, -6), 10.0 + 5.0 * h, Color("8a9338"))
+			_dot(ci, bp, 14.0 + 8.0 * h, Color("4f6a32"))
+			_dot(ci, bp + Vector2(10, -6), 10.0 + 5.0 * h, Color("6a8640"))
+		var f := fposmod(p.x * 0.377 + 0.5, 4.0)
+		if f < 1.6:  # spring flowers in the grass: poppies or yellow mustard
+			var col := Color("c8402a") if f < 0.8 else Color("e3c23e")
+			for q in 5:
+				var fp := p + Vector2(-30.0 + q * 15.0 + 6.0 * sin(p.x + q * 2.0), 8.0 + 9.0 * fposmod(q * 0.37 + f, 1.0))
+				_dot(ci, fp, 4.5, col)
 	ci.draw_polyline(top, INK, 6.0, true)
 	# the props on the land
 	for pr: Array in world.props:
@@ -434,7 +560,7 @@ func _draw_land() -> void:
 		if px < seen.position.x or px > seen.end.x:
 			continue
 		var kind := StringName(pr[1])
-		var k := {&"acacia": 0.95, &"baobab": 0.9, &"termites": 0.62, &"kopje": 0.8, &"giraffe": 0.85, &"village": 0.85}.get(kind, 0.8) as float
+		var k := {&"olive": 0.9, &"fig": 0.9, &"cactus": 0.66, &"stones": 0.78, &"donkey": 0.62, &"village": 0.95}.get(kind, 0.8) as float
 		_piece(ci, kind, Vector2(px, float(pr[2]) + 10.0), k, Vector2(0.5, 1.0), 0.0, fposmod(px, 2.0) < 1.0)
 	for i in world.airports.size():
 		var a := world.airports[i]

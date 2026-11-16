@@ -135,16 +135,16 @@ W3_RANK,Weaver rank {0},Rang de tisserand {0}
 W3_RANK_UP,Rank up!,Nouveau rang !
 W3_DIVE_NOW,Swipe down: dive!,Glisse vers le bas : plonge !
 WORLD_SKY,Sky Pilot,Pilote du ciel
-W4_AP_0,Kopje Strip,Piste du Kopje
-W4_AP_1,Acacia City,Acacia-Ville
-W4_AP_2,High Plateau,Haut-Plateau
-W4_AP_3,Lion Air Base,Base aérienne du Lion
-W4_AP_4,Baobab Field,Terrain du Baobab
-W4_AP_5,Home Field,Terrain de la maison
+W4_AP_0,Sebaou Strip,Piste du Sebaou
+W4_AP_1,Draâ Ben Khedda,Draâ Ben Khedda
+W4_AP_2,Larbaâ Nath Irathen,Larbaâ Nath Irathen
+W4_AP_3,Djurdjura Air Base,Base du Djurdjura
+W4_AP_4,Azazga,Azazga
+W4_AP_5,Tizi Ouzou,Tizi Ouzou
 W4_RADIO_START,"Tower: Panoramic, runway clear. Hold to take off!","Tour : Panoramic, piste dégagée. Maintiens pour décoller !"
 W4_RADIO_TAKEOFF,Tower: Climb out. Next stop: {0}.,Tour : Montée. Prochaine escale : {0}.
-W4_RADIO_LANDED,{0}: Welcome! Refuelling... Hold to take off.,{0} : Bienvenue ! Plein en cours... Maintiens pour décoller.
-W4_RADIO_HOME,"Home: Welcome back, Panoramic!","Maison : Bon retour, Panoramic !"
+W4_RADIO_LANDED,{0}: Azul! Refuelling... Hold to take off.,{0} : Azul ! Plein en cours... Maintiens pour décoller.
+W4_RADIO_HOME,"Tizi Ouzou: Azul, Panoramic! Welcome home!","Tizi Ouzou : Azul, Panoramic ! Bon retour à la maison !"
 W4_RADIO_NOFUEL,Mayday! Out of fuel: glide to the runway!,Mayday ! Plus de carburant : plane jusqu’à la piste !
 W4_RADIO_MAYDAY,"Mayday, mayday! Eject!","Mayday, mayday ! Éjection !"
 W4_RADIO_AGAIN,{0}: Spare plane ready. Hold to take off.,{0} : Avion de rechange prêt. Maintiens pour décoller.

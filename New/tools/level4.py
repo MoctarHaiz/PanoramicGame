@@ -173,12 +173,12 @@ def props(pts):
 		if any(abs(x - mx) < 260 for mx, _ in MASTS) or any(abs(x - wx) < 400 for wx, _ in WRECKS):
 			continue
 		h = -base_height(x)
-		if h > 500:  # high up: rocks and few trees
-			kind = rng.choice(["kopje", "kopje", "acacia"])
-		else:
-			kind = rng.choices(["acacia", "baobab", "termites", "kopje", "giraffe", "village"], [6, 2, 2, 2, 1.5, 1])[0]
+		if h > 500:  # high up (Kabylie's crests): limestone and olive trees
+			kind = rng.choice(["stones", "stones", "olive"])
+		else:  # the hills round Tizi Ouzou: olive and fig trees, prickly pear hedges, donkeys, villages
+			kind = rng.choices(["olive", "fig", "cactus", "stones", "donkey", "village"], [6, 2, 2, 2, 1, 1.5])[0]
 		out.append([x, kind])
-	for x0, x1, _, kind, _ in AIRPORTS:  # a village by each town's runway
+	for x0, x1, _, kind, _ in AIRPORTS:  # a village by each town's runway (red tile roofs on the crest)
 		if kind in ("city", "field", "home"):
 			out.append([x0 - 600, "village"])
 	return sorted(out)
