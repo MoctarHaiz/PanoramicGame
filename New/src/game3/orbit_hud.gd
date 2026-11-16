@@ -519,6 +519,8 @@ func _draw_dial(dc: Vector2) -> void:
 
 ## Each star-eater near him but out of the frame: a red arrowhead in a hot glow at the frame's edge, pointing at it
 ## (the judges: "it sits half off-screen ... the threat can't be read at a glance").
+## (the polish pass, round 10: one whose body already hung into the frame got an arrow too, over its own body; and a
+## head as wide as long pointed nowhere: now a notched dart, longer than wide)
 func _draw_beasts_away(safe: Rect2) -> void:
 	var inner := safe.grow_individual(-40.0, -120.0, -40.0, -50.0)
 	var mid := inner.get_center()
@@ -531,21 +533,39 @@ func _draw_beasts_away(safe: Rect2) -> void:
 		if far > 1300.0:
 			continue
 		var q := stage_at + p * stage_k
-		if frame.has_point(q):
+		if frame.has_point(q) or _beast_seen(b):
 			continue
 		var d := q - mid
 		var t := minf(inner.size.x * 0.5 / maxf(absf(d.x), 0.001), inner.size.y * 0.5 / maxf(absf(d.y), 0.001))
 		var at := mid + d * minf(t, 1.0)
+		if _coach_shown > 0.01 and _coach_key != "" and _coach_rect.grow(40.0).has_point(at):
+			continue  # (under the tip's plate: tucked half under its end, or set beside it pointing into it, it misread)
 		var dir := d.normalized()
 		var side := dir.orthogonal()
 		var near := 1.0 - clampf((far - 500.0) / 800.0, 0.0, 1.0)
 		var pulse := 1.0 + (0.18 if b.pounce else 0.08) * sin(_clock * (14.0 if b.pounce else 6.0))
 		BeadArt.glow(self, at, 70.0 * pulse, Color(OrbitView.HEAT, 0.5 + 0.4 * near))
-		var tip := at + dir * 30.0 * pulse
-		var tri := PackedVector2Array([tip, at - dir * 18.0 + side * 26.0 * pulse, at - dir * 18.0 - side * 26.0 * pulse])
-		draw_colored_polygon(PackedVector2Array([tip + dir * 7.0, at - dir * 24.0 + side * 34.0 * pulse,
-				at - dir * 24.0 - side * 34.0 * pulse]), Color(INK, 0.9))
-		draw_colored_polygon(tri, Color(OrbitView.DANGER, 0.6 + 0.4 * near))
+		var tip := at + dir * 34.0 * pulse
+		var dart := PackedVector2Array([tip, at - dir * 20.0 * pulse + side * 22.0 * pulse, at - dir * 6.0 * pulse,
+				at - dir * 20.0 * pulse - side * 22.0 * pulse])
+		draw_colored_polygon(PackedVector2Array([tip + dir * 9.0, at - dir * 27.0 * pulse + side * 30.0 * pulse,
+				at - dir * 12.0 * pulse, at - dir * 27.0 * pulse - side * 30.0 * pulse]), Color(INK, 0.9))
+		draw_colored_polygon(dart, Color(OrbitView.DANGER, 0.6 + 0.4 * near))
+
+
+## Whether a good part of a star-eater's body is in the frame (4 of 10 points over its body: a sliver of its flames at
+## the edge is not; its head and mane are).
+func _beast_seen(b: OrbitWorld.Beast) -> bool:
+	var up := Vector2.from_angle(b.ang)
+	var along := up.orthogonal() * OrbitView.BEAST_LONG
+	var feet := world.beast_at(b)
+	var view := get_rect().grow(-12.0)
+	var seen := 0
+	for h in [0.15, 0.4]:
+		for t in [-0.4, -0.2, 0.0, 0.2, 0.4]:
+			if view.has_point(stage_at + (feet + up * h * OrbitView.BEAST_LONG + along * t) * stage_k):
+				seen += 1
+	return seen >= 4
 
 
 ## The new weaver's next step, as a string key ("" for none): leap on, come back onto the thread, close it; once he
