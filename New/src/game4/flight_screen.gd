@@ -235,6 +235,7 @@ func _place_camera(delta: float) -> void:
 	view.view_rect = Rect2(_cam - v / k * 0.5, v / k)
 	hud.stage_at = _stage.position
 	hud.stage_k = k
+	view.sights_top = (hud.top_foot() + 8.0 - _stage.position.y) / k  # (the reticle round him under the HUD's plates)
 	var drift := Vector2(fposmod(_cam.x * 0.02 * k, v.x * 0.1), clampf((_cam.y + 600.0) * 0.03 * k, -v.y * 0.05, v.y * 0.05))
 	_sky.position = -(v * 0.05) - Vector2(drift.x * 0.5, drift.y)
 

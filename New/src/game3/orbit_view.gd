@@ -16,8 +16,11 @@ extends Node2D
 ##   the chakram;
 ## - the effects (fx).
 
-const STONES_TEX := preload("res://assets/art/world3/stones.png")
-const BEASTS_TEX := preload("res://assets/art/world3/beasts.png")
+## (the polish pass, round 13: preloaded here, the stones and the beasts sat in memory from the boot on, in the menu and
+## worlds 1, 2 and 4, 5 MB: Save reads WeaverGoals, which reads OrbitHud, which reads this script) loaded when world 3
+## draws them: stones_tex(), beasts_tex()
+const STONES_PATH := "res://assets/art/world3/stones.png"
+const BEASTS_PATH := "res://assets/art/world3/beasts.png"
 const SPIN_TEX := preload("res://assets/art/fx/ring_spin.png")
 const STONES_JSON := "res://assets/art/world3/stones.json"
 const BEASTS_JSON := "res://assets/art/world3/beasts.json"
@@ -83,6 +86,8 @@ func setup(w: OrbitWorld) -> void:
 	_back.draw.connect(_draw_back)
 	_back.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS  # (BeadArt's beads, drawn small)
 	add_child(_back)
+	var stones := stones_tex()
+	var beasts := beasts_tex()
 	for s in w.stones:
 		var sp := Sprite2D.new()
 		var kind := String(s.kind)
@@ -90,7 +95,7 @@ func setup(w: OrbitWorld) -> void:
 			kind = "beads"
 		var info: Dictionary = _stone_info[kind]
 		var reg: Array = info.region
-		sp.texture = STONES_TEX
+		sp.texture = stones
 		sp.region_enabled = true
 		sp.region_rect = Rect2(reg[0], reg[1], reg[2], reg[3])
 		sp.centered = false
@@ -104,7 +109,7 @@ func setup(w: OrbitWorld) -> void:
 	add_child(_warn)
 	for b in w.beasts:
 		var sp := Sprite2D.new()
-		sp.texture = BEASTS_TEX
+		sp.texture = beasts
 		sp.region_enabled = true
 		sp.centered = false
 		add_child(sp)
@@ -594,3 +599,13 @@ func _clearing(p: Vector2) -> float:
 	if d >= CLEAR * CLEAR:
 		return 1.0
 	return smoothstep(CLEAR * 0.5, CLEAR, sqrt(d))
+
+
+## World 3's stones (grass, beads, moonstone...: stones.json), loaded on first use (see STONES_PATH).
+static func stones_tex() -> Texture2D:
+	return load(STONES_PATH)
+
+
+## World 3's star-eaters (beasts.json), loaded on first use.
+static func beasts_tex() -> Texture2D:
+	return load(BEASTS_PATH)

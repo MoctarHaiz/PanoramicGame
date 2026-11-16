@@ -28,6 +28,7 @@ var world: OrbitWorld
 var news := {}
 var _clock := 0.0
 var _won := false
+var _stones := OrbitView.stones_tex()  # (held while the card is up: drawn each frame)
 var _shown := 0.0
 var _played := 0
 var _row: HBoxContainer
@@ -260,7 +261,7 @@ func _draw_plinth() -> void:
 	var reg: Array = info.region
 	var k := PLINTH / float(info.r)
 	var corner := at - Vector2(float(info.ball[0]), float(info.ball[1])) * k
-	draw_texture_rect_region(OrbitView.STONES_TEX, Rect2(corner, Vector2(float(reg[2]), float(reg[3])) * k),
+	draw_texture_rect_region(_stones, Rect2(corner, Vector2(float(reg[2]), float(reg[3])) * k),
 			Rect2(float(reg[0]), float(reg[1]), float(reg[2]), float(reg[3])), Color(1, 1, 1) if _won else Color(0.8, 0.8, 0.92))
 
 

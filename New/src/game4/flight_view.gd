@@ -54,6 +54,8 @@ var alpha := 1.0
 var phase := &"ready"
 var cam := Vector2.ZERO  ## the camera's middle (the screen sets it)
 var view_rect := Rect2()  ## what the screen shows, in level units
+## The level y the reticle round him stays under (the screen sets it each frame: the foot of the HUD's top plates)
+var sights_top := -INF
 var fx := Node2D.new()
 
 var _clock := 0.0
@@ -1032,11 +1034,43 @@ func _draw_sights_on(ci: CanvasItem) -> void:
 	var turn := _clock * 2.4
 	for k in 4:
 		var a := turn + k * TAU / 4.0
-		ci.draw_arc(c, r, a - 0.42, a + 0.42, 10, INK, 13.0)
-		ci.draw_arc(c, r, a - 0.4, a + 0.4, 10, Color("e8452c"), 7.0)
+		_arc_under(ci, c, r, a - 0.42, a + 0.42, INK, 13.0)
+		_arc_under(ci, c, r, a - 0.4, a + 0.4, Color("e8452c"), 7.0)
 		var d := Vector2.from_angle(a + TAU / 8.0)
-		ci.draw_line(c + d * (r - 26.0), c + d * (r + 16.0), INK, 11.0)
-		ci.draw_line(c + d * (r - 22.0), c + d * (r + 12.0), Color("e8452c"), 5.0)
+		_line_under(ci, c + d * (r - 26.0), c + d * (r + 16.0), INK, 11.0)
+		_line_under(ci, c + d * (r - 22.0), c + d * (r + 12.0), Color("e8452c"), 5.0)
+
+
+## (the polish pass, round 13: him high, the reticle's arcs ran up into the gaps between the HUD's top plates and over
+## the route's) an arc of the reticle, cut where it would rise over sights_top
+func _arc_under(ci: CanvasItem, c: Vector2, r: float, a0: float, a1: float, col: Color, width: float) -> void:
+	var pts := PackedVector2Array()
+	var prev := Vector2.ZERO
+	for i in 17:
+		var p := c + Vector2.from_angle(lerpf(a0, a1, i / 16.0)) * r
+		var inside := p.y >= sights_top
+		if i > 0 and inside != (prev.y >= sights_top):
+			pts.append(prev.lerp(p, (sights_top - prev.y) / (p.y - prev.y)))
+		if inside:
+			pts.append(p)
+		else:
+			if pts.size() >= 2:
+				ci.draw_polyline(pts, col, width)
+			pts.clear()
+		prev = p
+	if pts.size() >= 2:
+		ci.draw_polyline(pts, col, width)
+
+
+## A tick of the reticle, cut at sights_top.
+func _line_under(ci: CanvasItem, a: Vector2, b: Vector2, col: Color, width: float) -> void:
+	if a.y < sights_top and b.y < sights_top:
+		return
+	if a.y < sights_top:
+		a = a.lerp(b, (sights_top - a.y) / (b.y - a.y))
+	elif b.y < sights_top:
+		b = b.lerp(a, (sights_top - b.y) / (a.y - b.y))
+	ci.draw_line(a, b, col, width)
 
 
 ## The way in to the next runway: the glide path dotted down to its marks; with the engine out, where his glide meets

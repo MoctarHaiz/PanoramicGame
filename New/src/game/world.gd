@@ -313,16 +313,6 @@ const SEE_AHEAD_DOWN := 320.0  ## units ahead in which the grass or water he cou
 const SEE_ABOVE := 24.0  ## units over his head
 const VINE_SEEN := -12.0  ## play y shown when the vine matters (it hangs at 0..8)
 
-## Red Bobs that can't be taken alive (tests/probes.gd --probe=bobs, falls_cost_life off): over the
-## river after the pillars a drop is fatal. For views: drawn as out of reach (is_risky_bob()). Positions kept.
-## (2026-11-13: the four over the island's left end are off the list: there is ground under them now)
-const RISKY_BOBS: Array[Vector2i] = [
-	Vector2i(596, 12), Vector2i(597, 12), Vector2i(607, 12), Vector2i(608, 12), Vector2i(609, 12),
-	Vector2i(610, 12), Vector2i(611, 12), Vector2i(612, 12), Vector2i(613, 12), Vector2i(614, 12),
-	Vector2i(619, 12), Vector2i(621, 12), Vector2i(622, 12), Vector2i(624, 12), Vector2i(625, 12),
-	Vector2i(628, 12),
-]
-
 ## New (the owner, 2026-11-15: "allow a way to let users be able to win. it is too hard"): camp fires on long safe ground
 ## along each level, at the columns of CAMPS (CAMPS_MOON in world 2). He lights one as he runs past it (camp_lit); the
 ## run keeps a copy of itself at its first calm tick after (camp_world: on the ground, nothing near), and a run that ends
@@ -2284,18 +2274,14 @@ func strike(b: Bandit) -> float:
 	return clampf(1.0 - left / STRIKE_TICKS, 0.0, 1.0)
 
 
-## For views: a Red Bob that can't be taken alive (RISKY_BOBS).
-static func is_risky_bob(col: int, row: int) -> bool:
-	return Vector2i(col, row) in RISKY_BOBS
-
-
 ## 0..1: how far into the level.
 func progress() -> float:
 	return clampf(scroll / SCROLL_END, 0.0, 1.0)
 
 
-## New: of the 297 Red Bobs only 281 can be taken alive (tests/probes.gd --probe=bobs, 2026-11-16): 16 hang over
-## the river after the pillars (row 12, cols 596-628: the drop is fatal). 80 % of all of them asked for
+## New: all 281 Red Bobs can be taken alive (tests/probes.gd --probe=bobs, 2026-11-16). (The polish pass, round 13:
+## the 16 that hung over the river after the pillars, row 12, cols 596-628, are gone: no ground under them, and the
+## camera drawn in on him at the vine never showed them: only a fatal drop off it took them; 281 of 297 until then.) 80 % of all of them asked for
 ## nearly all the takeable ones, without a hit: nearly no player's 3 stars. (248 of 264 until the polish pass's round 11
 ## strung 33 under the vine, cols 540-632, where he hangs 14 s; 224 of 240 until round 44 of 2026-11-15
 ## added the low routes under the fight arcs, whose count the results showed as "298 / 280"; 181 of 197 until round 12 of 2026-11-15

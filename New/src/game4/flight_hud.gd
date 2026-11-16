@@ -37,6 +37,7 @@ var world: FlightWorld
 var view: FlightView
 var stage_at := Vector2.ZERO  ## the stage's place and scale (the screen sets them: level units to the screen)
 var stage_k := 1.0
+var _hull_foot := 0.0  # (where the hull's plate ended when last drawn: top_foot())
 var _clock := 0.0
 var _shown_score := 0.0
 var _radio := ""
@@ -132,6 +133,15 @@ func _pop_at(p: Array) -> Vector2:
 ## The foot of the top plates (the route's: the deepest across the middle).
 func _plates_end(safe: Rect2) -> float:
 	return safe.position.y + TOP + 74.0
+
+
+## The foot of all the top plates, his hull's under the racers too when it shows (screen y): the reticle round him
+## stays under it (FlightView.sights_top)
+func top_foot() -> float:
+	var foot := _plates_end(_safe_rect())
+	if world and world.hull < FlightWorld.HULL and world.in_air():
+		foot = maxf(foot, _hull_foot)
+	return foot
 
 
 ## A landing's grade: stamped big in the middle.
@@ -251,6 +261,7 @@ func _draw_planes(at: Vector2) -> void:
 		var stacked := lw + FlightWorld.HULL * 34.0 + 10.0 > box.size.x
 		var hb := Rect2(box.position + Vector2(0, box.size.y + 6.0), Vector2(box.size.x, 50.0 if stacked else 30.0))
 		draw_style_box(_plates, hb)
+		_hull_foot = hb.end.y
 		draw_string(f, hb.position + Vector2(10, 21), tr("W4_HULL"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(CREAM, 0.85))
 		var cells_x := 10.0 if stacked else lw
 		var cells_y := 28.0 if stacked else 8.0
