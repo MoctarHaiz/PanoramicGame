@@ -622,9 +622,13 @@ func _draw_warning(safe: Rect2) -> void:
 	_warn_at = want if _warn_at.y < 0.0 else _warn_at.lerp(want, minf(1.0, get_process_delta_time() * 10.0))
 	box.position = _warn_at
 	var st := _warn_box.duplicate() as StyleBoxFlat
-	st.bg_color = tone if on else Color(tone.darkened(0.55))
+	# (the polish pass, round 20: its blink's off phase was a dark red plate under red words, unread a third of the
+	# time: now the night plate ringed in its red, the words its bright red)
+	st.bg_color = tone if on else PLATE
+	if not on:
+		st.border_color = tone
 	draw_style_box(st, box)
-	draw_string(f, Vector2(box.position.x + 30.0, box.position.y + 47.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK if on else Color(tone, 0.9))
+	draw_string(f, Vector2(box.position.x + 30.0, box.position.y + 47.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK if on else tone)
 	if taps >= 0:
 		for k in FlightWorld.GEAR_TAPS:
 			var c := Vector2(box.get_center().x - (FlightWorld.GEAR_TAPS - 1) * 14.0 + k * 28.0, box.end.y + 20.0)
