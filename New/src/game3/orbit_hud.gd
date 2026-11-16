@@ -73,6 +73,7 @@ var _coach_box := StyleBoxFlat.new()
 var _coach_shown := 0.0
 var _coach_key := ""
 var _coach_rect := Rect2()  ## where the line was drawn (it steps aside for him or a star-eater under it)
+var _coach_hold := 0.0  ## the line stays out of his way till then (round 18)
 var dial_rect := Rect2()  ## where the sky dial and its lights are (the world's own words keep off it)
 var _lives_box := StyleBoxFlat.new()
 
@@ -324,7 +325,7 @@ func _draw() -> void:
 			text = text.format([maxi(world.streak + 1, 2)])
 		var tw := fc.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
 		var box := Rect2(get_rect().size.x * 0.5 - (tw + 84.0) * 0.5, safe.end.y - 74.0 + 20.0 * (1.0 - a), tw + 84.0, 54.0)
-		_coach_rect = box
+		_coach_rect = Rect2(box.position.x, safe.end.y - 74.0, box.size.x, box.size.y)  # (where it rests: see _coach_line)
 		_coach_box.bg_color = Color(INK, 0.86 * a)
 		_coach_box.border_color = Color(0.86, 0.92, 1.0, 0.7 * a)
 		draw_style_box(_coach_box, box)
@@ -592,12 +593,19 @@ func _coach_line() -> String:
 	var w := world
 	if not _coach or w.state != OrbitWorld.State.RUNNING or not _banners.is_empty() or _dive_shown > 0.05:
 		return ""
+	# (the polish pass, round 18: swinging over it he stepped in and out of its margin, and the line, sinking as it
+	# faded, stepped out of his way and came back: it hung half drawn for a second, his red X over its words. Now its
+	# margin is measured where it rests, and once it has stepped aside it stays away 0.8 s.)
 	var under := _coach_rect.grow(70.0)
-	if _coach_rect.has_area() and (under.has_point(hero_at) or _coach_rect.grow(30.0).has_point(hero_hair)):
-		return ""  # (hung under a stone low in the frame, his hair met its top: he looked cut off)
+	var away := _coach_rect.has_area() and (under.has_point(hero_at) or _coach_rect.grow(30.0).has_point(hero_hair))
+	# (hung under a stone low in the frame, his hair met its top: he looked cut off)
 	for b in w.beasts:
 		if b.alive and _coach_rect.has_area() and under.has_point(stage_at + w.beast_at(b) * stage_k):
-			return ""
+			away = true
+	if away:
+		_coach_hold = _clock + 0.8
+	if _clock < _coach_hold:
+		return ""
 	var n := w.chain.size()
 	if n >= 3:
 		return "W3_COACH_3"
