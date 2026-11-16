@@ -544,13 +544,31 @@ func _draw_beasts_away(safe: Rect2) -> void:
 		var side := dir.orthogonal()
 		var near := 1.0 - clampf((far - 500.0) / 800.0, 0.0, 1.0)
 		var pulse := 1.0 + (0.18 if b.pounce else 0.08) * sin(_clock * (14.0 if b.pounce else 6.0))
+		# (the polish pass, round 17: on a stone at the frame's edge the red dart was lost in its painted face; slid
+		# along the edge off the stone it no longer pointed out of the frame and lost more: it keeps its place, a step
+		# in from the edge, on a disc of night sky ringed in its red, which comes in as it nears the stone)
+		var on := _on_stone(at)
+		if on > 0.0:
+			at = at.lerp(at.clamp(safe.position + Vector2(62.0, 62.0), safe.end - Vector2(62.0, 62.0)), on)
 		BeadArt.glow(self, at, 70.0 * pulse, Color(OrbitView.HEAT, 0.5 + 0.4 * near))
+		if on > 0.0:
+			draw_circle(at + dir * 6.0, 50.0 * pulse, Color(INK, 0.88 * on))
+			draw_arc(at + dir * 6.0, 50.0 * pulse, 0.0, TAU, 40, Color(OrbitView.DANGER, 0.85 * on), 4.0, true)
 		var tip := at + dir * 34.0 * pulse
 		var dart := PackedVector2Array([tip, at - dir * 20.0 * pulse + side * 22.0 * pulse, at - dir * 6.0 * pulse,
 				at - dir * 20.0 * pulse - side * 22.0 * pulse])
 		draw_colored_polygon(PackedVector2Array([tip + dir * 9.0, at - dir * 27.0 * pulse + side * 30.0 * pulse,
 				at - dir * 12.0 * pulse, at - dir * 27.0 * pulse - side * 30.0 * pulse]), Color(INK, 0.9))
 		draw_colored_polygon(dart, Color(OrbitView.DANGER, 0.6 + 0.4 * near))
+
+
+## How much `at` (in the HUD's units) lies on a stone, its tree's crown included: 1 on it, 0 clear by 40 or more.
+func _on_stone(at: Vector2) -> float:
+	var on := 0.0
+	for s in world.stones:
+		var e := at.distance_to(stage_at + s.at * stage_k) - s.r * stage_k * 1.3
+		on = maxf(on, 1.0 - clampf((e - 10.0) / 40.0, 0.0, 1.0))
+	return on
 
 
 ## Whether a good part of a star-eater's body is in the frame (4 of 10 points over its body: a sliver of its flames at
