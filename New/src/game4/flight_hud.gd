@@ -38,6 +38,7 @@ var view: FlightView
 var stage_at := Vector2.ZERO  ## the stage's place and scale (the screen sets them: level units to the screen)
 var stage_k := 1.0
 var _hull_foot := 0.0  # (where the hull's plate ended when last drawn: top_foot())
+var _left_rects: Array[Rect2] = []  # (the left column's gauge, plates and radar when last drawn: left_rects())
 var _clock := 0.0
 var _shown_score := 0.0
 var _radio := ""
@@ -135,6 +136,12 @@ func _plates_end(safe: Rect2) -> float:
 	return safe.position.y + TOP + 74.0
 
 
+## The left column's gauge, plates and radar (screen rects): what he left behind fades before it slides under them
+## (FlightView.hud_rects)
+func left_rects() -> Array[Rect2]:
+	return _left_rects
+
+
 ## The foot of all the top plates, his hull's under the racers too when it shows (screen y): the reticle round him
 ## stays under it (FlightView.sights_top)
 func top_foot() -> float:
@@ -180,6 +187,7 @@ func _draw() -> void:
 	var v := get_rect().size
 	if _flash > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, v), Color(1, 1, 1, 0.45 * _flash))
+	_left_rects.clear()
 	_draw_fuel(Vector2(safe.position.x + FUEL_R + 12.0, safe.position.y + TOP + FUEL_R + 6.0))
 	_draw_planes(Vector2(safe.position.x + FUEL_R * 2.0 + 40.0, safe.position.y + TOP + 6.0))
 	_draw_route(safe)
@@ -196,6 +204,7 @@ func _draw() -> void:
 
 func _draw_fuel(c: Vector2) -> void:
 	var r := FUEL_R
+	_left_rects.append(Rect2(c - Vector2.ONE * (r + 6.0), Vector2.ONE * (r + 6.0) * 2.0))
 	draw_circle(c, r + 6.0, Color(BEZEL, 0.95))
 	draw_circle(c, r + 2.0, PLATE)
 	# the scale: from E (lower left) round the top to F (lower right)
@@ -237,6 +246,7 @@ func _draw_planes(at: Vector2) -> void:
 	var k := pw0 / size.x
 	var box := Rect2(at - Vector2(10, 4), Vector2(3 * (pw0 + 8.0) + 12.0, 44.0))
 	draw_style_box(_plates, box)
+	_left_rects.append(box)
 	for i in 3:
 		var p := at + Vector2(i * (pw0 + 8.0) + 2.0, 6.0 + (PLANE_W - pw0) * 0.25)
 		var alive := i < world.planes
@@ -262,6 +272,7 @@ func _draw_planes(at: Vector2) -> void:
 		var hb := Rect2(box.position + Vector2(0, box.size.y + 6.0), Vector2(box.size.x, 50.0 if stacked else 30.0))
 		draw_style_box(_plates, hb)
 		_hull_foot = hb.end.y
+		_left_rects.append(hb)
 		draw_string(f, hb.position + Vector2(10, 21), tr("W4_HULL"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(CREAM, 0.85))
 		var cells_x := 10.0 if stacked else lw
 		var cells_y := 28.0 if stacked else 8.0
@@ -345,6 +356,7 @@ func _draw_score(safe: Rect2) -> void:
 
 func _draw_radar(c: Vector2) -> void:
 	var r := RADAR_R
+	_left_rects.append(Rect2(c - Vector2.ONE * (r + 7.0), Vector2(r + 7.0, r + 7.0) * 2.0 + Vector2(0, 26.0)))  # (its tag under it)
 	draw_circle(c, r + 7.0, Color(BEZEL, 0.95))
 	draw_circle(c, r + 3.0, Color("0c1a12"))
 	for k in [0.33, 0.66, 1.0]:

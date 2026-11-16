@@ -56,6 +56,12 @@ var cam := Vector2.ZERO  ## the camera's middle (the screen sets it)
 var view_rect := Rect2()  ## what the screen shows, in level units
 ## The level y the reticle round him stays under (the screen sets it each frame: the foot of the HUD's top plates)
 var sights_top := -INF
+## The HUD's left column (fuel gauge, racers' and hull's plates, radar) in level units (the screen sets it each frame)
+var hud_rects: Array[Rect2] = []
+## (the polish pass, round 14, the blind judge: "pickups and smoke should stay out of the HUD zone") the Red Bobs he
+## left behind and his smoke fade as they come near it, gone before they slide under the gauge and the radar
+const HUD_FADE := 40.0  ## units over which a Red Bob he passed fades out before the HUD's left column
+const SMOKE_FADE := 110.0  ## a puff's middle, the same
 var fx := Node2D.new()
 
 var _clock := 0.0
@@ -890,6 +896,7 @@ func _draw_air() -> void:
 	var seen := view_rect.grow(500.0)
 	_draw_way_in(ci)
 	# the Red Bobs
+	var behind := plane_at().x - 120.0
 	for k in world.bobs.size():
 		if world.bob_taken_at[k] >= 0.0:
 			continue
@@ -897,11 +904,14 @@ func _draw_air() -> void:
 		if b.x < seen.position.x or b.x > seen.end.x:
 			continue
 		var at := b + Vector2(0, sin(_clock * 3.4 + k * 0.9) * 6.0)
-		ci.draw_circle(at, BOB_R + 7.0, Color(0.2, 0.0, 0.06, 0.45))
-		ci.draw_arc(at, BOB_R + 3.0, 0.0, TAU, 24, Color(1.0, 0.82, 0.36, 0.95), 3.0)
+		var a := _hud_clear(at, BOB_R + 8.0, HUD_FADE) if b.x < behind else 1.0  # (one he passed, near the HUD)
+		if a <= 0.0:
+			continue
+		ci.draw_circle(at, BOB_R + 7.0, Color(0.2, 0.0, 0.06, 0.45 * a))
+		ci.draw_arc(at, BOB_R + 3.0, 0.0, TAU, 24, Color(1.0, 0.82, 0.36, 0.95 * a), 3.0)
 		var face := k % 4 if fposmod(_clock * 0.7 + k * 0.37, 4.0) < 3.8 else 1
 		ci.draw_texture_rect_region(_bob_tex, Rect2(at - Vector2.ONE * BOB_R * 1.1, Vector2.ONE * BOB_R * 2.2),
-				Rect2(face * _bob_px, 0, _bob_px, _bob_px))
+				Rect2(face * _bob_px, 0, _bob_px, _bob_px), Color(1, 1, 1, a))
 	# vultures: wings up and down
 	for b in world.birds:
 		if not b.alive or b.at.x < seen.position.x or b.at.x > seen.end.x:
@@ -951,11 +961,13 @@ func _draw_air() -> void:
 			ci.draw_circle(sh.at, 22.0, INK)
 			ci.draw_circle(sh.at, 17.0, Color("ff8a1e"))
 			ci.draw_circle(sh.at, 8.0, Color("fff0b8"))
-	# the puffs behind (exhaust, smoke, spray, tyre smoke)
+	# the puffs behind (exhaust, smoke, spray, tyre smoke), fading before the HUD's left column
 	for p: Array in _puffs:
 		var u: float = p[2] / p[3]
 		var c: Color = p[6]
-		ci.draw_circle(p[0], lerpf(p[4], p[5], u), Color(c, c.a * (1.0 - u)))
+		var a := c.a * (1.0 - u) * _hud_clear(p[0], 0.0, SMOKE_FADE)
+		if a > 0.0:
+			ci.draw_circle(p[0], lerpf(p[4], p[5], u), Color(c, a))
 	# him
 	match world.mode:
 		FlightWorld.Mode.CHUTE:
@@ -1039,6 +1051,15 @@ func _draw_sights_on(ci: CanvasItem) -> void:
 		var d := Vector2.from_angle(a + TAU / 8.0)
 		_line_under(ci, c + d * (r - 26.0), c + d * (r + 16.0), INK, 11.0)
 		_line_under(ci, c + d * (r - 22.0), c + d * (r + 12.0), Color("e8452c"), 5.0)
+
+
+## 0..1: how clear a point of the level is of the HUD's left column (hud_rects): 0 within `inset` units of it, 1 from
+## `inset` + `fade` on
+func _hud_clear(p: Vector2, inset: float, fade: float) -> float:
+	var d := INF
+	for r: Rect2 in hud_rects:
+		d = minf(d, p.distance_to(Vector2(clampf(p.x, r.position.x, r.end.x), clampf(p.y, r.position.y, r.end.y))))
+	return clampf((d - inset) / fade, 0.0, 1.0)
 
 
 ## (the polish pass, round 13: him high, the reticle's arcs ran up into the gaps between the HUD's top plates and over
