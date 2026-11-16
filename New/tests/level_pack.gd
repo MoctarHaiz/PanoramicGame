@@ -9,9 +9,16 @@ extends RefCounted
 
 
 static func use(path: String) -> void:
-	var pack := OS.get_user_data_dir().path_join("level_pack.pck")
+	# (the level of the world being played, Worlds.level_path(): set --world first. 2026-11-16: it was always world 1's
+	# Level.PATH, so world 2 played its own file whatever --level said; one pack a process, so runs can go side by side)
+	var dir := OS.get_user_data_dir()
+	for old in DirAccess.get_files_at(dir):  # (other runs' packs, once a day old)
+		if old.begins_with("level_pack") and old.ends_with(".pck"):
+			if Time.get_unix_time_from_system() - FileAccess.get_modified_time(dir.path_join(old)) > 86400:
+				DirAccess.remove_absolute(dir.path_join(old))
+	var pack := dir.path_join("level_pack_%d.pck" % OS.get_process_id())
 	var packer := PCKPacker.new()
-	var failed := packer.pck_start(pack) != OK or packer.add_file(Level.PATH, path) != OK or packer.flush() != OK
+	var failed := packer.pck_start(pack) != OK or packer.add_file(Worlds.level_path(), path) != OK or packer.flush() != OK
 	if failed or not ProjectSettings.load_resource_pack(pack):
 		push_error("level_pack: cannot play %s as the level" % path)
 		return
