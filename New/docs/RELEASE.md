@@ -55,24 +55,70 @@ Commands run from `New/`. Steps are marked ✅ **Done YYYY-MM-DD** when finished
 - **Remove ads**: create the non-consumable product `remove_ads` in both stores, then `[remove_ads] enabled=true`.
 - **Leaderboards**: Play Games Services + Game Center leaderboard `most_red_bobs`, then `[leaderboards] enabled=true`.
 
+## Store listing text
+
+**en-US**
+- Name: `Chaka Zulu`
+- Play short description: `Run, swim, weave the stars and fly over Kabylie with Panoramic in four worlds!`
+- App Store subtitle: `Panoramic's four adventures`
+- App Store keywords: `adventure,runner,platformer,africa,savanna,plane,pilot,kabylie,stars,swim,arcade,hero`
+- Description:
+```
+Chaka Zulu is back, rebuilt from scratch! Help Panoramic find his way home across four hand-drawn worlds, each with its own way to play.
+
+SAVANNA: run, jump and swing on vines, throw your ring at the bandits and collect the Red Bobs.
+MOON KINGDOM: light the runes, swim the Moon Lake, dive under the spirits and escape the Great Ghost.
+STAR WEAVE: leap from planet to planet, trail your thread of light and weave loops round the star-eaters.
+SKY PILOT: fly a red racer over Kabylie, dodge jets, storms and the villagers' shots, and land at every airport.
+
+• Simple touch controls, easy to learn
+• Up to 3 stars in every world and a best score to beat
+• Hand-painted art, original music and sounds
+• Smooth on phones and tablets, 90/120 Hz screens included
+• In English and French
+```
+
+**fr-FR**
+- Nom : `Chaka Zulu`
+- Description courte (Play) : `Cours, nage, tisse les étoiles et survole la Kabylie avec Panoramic !`
+- Sous-titre (App Store) : `Les 4 aventures de Panoramic`
+- Mots-clés (App Store) : `aventure,course,plateforme,afrique,savane,avion,pilote,kabylie,étoiles,nage,arcade,héros`
+- Description :
+```
+Chaka Zulu revient, entièrement refait ! Aide Panoramic à rentrer chez lui à travers quatre mondes dessinés à la main, chacun avec sa façon de jouer.
+
+SAVANE : cours, saute, balance-toi aux lianes, lance ton anneau aux bandits et ramasse les Red Bobs.
+ROYAUME DE LA LUNE : allume les runes, nage dans le lac de la Lune, plonge sous les esprits et fuis le Grand Fantôme.
+TISSAGE D’ÉTOILES : saute de planète en planète, déroule ton fil de lumière et tisse des boucles autour des mangeurs d’étoiles.
+PILOTE DU CIEL : pilote un avion rouge au-dessus de la Kabylie, esquive les chasseurs, les orages et les tirs des villageois, et pose-toi à chaque aéroport.
+
+• Des commandes tactiles simples, faciles à apprendre
+• Jusqu’à 3 étoiles dans chaque monde et un record à battre
+• Des décors peints à la main, une musique et des sons originaux
+• Fluide sur téléphones et tablettes, écrans 90/120 Hz compris
+• En français et en anglais
+```
+
 ## Release notes
 
 **en-US**
 ```
-Chaka Zulu is back, rebuilt from scratch!
-• Panoramic redrawn in a brand-new style
-• A painted savanna, water, vines and new sounds
-• A real ending: get home and earn up to 3 stars
-• Smooth on every phone, including 90/120 Hz screens
-• Now on iPhone and iPad too, in English and French
+Chaka Zulu is back, rebuilt from scratch, with four worlds!
+• Savanna: run, swing on vines and throw rings at the bandits
+• Moon Kingdom: swim the Moon Lake and escape the Great Ghost
+• Star Weave: leap between planets and weave loops of light
+• Sky Pilot: fly a racer over Kabylie, land at each airport
+• Up to 3 stars per world, in English and French
+• Smooth on every phone, iPhone and iPad, 90/120 Hz screens
 ```
 
 **fr-FR**
 ```
-Chaka Zulu revient, entièrement refait !
-• Panoramic redessiné dans un tout nouveau style
-• Une savane peinte, de l'eau, des lianes et de nouveaux sons
-• Une vraie fin : rentre à la maison et gagne jusqu'à 3 étoiles
-• Fluide sur tous les téléphones, y compris les écrans 90/120 Hz
-• Maintenant aussi sur iPhone et iPad, en français et en anglais
+Chaka Zulu revient, entièrement refait, avec quatre mondes !
+• Savane : cours, balance-toi aux lianes, lance des anneaux
+• Royaume de la Lune : nage dans le lac et fuis le Grand Fantôme
+• Tissage d’étoiles : saute de planète en planète, tisse des boucles
+• Pilote du ciel : survole la Kabylie, pose-toi à chaque aéroport
+• Jusqu'à 3 étoiles par monde, en français et en anglais
+• Fluide sur tous les téléphones, iPhone et iPad, écrans 90/120 Hz
 ```

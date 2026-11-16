@@ -341,12 +341,12 @@ func streak(n: int) -> void:
 		plate.content_margin_bottom = 2.0
 		_streak_plate.add_theme_stylebox_override(&"panel", plate)
 		_streak_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_streak_word = Ui.label("×2", 38, Ui.BONE, Ui.font_slant)  # (round 35, j9_11: "the ×4 badge is tiny": was 26)
+		_streak_word = Ui.label("x2", 38, Ui.BONE, Ui.font_slant)  # (round 35, j9_11: "the ×4 badge is tiny": was 26)
 		_streak_word.add_theme_color_override(&"font_outline_color", INK)
 		_streak_word.add_theme_constant_override(&"outline_size", 9)
 		_streak_plate.add_child(_streak_word)
 		add_child(_streak_plate)
-	_streak_word.text = "×%d" % n
+	_streak_word.text = "x%d" % n
 	_streak_word.add_theme_color_override(&"font_color", Ui.BONE if n < 4 else colour)
 	_streak_plate.reset_size()
 	var box := _count_box.get_global_rect()

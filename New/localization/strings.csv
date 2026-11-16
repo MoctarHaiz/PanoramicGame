@@ -44,7 +44,7 @@ TUTORIAL_RUNE,Tap to strike the rune stone,Touche pour frapper la pierre runique
 TUTORIAL_DIVE,Swipe down to dive,Glisse vers le bas pour plonger
 "TUTORIAL_LEAP","Swipe up: the deeper, the higher you leap","Glisse vers le haut : plus tu es profond, plus tu sautes haut"
 GHOST_WAKES,The Great Ghost wakes!,Le Grand Fantôme s’éveille !
-"GHOST_HINT","Red Bobs, rings and deep water keep it back","Les Bobs rouges, les anneaux et l’eau profonde le repoussent"
+"GHOST_HINT","Red Bobs, rings and deep water keep it back","Les Red Bobs, les anneaux et l’eau profonde le repoussent"
 TUTORIAL_GOT_IT,Got it!,C’est parti !
 TUTORIAL_SKIP,Skip,Passer
 MOVE_JUMP,Jump,Sauter
@@ -52,13 +52,14 @@ MOVE_HANG,Hang,S’accrocher
 MOVE_LET_GO,Let go,Lâcher
 MOVE_STEP,Step,Avancer
 MOVE_THROW,Throw,Lancer
+MOVE_DIVE,Dive,Plonger
 TAP_TO_START,Tap to start,Touche pour commencer
 TAP_TO_CONTINUE,Tap to continue,Touche pour continuer
 MENU_SUBTITLE,The adventures of Panoramic,Les aventures de Panoramic
 LANGUAGE_NAME,English,Français
 VERSION,Version %s,Version %s
-ABOUT_TEXT,"Chaka Zulu is a free game made by Haiz Studio. Run with Panoramic across the savanna, collect the Red Bobs, outsmart the bandits and find your way home. Thank you for playing! If you enjoy it, please rate the game: it helps a lot.","Chaka Zulu est un jeu gratuit créé par Haiz Studio. Cours avec Panoramic à travers la savane, ramasse les Red Bobs, déjoue les bandits et retrouve le chemin de la maison. Merci de jouer ! Si le jeu te plaît, pense à le noter : ça nous aide beaucoup."
-CREDITS,A game by Haiz Studio. Fonts: Anton and Quicksand (SIL Open Font License). Icons: Phosphor (MIT).,Un jeu de Haiz Studio. Polices : Fredoka et Quicksand (SIL Open Font License). Icônes : Phosphor (MIT).
+ABOUT_TEXT,"Chaka Zulu is a free game made by Haiz Studio. Run with Panoramic across the savanna, swim the Moon Lake, weave loops between the stars and fly over Kabylie: collect the Red Bobs, outsmart the bandits and find your way home. Thank you for playing! If you enjoy it, please rate the game: it helps a lot.","Chaka Zulu est un jeu gratuit créé par Haiz Studio. Cours avec Panoramic à travers la savane, nage dans le lac de la Lune, tisse des boucles entre les étoiles et survole la Kabylie : ramasse les Red Bobs, déjoue les bandits et retrouve le chemin de la maison. Merci de jouer ! Si le jeu te plaît, pense à le noter : ça nous aide beaucoup."
+CREDITS,A game by Haiz Studio. Fonts: Anton and Quicksand (SIL Open Font License). Icons: Phosphor (MIT).,Un jeu de Haiz Studio. Polices : Anton et Quicksand (SIL Open Font License). Icônes : Phosphor (MIT).
 NOTHING_TO_RESTORE,No purchase to restore.,Aucun achat à restaurer.
 PURCHASE_PENDING,"Your purchase is pending, ads go away once it is paid.","Ton achat est en attente, les pubs partiront une fois payé."
 PURCHASE_THANKS,Thank you! Ads are gone.,Merci ! Plus de pubs.
@@ -113,7 +114,7 @@ W3_GATE_REACHED,The Sun Gate!,La Porte du Soleil !
 W3_NIGHT_TOOK,The night took you,La nuit t’a pris
 W3_BEADS,beads,perles
 W3_BANISHED,star-eaters banished,mangeurs d’étoiles chassés
-W3_CONTROLS,Swipe up: leap    Tap: chakram    Swipe down: dive    Swipe left or right: run that way,Glisse en haut : saut    Touche : chakram    Glisse en bas : plongeon    Glisse à gauche ou à droite : change de sens
+W3_CONTROLS,Swipe up: leap    Tap: chakram    Swipe down: dive    Swipe left or right: run that way,Glisse en haut : saute    Touche : chakram    Glisse en bas : plonge    Glisse à gauche ou à droite : change de sens
 W3_WAY,{0}% of the way to the Sun Gate,{0} % du chemin vers la Porte du Soleil
 W3_WAY_BEST,{0}% of the way to the Sun Gate (best {1}%),{0} % du chemin vers la Porte du Soleil (record {1} %)
 W3_ASLEEP_1,1 ancestor still asleep: weave a loop round it,1 ancêtre dort encore : tisse une boucle autour
@@ -191,4 +192,4 @@ W4_STATS,Red Bobs {0}    Near misses {1}    Crashes {2},Red Bobs {0}    Frôlés
 W4_FUEL,FUEL,CARBU
 W4_RADAR,RADAR,RADAR
 W4_SINK,SINK,CHUTE
-W4_AGAIN,Fly again,Revoler
+W4_AGAIN,Fly again,Redécoller

@@ -319,7 +319,10 @@ func _make_start_card() -> Control:
 	var go := StarButton.make(tr("TAP_TO_START"), "play-fill", Vector2(440, 96), true)
 	go.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	go.idle(0.05)
-	card.add_child(go)
+	var go_box := Control.new()  # (scaled down whole on a narrow screen: the pill's pulse sets its own scale)
+	go_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	go_box.add_child(go)
+	card.add_child(go_box)
 	# a hand showing the swipe: up from his feet, again and again
 	var hand := Ui.bold_icon("hand-pointing-fill", 78, Color("fff1d6"), OrbitHud.INK)
 	hand.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -343,23 +346,35 @@ func _make_start_card() -> Control:
 		var f: Font = Ui.font_slant
 		var y := v.y * 0.205
 		var cx := v.x * 0.665
+		# on a narrow screen (an iPad) the card keeps between the hand by him and the edge, each part fitted
+		var lo := hand.position.x + hand.size.x + 10.0
+		var hi := v.x - 24.0
+		if v.x < 1100.0:
+			cx = (lo + hi) * 0.5
+			y += 26.0  # (and lower: the title clear of the score's disc)
+		var span := 2.0 * minf(cx - lo, hi - cx)
 		# a soft dark pool under the words (they lie over the home stone and the sky)
 		card.draw_texture_rect_region(BeadArt.texture(), Rect2(Vector2(cx - 560.0, y - 150.0), Vector2(1120.0, 720.0)),
 				Rect2(BeadArt.CELL, 0, BeadArt.CELL, BeadArt.CELL), Color(0.03, 0.02, 0.09, 0.55))
 		var title := tr("WORLD_STARS").to_upper()
-		var tw := f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 54).x
-		card.draw_string_outline(f, Vector2(cx - tw * 0.5, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 54, 14, OrbitHud.INK)
-		card.draw_string(f, Vector2(cx - tw * 0.5, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 54, Color("ffd36b"))
+		var ts := 54
+		var tw := f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x
+		if tw > span - 90.0:  # (and clear of the score's disc up at the right)
+			ts = floori(ts * (span - 90.0) / tw)
+			tw = f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x
+		card.draw_string_outline(f, Vector2(cx - tw * 0.5, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts, 14, OrbitHud.INK)
+		card.draw_string(f, Vector2(cx - tw * 0.5, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts, Color("ffd36b"))
 		# the pictures: right of the hand by him, smaller on a narrow screen (an iPad) so they keep inside it
-		var lo := hand.position.x + hand.size.x + 10.0
-		var fit := minf(1.1, (v.x - 20.0 - lo) / demo.size.x)
+		var fit := minf(1.1, (hi + 4.0 - lo) / demo.size.x)
 		var dw := demo.size.x * fit
 		demo.scale = Vector2.ONE * fit
-		demo.position = Vector2(clampf(cx - dw * 0.5, lo, v.x - 20.0 - dw), y + 20.0)
+		demo.position = Vector2(clampf(cx - dw * 0.5, lo, hi + 4.0 - dw), y + 20.0)
 		y += 20.0 + demo.size.y * fit + 12.0
-		go.position = Vector2(cx - go.size.x * 0.5, y)
+		var gk := minf(1.0, span / go.size.x)
+		go_box.scale = Vector2.ONE * gk
+		go_box.position = Vector2(cx - go.size.x * gk * 0.5, y)
 		# the weaver's rank and its three goals (a met one ticked)
-		y += go.size.y + 38.0
+		y += go.size.y * gk + 38.0
 		var head := tr("W3_RANK").format([Save.goals_rank_3 + 1]).to_upper()
 		var hw := f.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
 		var hx := cx - (hw + 84.0) * 0.5

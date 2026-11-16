@@ -57,10 +57,14 @@ func _draw() -> void:
 			2: _loop(o, t, on)
 		var f: Font = Ui.font_slant
 		var text := tr(KEYS[k])
-		var tw := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+		var fs := 24
+		var tw := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		if tw > PANEL.x + GAP - 10.0:  # (a longer line, French: smaller, never into its neighbour's)
+			fs = floori(fs * (PANEL.x + GAP - 10.0) / tw)
+			tw = f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 		var at := o + Vector2(PANEL.x * 0.5 - tw * 0.5, PANEL.y + 30.0)
-		draw_string_outline(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, 10, OrbitHud.INK)
-		draw_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, GOLD if on else CREAM)
+		draw_string_outline(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 10, OrbitHud.INK)
+		draw_string(f, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, GOLD if on else CREAM)
 
 
 # --- the three pictures (`o` the panel's corner, `u` 0..1 through its turn, 0 while another plays) -------------------

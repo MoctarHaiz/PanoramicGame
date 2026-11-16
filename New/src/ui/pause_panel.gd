@@ -111,8 +111,11 @@ static func controls_well() -> Control:
 	return well
 
 
-## The moves, in the order they are met: [gesture, name key].
+## The moves, in the order they are met: [gesture, name key]. World 2 has no vines: a swipe down dives him in the lake.
 static func moves_list() -> Array:
+	if Worlds.is_moon():
+		return [[Gesture.Kind.UP, "MOVE_JUMP"], [Gesture.Kind.DOWN, "MOVE_DIVE"], [Gesture.Kind.RIGHT, "MOVE_STEP"],
+				[Gesture.Kind.TAP, "MOVE_THROW"]]
 	return [[Gesture.Kind.UP, "MOVE_JUMP"], [Gesture.Kind.TOP, "MOVE_HANG"], [Gesture.Kind.DOWN, "MOVE_LET_GO"],
 			[Gesture.Kind.RIGHT, "MOVE_STEP"], [Gesture.Kind.TAP, "MOVE_THROW"]]
 

@@ -128,7 +128,16 @@ func _draw() -> void:
 	if wide:
 		_draw_plinth()
 	var title := TranslationServer.translate("W3_GATE_REACHED" if _won else "W3_NIGHT_TOOK")
-	_text(f, title, 64, Vector2(cx, v.y * 0.13), GOLD if _won else CREAM)
+	# a narrow screen (an iPad, a 16:9 phone): the rank and the thread on a line of their own under the title,
+	# the ancestors a little smaller and lower (beside the title they ran into its words)
+	var ranked := news.has("goals") and not wide
+	var title_y := v.y * (0.122 if ranked else 0.13)
+	var stars_y := v.y * (0.31 if ranked else 0.28)
+	var star_k := 0.85 if ranked else 1.0
+	var ts := 64
+	while ts > 40 and f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x > v.x - 60.0:
+		ts -= 2
+	_text(f, title, ts, Vector2(cx, title_y), GOLD if _won else CREAM)
 	if news.has("goals"):
 		if wide:
 			var w := minf(520.0, v.x * 0.36)
@@ -136,12 +145,10 @@ func _draw() -> void:
 			if news.has("string_after"):
 				_draw_thread(Vector2(v.x * 0.775, bottom + 14.0), w)
 		else:
-			_draw_rank_chip(Vector2(v.x - 40.0, 58.0))
-			if news.has("string_after"):
-				_draw_thread_line(Vector2(v.x - 40.0, 96.0))
+			_draw_rank_row(Vector2(cx, title_y + 38.0), v.x - 60.0)
 	# the three ancestors
 	for k in 3:
-		var at := Vector2(cx + (k - 1) * 150.0, v.y * 0.28)
+		var at := Vector2(cx + (k - 1) * 150.0, stars_y)
 		var lit := k < world.stars()
 		var since := _clock - (0.4 + STAR_STEP * k)
 		var pop := 1.0
@@ -149,10 +156,11 @@ func _draw() -> void:
 			pop = 1.0 + 0.5 * exp(-since * 7.0)
 		elif lit:
 			lit = false
+		pop *= star_k
 		if lit:
 			for r in 12:
 				var a := TAU * r / 12.0 + _clock * 0.3
-				draw_line(at + Vector2.from_angle(a) * 52.0, at + Vector2.from_angle(a) * 84.0, Color(1.0, 0.85, 0.45, 0.45), 5.0, true)
+				draw_line(at + Vector2.from_angle(a) * 52.0 * star_k, at + Vector2.from_angle(a) * 84.0 * star_k, Color(1.0, 0.85, 0.45, 0.45), 5.0, true)
 		OrbitView._star(self, at, 56.0 * pop, 20.0 * pop, 8, INK, 7.0)
 		OrbitView._star(self, at, 56.0 * pop, 20.0 * pop, 8, Color("ffc94a") if lit else Color(0.24, 0.2, 0.42), 0.0)
 		if lit:
@@ -204,7 +212,18 @@ func _draw() -> void:
 		BeadArt.dot(self, at, r, Color(INK, k))
 		for j in 22:
 			BeadArt.shiny(self, at + Vector2.from_angle(TAU * j / 22.0 - _clock * 0.4) * r, 5.4 * (2.0 - k), Color(GOLD, k), 0.6 * k)
-		_text(f, TranslationServer.translate("NEW_BEST"), 22, at + Vector2(0, 8), Color(GOLD, k))
+		# (the polish pass, 2026-11-16: "Nouveau record !" ran out past its ring of beads) on two lines when too wide
+		var words: String = TranslationServer.translate("NEW_BEST")
+		var cut := -1
+		if f.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x > 54.0 * 1.7:
+			for i in words.length():
+				if words[i] == " " and (cut < 0 or absi(i - words.length() / 2) < absi(cut - words.length() / 2)):
+					cut = i
+		if cut < 0:
+			_text(f, words, 22, at + Vector2(0, 8), Color(GOLD, k))
+		else:
+			_text(f, words.substr(0, cut), 22, at + Vector2(0, -4), Color(GOLD, k))
+			_text(f, words.substr(cut + 1), 22, at + Vector2(0, 20), Color(GOLD, k))
 
 
 ## His feet on a wide screen: the left's middle, a stone's top under them.
@@ -363,7 +382,28 @@ func _draw_thread_line(at: Vector2) -> void:
 			mini(won, WeaverThreads.TONES.size() - 1), 7, 6.0, 4.0, 0.8)
 
 
-## On a narrow screen: the rank and its three beads, right-aligned at `at` (its baseline's right end).
+## On a narrow screen: the rank chip, then the thread's line, centred on `centre` (their baseline), shrunk to `room`.
+func _draw_rank_row(centre: Vector2, room: float) -> void:
+	var head := TranslationServer.translate("W3_RANK").format([int(news.rank) + 1])
+	var chip := Ui.font_slant.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x + 82.0
+	var total := chip
+	if news.has("string_after"):
+		var now := _strung()
+		var won := WeaverThreads.count(now)
+		var words := TranslationServer.translate("W3_ALL_THREADS")
+		if won < WeaverThreads.TONES.size():
+			words = TranslationServer.translate("W3_TO_GO").format([WeaverThreads.at(won) - now])
+		total += 40.0 + Ui.font_strong.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 157.0
+	var k := minf(1.0, room / total)
+	draw_set_transform(centre * (1.0 - k), 0.0, Vector2(k, k))
+	var x0 := centre.x - total * 0.5
+	_draw_rank_chip(Vector2(x0 + chip + 8.0, centre.y))
+	if news.has("string_after"):
+		_draw_thread_line(Vector2(x0 + total, centre.y))
+	draw_set_transform_matrix(Transform2D.IDENTITY)
+
+
+## The rank and its three beads, right-aligned at `at` (its baseline's right end).
 func _draw_rank_chip(at: Vector2) -> void:
 	var f: Font = Ui.font_slant
 	var mask := int(news.goals_after) if not news.get("rank_up", false) else 7

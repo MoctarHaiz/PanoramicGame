@@ -190,13 +190,19 @@ func _draw_fuel(c: Vector2) -> void:
 			draw_circle(p, 5.0, Color(1.0, 0.6, 0.8, 1.0 - u))
 
 
+## His racers left, each this wide: smaller on a narrow screen (an iPad), the route's plate clear of them.
+func _plane_w() -> float:
+	return PLANE_W if get_rect().size.x >= 1000.0 else 38.0
+
+
 func _draw_planes(at: Vector2) -> void:
 	var size := view.size_of(&"fly")
-	var k := PLANE_W / size.x
-	var box := Rect2(at - Vector2(10, 4), Vector2(3 * (PLANE_W + 8.0) + 12.0, 44.0))
+	var pw0 := _plane_w()
+	var k := pw0 / size.x
+	var box := Rect2(at - Vector2(10, 4), Vector2(3 * (pw0 + 8.0) + 12.0, 44.0))
 	draw_style_box(_plates, box)
 	for i in 3:
-		var p := at + Vector2(i * (PLANE_W + 8.0) + 2.0, 6.0)
+		var p := at + Vector2(i * (pw0 + 8.0) + 2.0, 6.0 + (PLANE_W - pw0) * 0.25)
 		var alive := i < world.planes
 		var r: Array = view._reg[&"fly"]
 		var lost := _clock - float(_lost_at[i])
@@ -212,11 +218,12 @@ func _draw_planes(at: Vector2) -> void:
 			draw_line(m + Vector2(15, -12), m + Vector2(-15, 12), RED, 4.5)
 	# holed by the villagers: under them his hull, a bar of HULL pieces (the last one blinks red)
 	if world.hull < FlightWorld.HULL and world.in_air():
-		var hb := Rect2(box.position + Vector2(0, box.size.y + 6.0), Vector2(box.size.x, 30.0))
-		draw_style_box(_plates, hb)
 		var f: Font = Ui.font_strong
-		draw_string(f, hb.position + Vector2(10, 21), tr("W4_HULL"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(CREAM, 0.85))
 		var lw := f.get_string_size(tr("W4_HULL"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 18.0
+		# (its pieces never squeezed by a long word, CARLINGUE, beside small racers on an iPad)
+		var hb := Rect2(box.position + Vector2(0, box.size.y + 6.0), Vector2(maxf(box.size.x, lw + FlightWorld.HULL * 34.0 + 10.0), 30.0))
+		draw_style_box(_plates, hb)
+		draw_string(f, hb.position + Vector2(10, 21), tr("W4_HULL"), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(CREAM, 0.85))
 		var pw := (hb.size.x - lw - 10.0) / FlightWorld.HULL
 		for i in FlightWorld.HULL:
 			var cell := Rect2(hb.position + Vector2(lw + i * pw, 8.0), Vector2(pw - 5.0, 14.0))
@@ -230,7 +237,7 @@ func _draw_planes(at: Vector2) -> void:
 func _draw_route(safe: Rect2) -> void:
 	var v := get_rect().size
 	# between his racers left and the xN pill left of the score
-	var left := safe.position.x + FUEL_R * 2.0 + 40.0 + 3 * (PLANE_W + 8.0) + 26.0
+	var left := safe.position.x + FUEL_R * 2.0 + 40.0 + 3 * (_plane_w() + 8.0) + 26.0
 	var right := _pause_rect().position.x - 22.0 - 150.0 - 92.0
 	var w := clampf(right - left - 60.0, 160.0, 520.0)
 	var x0 := (left + right) * 0.5 - w * 0.5

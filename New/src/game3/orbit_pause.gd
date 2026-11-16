@@ -98,10 +98,21 @@ func _draw() -> void:
 	var hint := TranslationServer.translate("W3_CONTROLS")
 	var hf: Font = Ui.font_strong
 	var hs := 24
-	var hw := hf.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, hs).x
+	var lines := PackedStringArray([hint])
+	if hf.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, hs).x > v.x - 48.0:
+		# (too long for the screen, French on an iPad: two moves a line, never cut at the edges)
+		var parts := hint.split("    ", false)
+		var mid := (parts.size() + 1) / 2
+		lines = PackedStringArray(["    ".join(parts.slice(0, mid)), "    ".join(parts.slice(mid))])
+	for line in lines:
+		while hs > 14 and hf.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, hs).x > v.x - 48.0:
+			hs -= 1
 	var hy := _row.position.y + _row.size.y + 46.0
-	draw_string_outline(hf, Vector2((v.x - hw) * 0.5, hy), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, hs, 8, INK)
-	draw_string(hf, Vector2((v.x - hw) * 0.5, hy), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, hs, Color(CREAM, 0.85))
+	for line in lines:
+		var hw := hf.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, hs).x
+		draw_string_outline(hf, Vector2((v.x - hw) * 0.5, hy), line, HORIZONTAL_ALIGNMENT_LEFT, -1, hs, 8, INK)
+		draw_string(hf, Vector2((v.x - hw) * 0.5, hy), line, HORIZONTAL_ALIGNMENT_LEFT, -1, hs, Color(CREAM, 0.85))
+		hy += hs + 10.0
 	# the weaver's rank and its goals
 	if v.x >= OrbitEnd.WIDE:
 		var pw := minf(500.0, v.x * 0.35)

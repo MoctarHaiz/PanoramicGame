@@ -8,7 +8,8 @@
     appstore/<lang>/ipad_<n>.png      App Store 13" iPad screenshots, 2752 x 2064
 
 Each screenshot is a screen rendered by tests/capture.tscn (no ad banner) under a caption, on the
-game's sunset. Usage (from New/): python3 tools/store_art.py [--skip-capture]
+game's sunset; the seven show the four worlds. The feature graphic is the menu's key art with the logo.
+Usage (from New/): python3 tools/store_art.py [--skip-capture]
 """
 import subprocess
 import sys
@@ -20,18 +21,19 @@ NEW = Path(__file__).resolve().parents[1]
 GODOT = "/Applications/Godot.app/Contents/MacOS/Godot"
 OUT = NEW / "docs/store"
 CAPTURES = NEW / "build/store_captures"
-FONT = NEW / "assets/fonts/Fredoka.ttf"
+FONT = NEW / "assets/fonts/Anton.ttf"  # (the game's display face)
 TOP = (122, 31, 58)
 MIDDLE = (217, 72, 28)
 BOTTOM = (255, 196, 110)
 SHADOW = (60, 14, 8)
 
-SHOTS = ["game", "hang", "climb", "home", "menu"]
+SHOTS = [(1, "game"), (2, "swim"), (3, "leap"), (4, "game"), (1, "throw"), (4, "folk"), (1, "menu")]  # (world, shot)
 CAPTIONS = {
-    "en": ["Run across the savanna", "Hang from the vines", "Throw rings at the bandits",
-           "Get home and earn 3 stars", "Chaka Zulu is back!"],
-    "fr": ["Cours à travers la savane", "Accroche-toi aux lianes", "Lance des anneaux aux bandits",
-           "Rentre à la maison, gagne 3 étoiles", "Chaka Zulu est de retour !"],
+    "en": ["Run across the savanna", "Swim the Moon Lake", "Weave loops between the stars", "Fly over Kabylie",
+           "Throw rings at the bandits", "Dodge the villagers' shots", "Four worlds, one hero"],
+    "fr": ["Cours à travers la savane", "Nage dans le lac de la Lune", "Tisse des boucles entre les étoiles",
+           "Survole la Kabylie", "Lance des anneaux aux bandits", "Esquive les tirs des villageois",
+           "Quatre mondes, un héros"],
 }
 DEVICES = {  # capture device: (store folder, file prefix, final size)
     "phone_1920x1080": ("play", "phone", (1920, 1080)),
@@ -41,10 +43,8 @@ DEVICES = {  # capture device: (store folder, file prefix, final size)
 IPHONE_63 = (2622, 1206)
 
 
-def font(size: int, weight: int = 700) -> ImageFont.FreeTypeFont:
-    f = ImageFont.truetype(str(FONT), size)
-    f.set_variation_by_axes([weight, 100])
-    return f
+def font(size: int) -> ImageFont.FreeTypeFont:
+    return ImageFont.truetype(str(FONT), size)
 
 
 def background(size: tuple) -> Image.Image:
@@ -97,30 +97,41 @@ def frame(shot: Image.Image, text: str, size: tuple) -> Image.Image:
 
 
 def feature_graphic(lang: str) -> Image.Image:
+    """The menu's key art (Panoramic leaping over the savanna) with the logo in its sky, and the subtitle."""
     size = (1024, 500)
-    canvas = background(size)
-    hero = Image.open(NEW / "assets/art/hero/portrait.png").convert("RGBA")
-    k = 500 * 0.98 / hero.height
-    hero = hero.resize((round(hero.width * k), round(hero.height * k)), Image.LANCZOS)
-    canvas.alpha_composite(hero, (1024 - hero.width - 30, 500 - hero.height))
-    caption(canvas, "CHAKA ZULU", 330, 200, 104)
-    caption(canvas, "Les aventures de Panoramic" if lang == "fr" else "The adventures of Panoramic", 330, 300, 38)
+    art = Image.open(NEW / "assets/art/ui/menu_keyart.png").convert("RGBA")
+    k = size[1] / art.height
+    art = art.resize((round(art.width * k), size[1]), Image.LANCZOS)
+    canvas = art.crop((0, 0) + size)  # (the hero is on the left; the sky on the right holds the logo)
+    logo = Image.open(NEW / "assets/art/ui/logo.png").convert("RGBA")
+    k = 400 / logo.width
+    logo = logo.resize((400, round(logo.height * k)), Image.LANCZOS)
+    x, y = 1024 - logo.width - 40, 26
+    shadow = Image.new("RGBA", size, (0, 0, 0, 0))
+    shadow.paste((20, 8, 4, 150), (x, y + 8), logo)
+    canvas.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(10)))
+    canvas.alpha_composite(logo, (x, y))
+    caption(canvas, "Les aventures de Panoramic" if lang == "fr" else "The adventures of Panoramic",
+            x + logo.width // 2, y + logo.height + 34, 40)
     return canvas.convert("RGB")
 
 
 def main() -> None:
     if "--skip-capture" not in sys.argv:
         for lang in CAPTIONS:
-            subprocess.run([GODOT, "--path", str(NEW), "--fixed-fps", "60", "--resolution", "200x200",
-                            "--always-on-top", "res://tests/capture.tscn", "--", f"--out={CAPTURES / lang}",
-                            f"--devices={','.join(DEVICES)}", f"--shots={','.join(SHOTS)}", f"--lang={lang}",
-                            "--ads=off"], check=True)
+            for world in sorted({w for w, _ in SHOTS}):
+                shots = [shot for w, shot in SHOTS if w == world]
+                for device in DEVICES:  # (one device a run: a second one in the same run can come out blank)
+                    subprocess.run([GODOT, "--path", str(NEW), "--fixed-fps", "60", "--resolution", "200x200",
+                                    "--always-on-top", "res://tests/capture.tscn", "--", f"--out={CAPTURES / lang / str(world)}",
+                                    f"--world={world}", f"--devices={device}", f"--shots={','.join(shots)}",
+                                    f"--lang={lang}", "--ads=off"], check=True)
     for lang, texts in CAPTIONS.items():
         for device, (store, prefix, size) in DEVICES.items():
             folder = OUT / store / lang
             folder.mkdir(parents=True, exist_ok=True)
-            for n, (shot, text) in enumerate(zip(SHOTS, texts), 1):
-                pic = frame(Image.open(CAPTURES / lang / f"{device}__{shot}.png").convert("RGB"), text, size)
+            for n, ((world, shot), text) in enumerate(zip(SHOTS, texts), 1):
+                pic = frame(Image.open(CAPTURES / lang / str(world) / f"{device}__{shot}.png").convert("RGB"), text, size)
                 pic.save(folder / f"{prefix}_{n}.png")
                 if prefix == "iphone":
                     pic.resize(IPHONE_63, Image.LANCZOS).save(folder / f"iphone63_{n}.png")

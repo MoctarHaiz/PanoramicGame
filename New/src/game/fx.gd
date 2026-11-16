@@ -636,7 +636,7 @@ static func streak_pop(parent: Node, at: Vector2, n: int, swim := false) -> void
 	# over his scarf's tail now, behind his head: STREAK_AT)
 	node.position = at + (STREAK_AT_SWIM if swim else STREAK_AT)
 	var font := plus_font()
-	var text := "×%d" % n
+	var text := "x%d" % n
 	# one font size and outline for every step, the "+1"'s (each new size would cache its own glyph
 	# pages: megabytes of texture per step); the badge grows with the node's scale instead
 	var grow := (0.62 + 0.05 * mini(n, 8)) * STREAK_SIZE_K / 0.8
@@ -1300,8 +1300,8 @@ static func warm_glyphs(parent: Node) -> void:
 static func _draw_badge_glyphs(text: Node2D) -> void:
 	var f := plus_font()
 	for o: int in BADGE_OUTLINES:
-		text.draw_string_outline(f, Vector2(0, 10), "+×0123456789", HORIZONTAL_ALIGNMENT_LEFT, -1, PLUS_SIZE, o)
-	text.draw_string(f, Vector2(0, 10), "+×0123456789", HORIZONTAL_ALIGNMENT_LEFT, -1, PLUS_SIZE)
+		text.draw_string_outline(f, Vector2(0, 10), "+x0123456789", HORIZONTAL_ALIGNMENT_LEFT, -1, PLUS_SIZE, o)
+	text.draw_string(f, Vector2(0, 10), "+x0123456789", HORIZONTAL_ALIGNMENT_LEFT, -1, PLUS_SIZE)
 
 
 static func confetti_texture() -> Texture2D:

@@ -122,7 +122,11 @@ func _draw() -> void:
 			break
 		var a := world.airports[i]
 		var ry := y + row_h * (i - 1) + row_h * 0.64
-		draw_string(body, Vector2(x0, ry), "%d.  %s" % [i, tr(a.name)], HORIZONTAL_ALIGNMENT_LEFT, xm - x0 - 210.0, 22, INK)
+		var leg := "%d.  %s" % [i, tr(a.name)]
+		var ns := 22  # (a narrow page, an iPad: the name smaller, never cut)
+		while ns > 14 and body.get_string_size(leg, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x > xm - x0 - 206.0:
+			ns -= 1
+		draw_string(body, Vector2(x0, ry), leg, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, INK)
 		if a.grade == &"":
 			draw_string(body, Vector2(xm - 150.0, ry), "—", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(INK, 0.4))
 		else:

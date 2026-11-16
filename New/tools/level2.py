@@ -155,7 +155,9 @@ deco(72, BUSH)
 
 # --- 83-132 the Shoals -----------------------------------------------------------------------------------------------
 lake(83, 132)
-bobs(85, 90, 14)
+# (the polish pass, 2026-11-16: a line at row 14 here, the shoal's own depth, led the novice into it: 4 of 6 lost a heart
+# at 86-87. It now dives with him under the shoal's reach, onto the deep pearls)
+curve([(85, 14), (88, 16), (90, 17)])
 shoal(96, 13, 4)
 shoal(108, 14, 3)
 curve([(95, 17), (99, 18), (109, 18), (113, 17)], 2)  # pearls deep, under the shoals (they meet him at 87-103, rows 13-15)
@@ -272,16 +274,16 @@ deco(526, ROCK)
 
 # --- 541-650 the Grand Lake ------------------------------------------------------------------------------------------
 lake(541, 650)
-bobs(543, 550, 14)
+curve([(543, 14), (547, 17), (550, 18)])  # (was a line at row 14, into the shoal: the novice lost hearts at 549-550)
 shoal(556, 13, 4)
-curve([(552, 15), (556, 18), (564, 18), (568, 15)], 2)  # a dive under the shoal, then the leap
+curve([(552, 18), (556, 18), (564, 18), (568, 15)], 2)  # a dive under the shoal, then the leap
 pike(576, 16)
 arc(570, [15, 13, 11, 9, 8, 8, 9, 11, 13, 15])
 isle(592, 597)  # the spring islet
 spring(596)
 bobs(593, 595, 10)
 arc(597, [7, 5, 3, 3, 3, 3, 4, 5, 7, 9, 11])
-shoal(612, 14, 4)
+shoal(620, 14, 4)  # (was 612: it met him where the spring's arc drops him in: 3 of 6 novices hit at 602-607)
 bobs(610, 624, 17, 2)
 wisp(620, 11)
 pike(634, 17)
@@ -303,7 +305,7 @@ deco(662, TREE)
 
 # --- 716-760 the Last Water -------------------------------------------------------------------------------------------
 lake(716, 744)
-bobs(718, 724, 14)
+curve([(718, 14), (721, 17), (724, 17)])  # (was a line at row 14, into the shoal: 4 of 6 novices hit at 714-719)
 shoal(724, 13, 4)
 wisp(732, 11)
 bobs(728, 740, 17, 2)

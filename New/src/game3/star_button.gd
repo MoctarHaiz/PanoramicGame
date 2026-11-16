@@ -35,6 +35,13 @@ static func make(text: String, icon_name: String, size_px: Vector2, is_main := f
 		b.glyph = Ui.bold_icon(icon_name, size_px.y * (0.36 if text != "" else 0.44), CREAM, INK)
 		b.glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		b.add_child(b.glyph)
+	if text != "":  # (a longer caption, French: the pill grows to hold it, never the words out past its end)
+		var need := Ui.font_slant.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(size_px.y * 0.4)).x + size_px.y * 0.5
+		if b.glyph:
+			need += size_px.y * 0.32 + size_px.y * 0.36 + 10.0
+		if need > size_px.x:
+			b.custom_minimum_size.x = need
+			b.size.x = need
 	b.resized.connect(b._place_glyph)
 	b._place_glyph()
 	return b

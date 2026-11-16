@@ -303,10 +303,10 @@ func _make_start_card() -> Control:
 	card.draw.connect(func() -> void:
 		var v := card.get_rect().size
 		var f: Font = Ui.font_slant
-		var cx := v.x * 0.66
 		var y := v.y * 0.5 - 140.0
 		var title := tr("WORLD_SKY").to_upper()
 		var tw := f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 72).x
+		var cx := minf(v.x * 0.66, v.x - 16.0 - (maxf(tw, 520.0) + 80.0) * 0.5)  # (an iPad: the plate whole on the screen)
 		var box := Rect2(cx - maxf(tw, 520.0) * 0.5 - 40.0, y - 78.0, maxf(tw, 520.0) + 80.0, 408.0)
 		card.draw_style_box(plate, box)
 		card.draw_string_outline(f, Vector2(cx - tw * 0.5, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 72, 16, FlightHud.INK)

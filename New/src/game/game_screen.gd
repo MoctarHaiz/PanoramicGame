@@ -82,6 +82,11 @@ const FIGHT_CHEST := 52.0  ## units over the ground he stands on: the height the
 const START_PUSH := 1.3  ## (round 19) on the start card the camera opens pushed in this much on him, about his feet,
 const START_HOLD := 1.6  ## ... holds it this many seconds,
 const START_REVEAL := 1.0  ## ... then draws back to the run's framing over this many (the first touch: at once)
+## (the polish pass, 2026-11-16: in world 2 his isle's grass is mid-screen, and the push about the screen's bottom put his
+## head under the hearts and filled the screen with the isle's rock) the push never lifts the top of his hair above this
+## many units under the HUD band: it closes in about a higher point instead
+const START_HEAD_GAP := 18.0
+const HAIR := 22.0  ## units of hair and headband drawn over his box
 const HOME_CX := 800.0  ## play x drawn to the middle of the screen at home (the hut, him at its door)
 ## (blind round 18, on a 4:3 iPad the push cut the HOME sign in two at the left edge: the home's shot holds the sign,
 ## the fire, him and the whole hut on every screen: it pushes in less on a narrow one (_home_push), and its middle
@@ -449,7 +454,13 @@ func _place_camera(delta: float) -> void:
 	else:
 		_start_push = 1.0
 	if _start_push > 1.0005:
-		var mark := Vector2(at.x + p.x * zoom_k, _clip.size.y)
+		var s := _start_push
+		var head := at.y + (p.y - World.HERO_SIZE.y / 2 - HAIR) * zoom_k
+		var top := hud_band() + START_HEAD_GAP
+		var mark_y := _clip.size.y
+		if mark_y + (head - mark_y) * s < top:  # (s - 1 > 0.0005 here)
+			mark_y = (head * s - top) / (s - 1.0) if head > top else head
+		var mark := Vector2(at.x + p.x * zoom_k, mark_y)
 		at = mark + (at - mark) * _start_push
 		zoom_k *= _start_push
 	var fought := _fight_at(p, delta)
