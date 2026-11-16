@@ -109,6 +109,31 @@ func pop(text: String, at: Vector2, colour: Color, size := 40, big := false) -> 
 	_pops.append([text, to_screen(at) if not big else Vector2.ZERO, 0.0, colour, size, big])
 
 
+## A pop of his (a near miss, a fire put out): over him, or under him when over him it would rise into the top plates
+## and fade before it is read (the polish pass, round 8: "FRÔLÉ +40" rose over the route's plate)
+func pop_him(text: String, colour: Color, size := 40) -> void:
+	var s := to_screen(view.plane_at() + Vector2(0, -120))
+	var under := s.y - size * 0.7 - 60.0 * 0.75 < _plates_end(_safe_rect()) + 24.0
+	if under:  # (just under his belly, sinking slowly away from him)
+		s = to_screen(view.plane_at()) + Vector2(0, 62.0 * stage_k + 8.0 + size * 0.7)
+	# one of his at a time (a dodge and a gear freed the same moment read "TRESQUIVÉ", and stacked they crowd the
+	# warning): the last one says it, the one before fades at once
+	for p: Array in _pops:
+		if p.size() > 6:
+			p[2] = maxf(p[2], 1.1 - 0.12)
+	_pops.append([text, s, 0.0, colour, size, false, true, -0.5 if under else 1.0])
+
+
+## Where a small pop is now: rising (or, his under him, sinking) from where it was born.
+func _pop_at(p: Array) -> Vector2:
+	return p[1] + Vector2(0, -60.0 * p[2] * (p[7] if p.size() > 7 else 1.0))
+
+
+## The foot of the top plates (the route's: the deepest across the middle).
+func _plates_end(safe: Rect2) -> float:
+	return safe.position.y + TOP + 74.0
+
+
 ## A landing's grade: stamped big in the middle.
 func stamp(grade: StringName, points: int, marks: bool) -> void:
 	var tone: Color = FlightView.GRADE_TONES.get(grade, CREAM)
@@ -513,16 +538,47 @@ func _draw_warning(safe: Rect2) -> void:
 	var tw := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var on := fposmod(_clock, 0.5) < 0.32 or tone == AMBER
 	var box := Rect2(v.x * 0.5 - (tw + 60.0) * 0.5, safe.position.y + TOP + 92.0, tw + 60.0, 60.0)
-	# never over him (the polish pass, an iPad: "the TRAFFIC banner covers most of the plane"): under him, or over him
-	# when under would reach the radio's plate
-	var want := box.position.y
+	# never over him (the polish pass, an iPad: "the TRAFFIC banner covers most of the plane"), nor over the Red Bobs
+	# ahead or the jet it warns of (the polish pass, round 8: it hid an arc of bobs): the free band nearest the top,
+	# above the radio's plate, and nearest where it stands (it does not hop)
+	var top := box.position.y
+	var low := maxf(top, safe.end.y - 80.0 - box.size.y - 40.0)
 	var pc := to_screen(view.plane_at())
 	var half := Vector2(150.0, 62.0) * stage_k
 	var him := Rect2(pc - half, half * 2.0).grow(12.0)
-	if him.intersects(Rect2(box.position, box.size + Vector2(64.0, 40.0 if taps >= 0 else 0.0))):
-		want = him.end.y
-		if want + box.size.y + 40.0 > safe.end.y - 80.0:
-			want = maxf(him.position.y - box.size.y, safe.position.y + TOP + 92.0)
+	var things: Array[Rect2] = []
+	var br := Vector2.ONE * (FlightView.BOB_R * stage_k + 6.0)
+	for k in world.bobs.size():
+		var c := to_screen(world.bobs[k])
+		if world.bob_taken_at[k] < 0.0 and c.x > -br.x and c.x < v.x + br.x:
+			things.append(Rect2(c - br, br * 2.0))
+	for p: Array in _pops:  # (and his pops: "+20" under it reads "TR…"; not a bob's small "+10")
+		if not p[5] and p[4] >= 36:
+			var fp: int = p[4]
+			var pw := Ui.font_slant.get_string_size(p[0], HORIZONTAL_ALIGNMENT_LEFT, -1, fp).x
+			var pa := _pop_at(p)
+			things.append(Rect2(pa.x - pw * 0.5, pa.y - fp * 0.7, pw, fp * 1.1))
+	var jets := things.size()
+	var hj := Vector2(130.0, 50.0) * stage_k
+	for j in world.jets:
+		if j.on and not j.done:
+			things.append(Rect2(to_screen(j.at) - hj, hj * 2.0))
+	var tail := Vector2(64.0, 40.0 if taps >= 0 else 0.0)  # (the arrow beside it, the gear's taps under it)
+	var want := top
+	var best := INF
+	var y := top
+	while y <= low + 0.5:
+		var r := Rect2(Vector2(box.position.x, y), box.size + tail)
+		var cost := (y - top) * 0.01 + (absf(y - _warn_y) * 0.01 if _warn_y >= 0.0 else 0.0)
+		if r.intersects(him):
+			cost += 1000.0
+		for i in things.size():
+			if r.intersects(things[i]):
+				cost += 20.0 if i >= jets else 4.0
+		if cost < best:
+			best = cost
+			want = y
+		y += 16.0
 	_warn_y = want if _warn_y < 0.0 else lerpf(_warn_y, want, minf(1.0, get_process_delta_time() * 10.0))
 	box.position.y = _warn_y
 	var st := _warn_box.duplicate() as StyleBoxFlat
@@ -564,8 +620,8 @@ func _draw_pops(safe: Rect2) -> void:
 			k = 1.0 + 0.6 * maxf(0.0, 1.0 - age / 0.16)  # stamped down
 			at = Vector2(v.x * 0.5, v.y * 0.38) + p[1]
 		else:
-			at = p[1] + Vector2(0, -60.0 * age)
-			a *= clampf((at.y - safe.position.y - TOP - 62.0 - fs * 0.4) / 18.0, 0.0, 1.0)  # (fades out under the top plates)
+			at = _pop_at(p)
+			a *= clampf((at.y - fs * 0.7 - _plates_end(safe)) / 24.0, 0.0, 1.0)  # (gone before its top meets the top plates)
 		draw_set_transform(at, -0.06 if big and p[1] == Vector2.ZERO else 0.0, Vector2(k, k))
 		draw_string_outline(f, Vector2(-tw * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(8, fs / 5), Color(INK, a))
 		draw_string(f, Vector2(-tw * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(p[3], a))

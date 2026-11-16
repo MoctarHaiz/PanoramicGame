@@ -86,23 +86,23 @@ func enter(data: Dictionary) -> void:
 	world.near_miss.connect(func(at: Vector2, points: int) -> void:
 		Audio.play_sfx(&"ghost_push")
 		_shake = maxf(_shake, 0.35)
-		hud.pop(tr("W4_NEAR").format([points]), view.plane_at() + Vector2(0, -120), Color("ffb02e"), 40))
+		hud.pop_him(tr("W4_NEAR").format([points]), Color("ffb02e"), 40))
 	world.low_pass.connect(func(_i: int, points: int) -> void:
 		Audio.play_sfx(&"star")
-		hud.pop(tr("W4_LOW_PASS").format([points]), view.plane_at() + Vector2(0, -120), Color("7fe07a"), 40))
+		hud.pop_him(tr("W4_LOW_PASS").format([points]), Color("7fe07a"), 40))
 	world.fire_started.connect(func(_why: StringName) -> void:
 		Audio.play_sfx(&"flare")
 		Haptics.hurt()
 		_shake = maxf(_shake, 0.5))
 	world.fire_out.connect(func(points: int) -> void:
 		Audio.play_sfx(&"splash")
-		hud.pop(tr("W4_FIRE_OUT").format([points]), view.plane_at() + Vector2(0, -120), Color("7fe07a"), 40))
+		hud.pop_him(tr("W4_FIRE_OUT").format([points]), Color("7fe07a"), 40))
 	world.problem.connect(func(_k: StringName) -> void:
 		Audio.play_sfx(&"ghost_near")
 		Haptics.hurt())
 	world.gear_freed.connect(func(points: int) -> void:
 		Audio.play_sfx(&"door")
-		hud.pop(tr("W4_GEAR_FREE").format([points]), view.plane_at() + Vector2(0, -120), Color("7fe07a"), 40))
+		hud.pop_him(tr("W4_GEAR_FREE").format([points]), Color("7fe07a"), 40))
 	world.fuel_out.connect(func() -> void: Audio.play_sfx(&"fell"))
 	world.aimed.connect(func(s: FlightWorld.Shooter) -> void:
 		if absf(s.at.x - _cam.x) < 2400.0:
@@ -119,7 +119,7 @@ func enter(data: Dictionary) -> void:
 		_shake = maxf(_shake, 0.6))
 	world.dodged.connect(func(_at: Vector2, points: int) -> void:
 		Audio.play_sfx(&"ghost_push", 0.7)
-		hud.pop(tr("W4_DODGED").format([points]), view.plane_at() + Vector2(0, -120), Color("ffb02e"), 36))
+		hud.pop_him(tr("W4_DODGED").format([points]), Color("ffb02e"), 36))
 	world.traffic.connect(func(_j: FlightWorld.Jet, _climb: bool) -> void: Audio.play_sfx(&"blink"))
 	world.lightning.connect(func(s: FlightWorld.Storm, at_him: bool) -> void:
 		view.bolt(s, at_him)
