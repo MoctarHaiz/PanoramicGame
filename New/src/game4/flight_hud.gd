@@ -44,7 +44,7 @@ var _shown_score := 0.0
 var _radio := ""
 var _radio_at := -10.0
 var _radio_x := 0.0
-var _warn_y := -1.0  ## the warning plate's height on the screen, eased (-1: none shown)
+var _warn_at := Vector2(-1.0, -1.0)  ## the warning plate's place on the screen, eased (y -1: none shown)
 var _pops: Array = []  # [text, at (screen), age, colour, size, big]
 var _plates := StyleBoxFlat.new()
 var _warn_box := StyleBoxFlat.new()
@@ -553,7 +553,7 @@ func _draw_warning(safe: Rect2) -> void:
 			text = tr("W4_FUEL_LOW")
 			tone = AMBER
 	if text == "":
-		_warn_y = -1.0
+		_warn_at = Vector2(-1.0, -1.0)
 		return
 	var v := get_rect().size
 	var f: Font = Ui.font_slant
@@ -586,31 +586,48 @@ func _draw_warning(safe: Rect2) -> void:
 	for j in world.jets:
 		if j.on and not j.done:
 			things.append(Rect2(to_screen(j.at) - hj, hj * 2.0))
+	var hb := Vector2(75.0, 50.0) * stage_k  # (and the vultures, as the jets: the polish pass, round 19, it hid one)
+	for b in world.birds:
+		var bc := to_screen(b.at)
+		if b.alive and bc.x > -hb.x and bc.x < v.x + hb.x:
+			things.append(Rect2(bc - hb, hb * 2.0))
 	var tail := Vector2(64.0, 40.0 if taps >= 0 else 0.0)  # (the arrow beside it, the gear's taps under it)
-	var want := top
+	# (the polish pass, round 19: when no band across the middle was free it lay over a vulture or a Red Bob: it may
+	# stand a step or two aside, between the left column and the landing gauge, the middle first)
+	var x_lo := safe.position.x + 24.0
+	for lr in _left_rects:
+		x_lo = maxf(x_lo, lr.end.x + 24.0)
+	var x_hi := safe.end.x - 130.0 - box.size.x - tail.x
+	var want := Vector2(box.position.x, top)
 	var best := INF
-	var y := top
-	while y <= low + 0.5:
-		var r := Rect2(Vector2(box.position.x, y), box.size + tail)
-		var cost := (y - top) * 0.01 + (absf(y - _warn_y) * 0.01 if _warn_y >= 0.0 else 0.0)
-		if r.intersects(him):
-			cost += 1000.0
-		for i in things.size():
-			if r.intersects(things[i]):
-				cost += 20.0 if i >= jets else 4.0
-		if cost < best:
-			best = cost
-			want = y
-		y += 16.0
-	_warn_y = want if _warn_y < 0.0 else lerpf(_warn_y, want, minf(1.0, get_process_delta_time() * 10.0))
-	box.position.y = _warn_y
+	for dx: float in [0.0, -150.0, 150.0, -300.0, 300.0]:
+		var x := box.position.x + dx
+		if dx != 0.0 and (x < x_lo or x > x_hi):
+			continue
+		var y := top
+		while y <= low + 0.5:
+			var r := Rect2(Vector2(x, y), box.size + tail)
+			var cost := (y - top) * 0.01 + absf(dx) * 0.02
+			if _warn_at.y >= 0.0:
+				cost += _warn_at.distance_to(Vector2(x, y)) * 0.01
+			if r.intersects(him):
+				cost += 1000.0
+			for i in things.size():
+				if r.intersects(things[i]):
+					cost += 20.0 if i >= jets else 4.0
+			if cost < best:
+				best = cost
+				want = Vector2(x, y)
+			y += 16.0
+	_warn_at = want if _warn_at.y < 0.0 else _warn_at.lerp(want, minf(1.0, get_process_delta_time() * 10.0))
+	box.position = _warn_at
 	var st := _warn_box.duplicate() as StyleBoxFlat
 	st.bg_color = tone if on else Color(tone.darkened(0.55))
 	draw_style_box(st, box)
 	draw_string(f, Vector2(box.position.x + 30.0, box.position.y + 47.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK if on else Color(tone, 0.9))
 	if taps >= 0:
 		for k in FlightWorld.GEAR_TAPS:
-			var c := Vector2(v.x * 0.5 - (FlightWorld.GEAR_TAPS - 1) * 14.0 + k * 28.0, box.end.y + 20.0)
+			var c := Vector2(box.get_center().x - (FlightWorld.GEAR_TAPS - 1) * 14.0 + k * 28.0, box.end.y + 20.0)
 			draw_circle(c, 10.0, INK)
 			draw_circle(c, 7.0, AMBER if k < taps else Color(CREAM, 0.3))
 	# with the arrow it asks for: up, down
