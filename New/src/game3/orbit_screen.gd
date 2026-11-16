@@ -326,8 +326,11 @@ func _start() -> void:
 	if _start_card:
 		var card := _start_card
 		_start_card = null
+		# (the polish pass, round 21: as it faded, its hand still followed him into his first leap and the whole card
+		# shrank and slid up under him: it fades where it stood)
+		card.set_meta(&"fading", true)
 		var t := card.create_tween()
-		t.tween_property(card, "modulate:a", 0.0, 0.3)
+		t.tween_property(card, "modulate:a", 0.0, 0.2)  # (gone as the new weaver's line comes in: round 21)
 		t.tween_callback(card.queue_free)
 
 
@@ -357,7 +360,9 @@ func _make_start_card() -> Control:
 	card.draw.connect(func() -> void:
 		var v := card.get_rect().size
 		var swipe := fmod(clock[0], 1.3) / 1.3
-		var at := view.hero.get_global_transform_with_canvas().origin
+		var at: Vector2 = card.get_meta(&"at") if card.has_meta(&"at") else view.hero.get_global_transform_with_canvas().origin
+		if card.has_meta(&"fading") and not card.has_meta(&"at"):
+			card.set_meta(&"at", at)  # (where he stood as it began to fade)
 		var lift := smoothstep(0.15, 0.7, swipe)
 		hand.position = at + Vector2(118.0, 30.0 - 170.0 * lift)  # beside him, never over his face
 		hand.modulate.a = smoothstep(0.0, 0.12, swipe) * (1.0 - smoothstep(0.75, 0.95, swipe))

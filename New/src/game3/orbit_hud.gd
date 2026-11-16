@@ -228,7 +228,7 @@ func _process(delta: float) -> void:
 	var key := _coach_line()
 	if key != "":
 		_coach_key = key
-	_coach_shown = move_toward(_coach_shown, 1.0 if key != "" else 0.0, delta * (4.0 if key != "" else 9.0))
+	_coach_shown = move_toward(_coach_shown, 1.0 if key != "" else 0.0, delta * (8.0 if key != "" else 9.0))
 	var i := 0
 	while i < _pops.size():
 		if _clock - float(_pops[i][3]) > POP_LIFE or (float(_pops[i][4]) >= 0.0 and _clock - float(_pops[i][4]) > POP_OUT):
@@ -592,6 +592,10 @@ func _beast_seen(b: OrbitWorld.Beast) -> bool:
 func _coach_line() -> String:
 	var w := world
 	if not _coach or w.state != OrbitWorld.State.RUNNING or not _banners.is_empty() or _dive_shown > 0.05:
+		return ""
+	# (the polish pass, round 21: at the first touch it came in as the start card faded, its words under the card's
+	# last goal; it waits for the card to be gone, 0.2 s, then comes in quick)
+	if w.time < 0.2:
 		return ""
 	# (the polish pass, round 18: swinging over it he stepped in and out of its margin, and the line, sinking as it
 	# faded, stepped out of his way and came back: it hung half drawn for a second, his red X over its words. Now its
