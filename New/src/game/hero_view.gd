@@ -28,6 +28,12 @@ const RIDE_IN := 0.08
 ## units his ride is drawn ahead of his box (the shield's tail is long behind him), and his soft shadow's width there
 const RIDE_FORWARD := 16.0
 const RIDE_SHADOW := 2.2
+## (round 23, its blind check of world 2: "the surf stance cuts straight to the upright fall pose with no transition")
+## ridden off the end of the ground he stays on his shield through the drop, its nose dipping this fast (rad/s) to
+## this much, into the lake's splash or onto the ground below, where he rides on
+const RIDE_DIVE := 1.6
+const RIDE_DIVE_MAX := 0.38
+const RIDE_SKIM := 6.0  ## (world 2) units the shield's underside may dip into the lake before he plunges
 const DIR := "res://assets/art/hero/"
 ## His drawn size is the atlas' (GameArt.HERO_DRAW_HEIGHT standing): kept for the views that size
 ## things after him.
@@ -256,7 +262,8 @@ var _under: Node2D  # his shadow, drawn under him by a node of his parent
 var _shadow := Vector2(-1, -1)  # where the shadow is (x, ground y), -1: none
 var _shadow_k := 0.0  # 0..1: his height above it (1: on it)
 var _shadow_w := 1.0  # the shadow's width (lying down: longer)
-var _ride_dx := 0.0  # units his ride is drawn ahead of his box (RIDE_FORWARD), his shadow with it
+var _ride_dx := 0.0
+var _ride_air := false  # (round 23) riding through a drop: he lands on his shield (a squash)  # units his ride is drawn ahead of his box (RIDE_FORWARD), his shadow with it
 var _world: World
 var _visible := 1.0
 var _deep := 0.0  # (world 2) how deep under the lake's surface he is drawn (0..1, eased)
@@ -483,6 +490,8 @@ func show_state(w: World, p: Vector2, delta: float) -> void:
 	var t := w.phase_time()
 	_shadow_w = 1.0
 	_ride_dx = 0.0
+	if phase == &"land" and w.crouching and _anim == &"ride":  # (round 23) a drop ridden down: he lands on it, rides on
+		phase = &"crouch"
 	match phase:
 		&"home":
 			# he lands at the door, the victory beat (turns to us, fists up), then walks into the
@@ -563,29 +572,42 @@ func show_state(w: World, p: Vector2, delta: float) -> void:
 			anchor = Anchor.HIPS
 			index = JUMP_PUSH
 		&"rise", &"apex", &"fall":
-			anim = &"jump"
-			anchor = Anchor.HIPS
-			var ap := w.air_progress()  # 0..1 through his time in the air (the rules decide how long)
-			if ap >= 0.0:
-				index = JUMP_RISE
-				for i in AIR_PARTS.size():
-					if ap >= AIR_PARTS[i]:
-						index = JUMP_RISE + i
-				tilt = lerpf(-0.05, FALL_LEAN, ap)
-				if _throw_left > 0.0:  # a throw in the air: his arm thrown forward, legs trailing
-					index = JUMP_THROW
-					tilt = 0.0
-			elif w.vy < 0.0 and w.rising_to_vine() and p.y < 150.0:  # reaching up into the vine
-				anim = &"catch"
-				index = clampi(int((1.0 - p.y / 150.0) * 2.0), 0, 1)
-			elif w.vy < 0.0:
-				index = JUMP_RISE if -w.vy > TOP * 2.0 else JUMP_TUCK
-			else:  # no ground ahead: a fall into a pit, flailing
-				index = JUMP_FALL
-				tilt = sin(_clock * 16.0) * 0.18
-				var surface := World.SURFACE_Y - World.HERO_SIZE.y / 2
-				if w.water_at(w.draw_scroll() + p.x):
-					sink = clampf((p.y - surface) / 70.0, 0.0, 1.0)
+			if w.crouching and _anim == &"ride" and w.vy >= 0.0:  # (round 23) off the end of the ground on his shield
+				anim = &"ride"
+				index = _index  # (his stance held through the drop)
+				tilt = minf(t * RIDE_DIVE, RIDE_DIVE_MAX)
+				_ride_dx = RIDE_FORWARD
+				offset.x += _ride_dx
+				_ride_air = true
+				# (its check: "he rides the shield below the waterline with no entry splash") over the Moon Lake its
+				# underside skims the surface until he plunges, under the plunge's splash
+				var lake := w.lake_top(w.draw_scroll() + p.x)
+				if lake < INF:
+					offset.y = minf(offset.y, lake + RIDE_SKIM - (p.y + World.HERO_SIZE.y / 2 + GameArt.FEET_SINK))
+			else:
+				anim = &"jump"
+				anchor = Anchor.HIPS
+				var ap := w.air_progress()  # 0..1 through his time in the air (the rules decide how long)
+				if ap >= 0.0:
+					index = JUMP_RISE
+					for i in AIR_PARTS.size():
+						if ap >= AIR_PARTS[i]:
+							index = JUMP_RISE + i
+					tilt = lerpf(-0.05, FALL_LEAN, ap)
+					if _throw_left > 0.0:  # a throw in the air: his arm thrown forward, legs trailing
+						index = JUMP_THROW
+						tilt = 0.0
+				elif w.vy < 0.0 and w.rising_to_vine() and p.y < 150.0:  # reaching up into the vine
+					anim = &"catch"
+					index = clampi(int((1.0 - p.y / 150.0) * 2.0), 0, 1)
+				elif w.vy < 0.0:
+					index = JUMP_RISE if -w.vy > TOP * 2.0 else JUMP_TUCK
+				else:  # no ground ahead: a fall into a pit, flailing
+					index = JUMP_FALL
+					tilt = sin(_clock * 16.0) * 0.18
+					var surface := World.SURFACE_Y - World.HERO_SIZE.y / 2
+					if w.water_at(w.draw_scroll() + p.x):
+						sink = clampf((p.y - surface) / 70.0, 0.0, 1.0)
 		&"swim", &"float":  # (world 2) in the Moon Lake: his front crawl, turned along his way
 			anchor = Anchor.HIPS
 			var base := 0.0  # the drawing's own turn to lie level
@@ -605,12 +627,15 @@ func show_state(w: World, p: Vector2, delta: float) -> void:
 			if phase == &"float":
 				offset.y += sin(_clock * 2.6) * SWIM_BOB
 		&"crouch":
-			if _ride.is_empty() or t < RIDE_IN:
+			if _ride.is_empty() or (t < RIDE_IN and _anim != &"ride"):
 				anim = &"crouch"
 				index = mini(int(t * 24.0), frames(anim).size() - 1)
 			else:  # on his shield, riding the ground's bumps
 				if _anim != &"ride":
 					_squash = Vector2(1.06, 0.92)  # (the hop onto it)
+				elif _ride_air:
+					_squash = Vector2(1.1, 0.88)  # (landed on it from a drop)
+				_ride_air = false
 				anim = &"ride"
 				index = int((t - RIDE_IN) * _ride_fps) % _ride.size()
 				_ride_dx = RIDE_FORWARD
