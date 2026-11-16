@@ -13,6 +13,10 @@ const ZOOM_EASE := 1.6
 const FRAME_H := 860.0  ## units the screen is tall in the air ...
 const FRAME_H_IN := 760.0  ## ... on the way in, low
 const FRAME_H_ROLL := 700.0  ## ... on a runway
+const FRAME_H_FOLK := 1350.0  ## ... at most, to show villagers far under him
+const FOLK_NEAR := 1500.0  ## villagers this far ahead of him are framed
+const FOLK_HIGH := 0.27  ## him this share of the way down then (not 0.3; his target ring clear of the route bar)
+const FOLK_FEET := 40.0  ## the frame's foot this far under their feet
 const AHEAD := 0.24  ## of the frame's width: how far ahead of him its middle is
 const END_WIN := 2.2
 const END_LOSE := 1.4
@@ -189,9 +193,19 @@ func _place_camera(delta: float) -> void:
 	var ahead := p.x + width * AHEAD
 	if phase == &"ready":
 		ahead = p.x + width * 0.28  # (the start card's words on the right)
+	# villagers far below him (near, ahead): the frame grows to show them, him kept FOLK_HIGH of the way down (the
+	# tour: high over them, only their "!" showed at the frame's foot, the shots came from nowhere)
+	var high := 0.3
+	var folk := _folk_under(p)
+	if folk > p.y + want_h * 0.7 - FOLK_FEET:
+		high = FOLK_HIGH
+		want_h = clampf((folk + FOLK_FEET - p.y) / (1.0 - FOLK_HIGH), want_h, FRAME_H_FOLK)
 	# the land kept low in the frame while he is low; him between 30% and 65% of the way down
 	var land := minf(world.ground_y(ahead), g)
 	var cy := clampf(land - want_h * 0.36, p.y - want_h * 0.15, p.y + want_h * 0.2)
+	if high < 0.3 and _cam_placed:  # (the villagers' foot over the frame's, the frame as tall as it is now: the zoom
+		var h := lerpf(_height, want_h, 1.0 - exp(-delta * ZOOM_EASE))  # eases slower than the camera moves)
+		cy = clampf(maxf(land - h * 0.36, folk + FOLK_FEET - h * 0.5), p.y - h * 0.15, p.y + h * (0.5 - high))
 	var want := Vector2(ahead, cy)
 	if not _cam_placed or _cam.distance_to(want) > 4000.0:
 		_cam = want
@@ -210,6 +224,17 @@ func _place_camera(delta: float) -> void:
 	hud.stage_k = k
 	var drift := Vector2(fposmod(_cam.x * 0.02 * k, v.x * 0.1), clampf((_cam.y + 600.0) * 0.03 * k, -v.y * 0.05, v.y * 0.05))
 	_sky.position = -(v * 0.05) - Vector2(drift.x * 0.5, drift.y)
+
+
+## The lowest feet of the villagers near him and ahead (FOLK_NEAR; behind him they never shoot), or -INF.
+func _folk_under(p: Vector2) -> float:
+	var low := -INF
+	if world.mode != FlightWorld.Mode.FLY:
+		return low
+	for s in world.shooters:
+		if s.at.x > p.x - 200.0 and s.at.x < p.x + FOLK_NEAR and s.at.y > p.y:
+			low = maxf(low, s.at.y)
+	return low
 
 
 # --- the controls ----------------------------------------------------------------------------------------------------

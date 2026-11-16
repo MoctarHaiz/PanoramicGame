@@ -15,6 +15,10 @@ const CAM_MARGIN := 120.0  ## units kept round what it frames
 const CAM_EASE := 3.2  ## 1/s
 const ZOOM_EASE := 2.0
 const KEEP_IN := 0.62  ## his body stays within this share of the way from the frame's middle to its edges
+const HAIR := 200.0  ## his feet to the top of his hair (drawn OrbitHero.SIZE big): all of him stays in the frame ...
+const EDGE := 24.0  ## ... this far in from its sides ...
+const EDGE_FOOT := 92.0  ## ... over its foot (a gap over the coach's line there, which steps aside if he nears) ...
+const HUD_BAND := 140.0  ## ... and under the HUD's top plates (the sky dial's foot, or this before it is drawn)
 const END_WIN := 2.4  ## seconds of his cheer on the Sun Gate before the chart
 const END_LOSE := 1.6
 const TWINKLES := 70
@@ -186,17 +190,34 @@ func _place_camera(delta: float) -> void:
 	var half := v / (2.0 * _zoom * v.y / 640.0)
 	var body := feet + w.up * 60.0
 	_cam = _cam.clamp(body - half * KEEP_IN, body + half * KEEP_IN)
-	_shake = maxf(_shake - delta * 2.5, 0.0)
 	var k := _zoom * v.y / 640.0
+	var hair := feet + Vector2.UP.rotated(view.hero.rotation) * HAIR
+	_cam = _keep_whole(_cam, feet, hair, v, k)
+	_shake = maxf(_shake - delta * 2.5, 0.0)
 	var jolt := Vector2(sin(_clock * 53.0), cos(_clock * 47.0)) * 18.0 * _shake * _shake * Prefs.shake()
 	_stage.scale = Vector2(k, k)
 	_stage.position = v * 0.5 - _cam * k + jolt
 	hud.hero_y = (_stage.position.y + (feet.y + w.up.y * 60.0) * k) / v.y
 	hud.hero_at = _stage.position + (feet + w.up * 60.0) * k
+	hud.hero_hair = _stage.position + hair * k
 	hud.stage_at = _stage.position
 	hud.stage_k = k
 	view.keep_clear = hud.dial_rect
 	_sky.position = -(v * 0.06) - Vector2(fposmod(_cam.x * SKY_DRIFT * k, v.x * 0.06), _cam.y * SKY_DRIFT * k * 0.3).clamp(Vector2.ZERO, v * 0.06)
+
+
+## The camera's middle moved the least that keeps his feet and the top of his hair inside the frame: EDGE in from the
+## sides, EDGE_FOOT over the bottom, under the HUD's top plates (the sky dial's foot, HUD_BAND at least).
+## (The tour: under a stone his hair met the frame's bottom; on top of one, its top.)
+func _keep_whole(cam: Vector2, feet: Vector2, hair: Vector2, v: Vector2, k: float) -> Vector2:
+	var top := maxf(hud.dial_rect.end.y, HUD_BAND) + EDGE * 0.5  # (the screen's units: 640 tall, as the HUD's)
+	var lo := Vector2(-INF, -INF)
+	var hi := Vector2(INF, INF)
+	for q: Vector2 in [feet, hair]:
+		lo = lo.max(q - Vector2(v.x * 0.5 - EDGE, v.y * 0.5 - EDGE_FOOT) / k)
+		hi = hi.min(q + Vector2(v.x * 0.5 - EDGE, v.y * 0.5 - top) / k)
+	return Vector2(cam.x if lo.x > hi.x else clampf(cam.x, lo.x, hi.x),
+			(lo.y + hi.y) * 0.5 if lo.y > hi.y else clampf(cam.y, lo.y, hi.y))
 
 
 func _nearest(p: Vector2, skip: int) -> int:

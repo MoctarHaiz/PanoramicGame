@@ -39,6 +39,7 @@ var _pops: Array = []  # [text, colour, size, born]
 var _chart_ancestors: PackedFloat32Array = []
 var hero_y := 0.5  ## where he is on the screen, a share of its height (the screen sets it): the moments keep off him
 var hero_at := Vector2.ZERO  ## ... and his middle, in this HUD's own units (the dive's prompt is beside him)
+var hero_hair := Vector2.ZERO  ## ... and the top of his hair (the coach's line steps aside for it too)
 var stage_at := Vector2.ZERO  ## where the world's origin is in this HUD's units, and its scale (the screen sets them)
 var stage_k := 1.0
 var _goals: Array = []  ## the weaver's three goals (WeaverGoals), and which are met: told the moment they are
@@ -515,8 +516,8 @@ func _coach_line() -> String:
 	if not _coach or w.state != OrbitWorld.State.RUNNING or not _banners.is_empty() or _dive_shown > 0.05:
 		return ""
 	var under := _coach_rect.grow(70.0)
-	if _coach_rect.has_area() and under.has_point(hero_at):
-		return ""
+	if _coach_rect.has_area() and (under.has_point(hero_at) or _coach_rect.grow(30.0).has_point(hero_hair)):
+		return ""  # (hung under a stone low in the frame, his hair met its top: he looked cut off)
 	for b in w.beasts:
 		if b.alive and _coach_rect.has_area() and under.has_point(stage_at + w.beast_at(b) * stage_k):
 			return ""

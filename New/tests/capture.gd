@@ -26,6 +26,7 @@ extends Node
 ## Not in the default list: share (the 1200 x 630 picture a player shares, ShareCard: the same on
 ## every device), controls (the pause with its Controls open: the five moves), credits (the settings' About).
 ## camp (a camp fire flaring up as he runs past it) and continue (caught past it: the panel's CONTINUE), 2026-11-15.
+## tour (worlds 3 and 4): a whole bot run, a frame every --every seconds (3), --frames at most (60).
 
 const LevelPack := preload("res://tests/level_pack.gd")
 ## Screen size (landscape) and safe-area margins (left, top, right, bottom) in device pixels.
@@ -198,6 +199,8 @@ func _capture(device: String, shot: String) -> void:
 	var picture: Image = null  # a shot that is not the screen (share)
 
 	match shot:
+		"tour" when Worlds.is_stars() or Worlds.is_sky():  # (not in the default list) a whole bot run, a frame every
+			await _tour(vp, device)  # --every seconds (3 by default, --frames at most): <device>__tour_NN.png
 		_ when Worlds.is_stars() and shot in STAR_SHOTS:
 			await _capture_stars(shot)
 		_ when Worlds.is_sky() and shot in SKY_SHOTS:
@@ -564,6 +567,30 @@ func _capture_sky(shot: String) -> void:
 			w.set_hold(false)
 			await _wait_for(func() -> bool: return g._results, 12.0)
 			await _wait(3.4)
+
+
+## (worlds 3 and 4, the polish pass) the bot plays a whole run; a frame is saved every --every seconds of game time,
+## --frames at most, to look the run over picture by picture for flaws (the last frame: the result).
+func _tour(vp: SubViewport, device: String) -> void:
+	var a := _args()
+	var every := float(a.get("every", "3"))
+	var frames := int(a.get("frames", "60"))
+	Save.best_progress_3 = 0.0
+	Save.best_progress_4 = 0.0
+	Nav.go(&"orbit" if Worlds.is_stars() else &"flight", {})
+	await get_tree().process_frame
+	var g: Node = Nav.current
+	g.autopilot = OrbitBot.new(7) if Worlds.is_stars() else FlightBot.new(7)
+	for n in frames:
+		await _wait(every)
+		_draw_now()
+		_save(vp.get_texture().get_image(), device, "tour_%02d" % (n + 1))
+		var w: Object = g.world
+		if int(w.state) >= 2:  # (State WON or DEAD in both worlds: the result's panel, once in)
+			await _wait(4.0)
+			_draw_now()
+			_save(vp.get_texture().get_image(), device, "tour_%02d" % (n + 2))
+			return
 
 
 func _start_game(moment: String) -> void:

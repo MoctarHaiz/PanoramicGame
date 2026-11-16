@@ -43,6 +43,9 @@ const WALL := Color("e6dcc6")
 const WALL_SHADE := Color("b5aa98")
 const HAZE := Color("c6cfdc")
 const ASPHALT := Color("4a4a52")
+const PARKED_CUT := 392.0  ## the fighter's art px before its afterburner (parked: engine cold)
+const PARKED_GROUND := 166.0  ## ... its wheels' feet (its drop tank's foot at 142)
+const PARKED_GEAR: Array[Vector3] = [Vector3(96, 108, 9), Vector3(282, 139, 11), Vector3(318, 134, 11)]
 const GRADE_TONES := {&"butter": Color("ffd84a"), &"smooth": Color("7fe07a"), &"firm": Color("ffab3a"),
 		&"hard": Color("ff5a3a"), &"belly": Color("ff5a3a")}
 
@@ -700,8 +703,8 @@ func _draw_airport(ci: CanvasItem, i: int, a: FlightWorld.Airport) -> void:
 		&"base":
 			_piece(ci, &"hangar", Vector2(a.x0 + len * 0.2, by), 0.75)
 			_piece(ci, &"hangar", Vector2(a.x0 + len * 0.42, by), 0.75)
-			_piece(ci, &"fighter", Vector2(a.x0 + len * 0.6, by - 6.0), 0.55, Vector2(0.5, 1.0), 0.0, true)
-			_piece(ci, &"delta", Vector2(a.x0 + len * 0.72, by - 6.0), 0.5, Vector2(0.5, 1.0), 0.0, true)
+			_parked_jet(ci, a.x0 + len * 0.2 + 30.0, by, 0.46)  # each in front of its hangar's door
+			_parked_jet(ci, a.x0 + len * 0.42 + 30.0, by, 0.46)
 			_piece(ci, &"tower", Vector2(a.x0 + len * 0.84, by), 0.8)
 			_radar(ci, Vector2(a.x0 + len * 0.96, by), 0.8)
 		&"field":
@@ -721,6 +724,24 @@ func _draw_airport(ci: CanvasItem, i: int, a: FlightWorld.Airport) -> void:
 	elif i > 0:
 		_piece(ci, &"truck", Vector2(a.x0 + len * 0.9, by), 0.55)
 	_runway(ci, i, a)
+
+
+## A fighter parked at the air base, its nose to the right: on its wheels (struts and tyres in ink), its engine cold
+## (the art's afterburner cut off). (The tour: two jets in flight, flames lit, sat on the runway where he rolls, and
+## he went through them.)
+func _parked_jet(ci: CanvasItem, x: float, by: float, k: float) -> void:
+	var r: Array = _reg[&"fighter"]
+	var region: Rect2 = r[1]
+	region.size.x = PARKED_CUT
+	var o := Vector2(region.size.x * 0.5, PARKED_GROUND)  # (the art's px: its middle, on the ground)
+	ci.draw_set_transform(Vector2(x, by), 0.0, Vector2(-k, k))
+	for g: Vector3 in PARKED_GEAR:  # (x, its belly there, the tyre's radius)
+		var hub := Vector2(g.x, PARKED_GROUND - g.z) - o
+		ci.draw_line(Vector2(g.x, g.y) - o, hub, INK, 9.0)
+		_dot(ci, hub, g.z + 3.0, INK)
+		_dot(ci, hub, g.z - 1.5, Color("3b3b42"))
+	ci.draw_texture_rect_region(_tex[r[0]], Rect2(-o, region.size), region)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _runway(ci: CanvasItem, i: int, a: FlightWorld.Airport) -> void:
