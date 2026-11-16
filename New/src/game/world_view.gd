@@ -60,6 +60,8 @@ var _hero: HeroView
 var fx: Node2D
 var _blows: Node2D  # the bursts of the rings' blows (the effects' units), under the rings
 var _dust_clock := 0.0
+## units behind his feet where the sand sprays off his shield's tail as he rides it (HeroView &"ride")
+const RIDE_TAIL := -64.0
 var _banks: Array = []  # [material, column, row] of each bank standing in a pool, until the ground is built (_dry_banks)
 var _ground_task := -1  # round 10: the worker thread working out the ground's data (-1: none)
 var _water: Array[ShaderMaterial] = []  # the pools' (round 9: the scroll for their reflection)
@@ -157,6 +159,7 @@ func setup(w: World) -> void:
 	w.hurt.connect(_on_hurt)
 	w.landed.connect(func() -> void: _dust(int(lerpf(6.0, 22.0, clampf(w.land_speed / 50.0, 0.0, 1.0))), Vector2(70, 190)))
 	w.jumped.connect(func() -> void: _dust(8, Vector2(40, 120)))
+	w.crouched.connect(func() -> void: _dust(10, Vector2(50, 130), -20.0))  # (onto his shield: HeroView &"ride")
 	w.hung.connect(_on_hung)
 	if w.level.moon:
 		w.spirit_hit.connect(_on_spirit_hit)
@@ -492,10 +495,14 @@ func _place_hero(delta: float) -> void:
 	if world.climbing and not _was_climbing:  # his feet hit the wall: a puff of grit off its face
 		_dust(12, Vector2(60, 160), 26.0)
 	_was_climbing = world.climbing
-	# small puffs of dust behind his feet while he runs
+	# small puffs of dust behind his feet while he runs; (the owner, 2026-11-16: swiped down, he sand-surfs on his
+	# shield, HeroView &"ride") riding, a spray of sand off the shield's tail, twice as often
 	if world.on_ground and not world.hanging and not world.blocked and world.state == World.State.RUNNING:
 		_dust_clock += delta
-		if _dust_clock > 0.22:
+		if world.crouching and _dust_clock > 0.11:
+			_dust_clock = 0.0
+			_dust(4, Vector2(30, 80), RIDE_TAIL)
+		elif _dust_clock > 0.22:
 			_dust_clock = 0.0
 			_dust(3, Vector2(20, 60), -18.0)
 

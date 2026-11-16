@@ -19,7 +19,7 @@ const LEVEL_SCRIPT := "res://src/game/game_screen.gd"  ## kept loaded with the a
 ## Menu-only pictures (the menu and the cards load them themselves): not kept, so they leave memory
 ## with the menu.
 const MENU_ONLY := ["sunset_", "portrait", "hero_menu", "hero_win", "hero_defeat"]
-## (world 2) Its own pictures in the shared folders: not kept in world 1 (HeroView.swim_frames())
+## (world 2) Its own pictures in the shared folders: not kept in world 1 (HeroView.world_frames())
 const MOON_ONLY := ["hero_swim"]
 
 static var _pending := PackedStringArray()

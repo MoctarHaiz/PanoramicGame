@@ -18,6 +18,16 @@ extends Node2D
 const FRAMES := "res://assets/art/hero/hero_frames.json"
 ## (world 2) his swim cycle, a page of its own (tools/art/kie/swim_pack.py): loaded in the Moon world only
 const SWIM_FRAMES := "res://assets/art/hero/hero_swim.json"
+## (the owner, 2026-11-16: "when the hero is moving down like this, generate an animation cycle like he is on a
+## skateboard or something more african since it is in the savanna") swiped down, he drops his cowhide war shield and
+## sand-surfs on it: its cycle, a page of its own (tools/art/kie/ride_pack.py)
+const RIDE_FRAMES := "res://assets/art/hero/hero_ride.json"
+## seconds of the crouch's drawings (going down) before he is on his shield
+const RIDE_IN := 0.08
+## (its blind check: "the shield cropped by the screen's left edge", "flat on the ground with a weak contact shadow")
+## units his ride is drawn ahead of his box (the shield's tail is long behind him), and his soft shadow's width there
+const RIDE_FORWARD := 16.0
+const RIDE_SHADOW := 2.2
 const DIR := "res://assets/art/hero/"
 ## His drawn size is the atlas' (GameArt.HERO_DRAW_HEIGHT standing): kept for the views that size
 ## things after him.
@@ -74,7 +84,7 @@ const JUMP_BRACE := 6  ## an instant before the ground
 const JUMP_THROW := 7  ## a throw in the air: his arm thrown forward
 ## how far through the jump (World.air_progress()) each pose begins: rise, tuck, open, fall, brace
 const AIR_PARTS := [0.0, 0.3, 0.5, 0.66, 0.9]
-## (world 2) In the Moon Lake: his front crawl (swim_frames(), drawn level), turned along his way (radians: the way's
+## (world 2) In the Moon Lake: his front crawl (world_frames(), drawn level), turned along his way (radians: the way's
 ## angle times SWIM_TURN, between SWIM_WAY's two ends, > 0 head down); floating at the surface it strokes SWIM_SLOW as
 ## fast, bobbing. A throw in the lake: the air's throw drawing, laid level by SWIM_TILT
 const SWIM_TURN := 0.55
@@ -202,6 +212,9 @@ static var _units := 1.0  # units per atlas pixel
 static var _hips_dy := 0.0  # standing: his hips this far above the centre of his box (units, < 0: above)
 static var _swim: Array = []  # (world 2) the swim cycle's frames (their page: the last of _pages), [] out of the Moon world
 static var _swim_fps := 11.0
+static var _ride: Array = []  # (world 1) his shield ride's frames (their page: the last of _pages), [] in the Moon world
+static var _extra := ""  # the json of the one world's page loaded last in _pages (world_frames()), "": none
+static var _ride_fps := 10.0
 
 var _sprite: Sprite2D
 var _cast: Sprite2D  # his shadow on the hut at home (HOME_CAST)
@@ -243,6 +256,7 @@ var _under: Node2D  # his shadow, drawn under him by a node of his parent
 var _shadow := Vector2(-1, -1)  # where the shadow is (x, ground y), -1: none
 var _shadow_k := 0.0  # 0..1: his height above it (1: on it)
 var _shadow_w := 1.0  # the shadow's width (lying down: longer)
+var _ride_dx := 0.0  # units his ride is drawn ahead of his box (RIDE_FORWARD), his shadow with it
 var _world: World
 var _visible := 1.0
 var _deep := 0.0  # (world 2) how deep under the lake's surface he is drawn (0..1, eased)
@@ -273,31 +287,45 @@ static func frames_data() -> Dictionary:
 static func frames(anim: StringName) -> Array:
 	if anim == &"swim":
 		return _swim
+	if anim == &"ride":
+		return _ride
 	return frames_data().anims[anim].frames
 
 
-## (world 2) His swim cycle loaded (`on`: the Moon world) or let go (its page out of memory: world 1).
-static func swim_frames(on: bool) -> void:
+## The one page of his drawings that only one world uses, loaded last in _pages, the other let go (out of memory: each
+## world's textures are counted against 80 MB, world 2 sits at 79.9): his swim cycle in the Moon world (`moon`), his
+## shield ride on the savanna (the owner, 2026-11-16).
+static func world_frames(moon: bool) -> void:
 	frames_data()
-	var loaded := not _swim.is_empty()
-	if on == loaded:
+	var want := SWIM_FRAMES if moon else RIDE_FRAMES
+	if _extra == want:
 		return
-	if not on:
-		_swim = []
+	if _extra != "":
 		_pages.pop_back()
+		_extra = ""
+	_swim = []
+	_ride = []
+	if not ResourceLoader.exists(want):
 		return
-	var s: Dictionary = (load(SWIM_FRAMES) as JSON).data
+	var s: Dictionary = (load(want) as JSON).data
 	var slot := _pages.size()
 	_pages.append(load(DIR + str(s.page)))
-	_swim_fps = float(s.fps)
+	_extra = want
+	var into: Array = []
 	for f: Dictionary in s.frames:
 		var g := f.duplicate()
 		g.page = slot
-		_swim.append(g)
+		into.append(g)
+	if moon:
+		_swim = into
+		_swim_fps = float(s.fps)
+	else:
+		_ride = into
+		_ride_fps = float(s.fps)
 
 
 func _init() -> void:
-	swim_frames(Worlds.is_moon())
+	world_frames(Worlds.is_moon())
 	_cast = Sprite2D.new()  # (first: drawn under his own picture)
 	_cast.centered = false
 	_cast.region_enabled = true
@@ -452,6 +480,7 @@ func show_state(w: World, p: Vector2, delta: float) -> void:
 	var phase := w.move_phase()  # gameplay's hooks: what he is doing and since when
 	var t := w.phase_time()
 	_shadow_w = 1.0
+	_ride_dx = 0.0
 	match phase:
 		&"home":
 			# he lands at the door, the victory beat (turns to us, fists up), then walks into the
@@ -574,8 +603,17 @@ func show_state(w: World, p: Vector2, delta: float) -> void:
 			if phase == &"float":
 				offset.y += sin(_clock * 2.6) * SWIM_BOB
 		&"crouch":
-			anim = &"crouch"
-			index = mini(int(t * 24.0), frames(anim).size() - 1)
+			if _ride.is_empty() or t < RIDE_IN:
+				anim = &"crouch"
+				index = mini(int(t * 24.0), frames(anim).size() - 1)
+			else:  # on his shield, riding the ground's bumps
+				if _anim != &"ride":
+					_squash = Vector2(1.06, 0.92)  # (the hop onto it)
+				anim = &"ride"
+				index = int((t - RIDE_IN) * _ride_fps) % _ride.size()
+				_ride_dx = RIDE_FORWARD
+				offset.x += _ride_dx
+				_shadow_w = RIDE_SHADOW
 		_:  # on the ground: the mantle after a climb, the landing played out, the blow, the run
 			if _mantle > 0.0:
 				anim = &"climb"
@@ -814,7 +852,7 @@ func _update_shadow(w: World, p: Vector2) -> void:
 		if w.level.kind_at(col, r) == Level.Kind.TOP:
 			var ground := r * Level.TILE + GameArt.FEET_SINK * (1.0 - HOME_LIFT * _lift) - 3.0
 			_shadow = Vector2(p.x, ground)
-			_shadow.x = p.x + _wall_shift + lerpf(SHADOW_SHIFT, _mid + SHADOW_HOME_SHIFT, _home) \
+			_shadow.x = p.x + _wall_shift + _ride_dx + lerpf(SHADOW_SHIFT, _mid + SHADOW_HOME_SHIFT, _home) \
 					+ (_death.x if w.state == World.State.DEAD else 0.0)
 			_shadow_k = clampf(1.0 - (ground - feet) / 360.0, 0.0, 1.0)
 			_cast_room = cast_room(w.level, w.draw_scroll() + p.x, r)
