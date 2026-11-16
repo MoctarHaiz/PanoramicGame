@@ -210,10 +210,10 @@ static var _data := {}
 static var _pages: Array[Texture2D] = []
 static var _units := 1.0  # units per atlas pixel
 static var _hips_dy := 0.0  # standing: his hips this far above the centre of his box (units, < 0: above)
-static var _swim: Array = []  # (world 2) the swim cycle's frames (their page: the last of _pages), [] out of the Moon world
+static var _swim: Array = []  # (world 2) the swim cycle's frames (their page: one of _pages' last), [] out of the Moon world
 static var _swim_fps := 11.0
-static var _ride: Array = []  # (world 1) his shield ride's frames (their page: the last of _pages), [] in the Moon world
-static var _extra := ""  # the json of the one world's page loaded last in _pages (world_frames()), "": none
+static var _ride: Array = []  # (worlds 1 and 2) his shield ride's frames (their page: one of _pages' last)
+static var _extra := PackedStringArray()  # the jsons of the world pages loaded last in _pages (world_frames()), in order
 static var _ride_fps := 10.0
 
 var _sprite: Sprite2D
@@ -292,36 +292,38 @@ static func frames(anim: StringName) -> Array:
 	return frames_data().anims[anim].frames
 
 
-## The one page of his drawings that only one world uses, loaded last in _pages, the other let go (out of memory: each
-## world's textures are counted against 80 MB, world 2 sits at 79.9): his swim cycle in the Moon world (`moon`), his
-## shield ride on the savanna (the owner, 2026-11-16).
+## The pages of his drawings that not every world uses, loaded last in _pages, the others let go (out of memory: each
+## world's textures are counted against 80 MB, world 2 sits at 79.9): his shield ride on the ground (the owner,
+## 2026-11-16, on the savanna; round 22: on the Moon world's islands too, where a swipe down still left him kneeling
+## as the rocks slid by), and his swim cycle in the Moon world (`moon`).
 static func world_frames(moon: bool) -> void:
 	frames_data()
-	var want := SWIM_FRAMES if moon else RIDE_FRAMES
+	var want := PackedStringArray([RIDE_FRAMES, SWIM_FRAMES] if moon else [RIDE_FRAMES])
 	if _extra == want:
 		return
-	if _extra != "":
+	for i in _extra.size():
 		_pages.pop_back()
-		_extra = ""
+	_extra = PackedStringArray()
 	_swim = []
 	_ride = []
-	if not ResourceLoader.exists(want):
-		return
-	var s: Dictionary = (load(want) as JSON).data
-	var slot := _pages.size()
-	_pages.append(load(DIR + str(s.page)))
-	_extra = want
-	var into: Array = []
-	for f: Dictionary in s.frames:
-		var g := f.duplicate()
-		g.page = slot
-		into.append(g)
-	if moon:
-		_swim = into
-		_swim_fps = float(s.fps)
-	else:
-		_ride = into
-		_ride_fps = float(s.fps)
+	for path in want:
+		if not ResourceLoader.exists(path):
+			continue
+		var s: Dictionary = (load(path) as JSON).data
+		var slot := _pages.size()
+		_pages.append(load(DIR + str(s.page)))
+		_extra.append(path)
+		var into: Array = []
+		for f: Dictionary in s.frames:
+			var g := f.duplicate()
+			g.page = slot
+			into.append(g)
+		if path == SWIM_FRAMES:
+			_swim = into
+			_swim_fps = float(s.fps)
+		else:
+			_ride = into
+			_ride_fps = float(s.fps)
 
 
 func _init() -> void:
