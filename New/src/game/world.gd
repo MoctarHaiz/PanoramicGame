@@ -2291,13 +2291,14 @@ func progress() -> float:
 	return clampf(scroll / SCROLL_END, 0.0, 1.0)
 
 
-## New: of the 264 Red Bobs only 248 can be taken alive (tests/probes.gd --probe=bobs, 2026-11-16): 16 hang over
+## New: of the 297 Red Bobs only 281 can be taken alive (tests/probes.gd --probe=bobs, 2026-11-16): 16 hang over
 ## the river after the pillars (row 12, cols 596-628: the drop is fatal). 80 % of all of them asked for
-## nearly all the takeable ones, without a hit: nearly no player's 3 stars. (224 of 240 until round 44 of 2026-11-15
+## nearly all the takeable ones, without a hit: nearly no player's 3 stars. (248 of 264 until the polish pass's round 11
+## strung 33 under the vine, cols 540-632, where he hangs 14 s; 224 of 240 until round 44 of 2026-11-15
 ## added the low routes under the fight arcs, whose count the results showed as "298 / 280"; 181 of 197 until round 12 of 2026-11-15
 ## added the arcs where he meets the bandits he can leap, 79 of 95 until round 10 added the arcs over the pools and
 ## the prizes behind the bandits, tools/level1_bobs.py; 84 of 104 until the level of 2026-11-13.)
-const BOBS_REACHABLE := 248
+const BOBS_REACHABLE := 281
 ## World 2's (the Moon Kingdom, tools/level2.py): 412 of its 426 (tests/probes.gd --probe=bobs --world=2, 2026-11-16: the 14
 ## left are those under the two bridges; 405 of 421 until the low routes and the wider islet; round 24 widened the islet after the first spring: 5
 ## more, all taken alive, tests/probes.gd --probe=bobs --from=222 --to=245), what one run can take: at each of the two bridges with a

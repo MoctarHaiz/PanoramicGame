@@ -8,7 +8,8 @@ Adds to assets/level/level.txt, on empty cells only (run again, it adds nothing)
   wide and 4 rows tall, so a bob within about 2 rows of his middle is his): the bobs say where to jump and pay a
   well-timed one;
 - a prize behind each bandit that waits on the low ground: a short hump of bobs just past its cell, his once it is
-  knocked out (nothing is added where Red Bobs, water or a wall are already there).
+  knocked out (nothing is added where Red Bobs, water or a wall are already there);
+- strings of 3 under the vine from the pinnacles to the river's far bank, taken hanging (the polish pass, round 11).
 
     python3 tools/level1_bobs.py
 """
@@ -139,6 +140,20 @@ for c in range(W):
     if all(at(cc, r) in EMPTY or at(cc, r) == BOB for cc, r in low):
         for cc, r in low:
             added += put(cc, r)
+
+# (the polish pass, round 11: from the pinnacles to the far bank of the river, cols 536-636, he hangs from the vine for
+# 14 s and nothing came his way: the bot's run counted 240 Red Bobs for 20 s) strings of 3 at row 1 under the vine, where
+# his hanging body takes them (the rules hold him at y 0, his box 128 tall; he is drawn under the vine with his head
+# there): over each gap between the pinnacles' tops (row 5, every 9 columns), then on over the river at the same beat
+VINE_ROW = 1
+tops = [c for c in range(500, 640) if at(c, 5) not in EMPTY and all(at(c, r) in EMPTY for r in range(0, 5))]
+GROUND = set(range(1, 4)) | {22, 24, 28} | set(range(37, 40)) | set(range(48, 60))  # (grass tops: Level.kind_of)
+bank = min(c for c in range(tops[-1] + 1, W) if any(at(c, r) in GROUND for r in range(5, 20)))
+c = tops[0] + 3
+while c + 2 < bank - 1:
+    for cc in range(c, c + 3):
+        added += put(cc, VINE_ROW)
+    c += 9
 
 for i, row in zip(grid_rows, cells):
     lines[i] = ",".join(row)

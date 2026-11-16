@@ -112,7 +112,7 @@ func _test_speeds() -> void:
 func _test_level() -> void:
 	var l := Level.load_default()
 	_check(l.ids.size() == Level.COLS * Level.ROWS, "the map is 800 x 20 tiles")
-	_check(l.bobs_total == 264, "264 Red Bobs (found %d)" % l.bobs_total)  # (round 10: arcs over the pools, prizes behind the bandits; round 12: arcs where he meets the bandits he can leap; round 44: a low route under each: tools/level1_bobs.py)
+	_check(l.bobs_total == 297, "297 Red Bobs (found %d)" % l.bobs_total)  # (round 10: arcs over the pools, prizes behind the bandits; round 12: arcs where he meets the bandits he can leap; round 44: a low route under each; the polish pass, round 11: strings under the vine over the pinnacles and the river: tools/level1_bobs.py)
 	_check(l.kind_at(0, 18) == Level.Kind.TOP, "the level starts on grass at row 18")
 	_check(l.kind_at(76, 18) == Level.Kind.WATER, "water at column 76")
 	_check(l.kind_at(33, 8) == Level.Kind.TOP and l.kind_at(33, 12) == Level.Kind.SIDE, "a 10-tile wall at column 33")
