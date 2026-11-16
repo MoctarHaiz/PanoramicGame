@@ -17,6 +17,9 @@ const FRAME_H_FOLK := 1350.0  ## ... at most, to show villagers far under him
 const FOLK_NEAR := 1500.0  ## villagers this far ahead of him are framed
 const FOLK_HIGH := 0.27  ## him this share of the way down then (not 0.3; his target ring clear of the route bar)
 const FOLK_FEET := 40.0  ## the frame's foot this far under their feet
+const BOB_CLEAR := 0.14  ## the share of the screen's height the HUD's top plates take: Red Bobs ahead kept under it ...
+const BOB_PAD := 44.0  ## ... their middles this far under it (him at most 65% of the way down, the land in the frame) ...
+const FRAME_H_BOBS := 1050.0  ## ... the frame this tall at most for them
 const AHEAD := 0.24  ## of the frame's width: how far ahead of him its middle is
 const END_WIN := 2.2
 const END_LOSE := 1.4
@@ -206,6 +209,16 @@ func _place_camera(delta: float) -> void:
 	if high < 0.3 and _cam_placed:  # (the villagers' foot over the frame's, the frame as tall as it is now: the zoom
 		var h := lerpf(_height, want_h, 1.0 - exp(-delta * ZOOM_EASE))  # eases slower than the camera moves)
 		cy = clampf(maxf(land - h * 0.36, folk + FOLK_FEET - h * 0.5), p.y - h * 0.15, p.y + h * (0.5 - high))
+	# Red Bobs ahead over him: the frame rises to show them under the HUD's top plates (the tour: an arc of them ran
+	# under the score's and the route's plates, out of sight)
+	if high >= 0.3 and world.mode == FlightWorld.Mode.FLY:
+		var top := _bobs_over(p, ahead + width * 0.5)
+		if top < INF:  # (the frame grows only when rising is not enough: him low, the land kept in it)
+			want_h = clampf(maxf((p.y - top + BOB_PAD) / (0.65 - BOB_CLEAR), (land - top + BOB_PAD) / (0.95 - BOB_CLEAR)),
+					want_h, maxf(want_h, FRAME_H_BOBS))
+			var h := _height if _cam_placed else want_h
+			var lift := top - BOB_PAD + h * (0.5 - BOB_CLEAR)
+			cy = minf(cy, maxf(lift, maxf(p.y - h * 0.15, land - h * 0.45)))
 	var want := Vector2(ahead, cy)
 	if not _cam_placed or _cam.distance_to(want) > 4000.0:
 		_cam = want
@@ -235,6 +248,16 @@ func _folk_under(p: Vector2) -> float:
 		if s.at.x > p.x - 200.0 and s.at.x < p.x + FOLK_NEAR and s.at.y > p.y:
 			low = maxf(low, s.at.y)
 	return low
+
+
+## The highest of the Red Bobs not yet taken over him, from just behind him to `x1` (the frame's right edge), or INF.
+func _bobs_over(p: Vector2, x1: float) -> float:
+	var top := INF
+	for k in world.bobs.size():
+		var b := world.bobs[k]
+		if b.x > p.x - 60.0 and b.x < x1 and b.y < p.y and world.bob_taken_at[k] < 0.0:
+			top = minf(top, b.y)
+	return top
 
 
 # --- the controls ----------------------------------------------------------------------------------------------------
