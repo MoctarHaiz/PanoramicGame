@@ -1120,6 +1120,20 @@ func _depth_bytes(first_col: int, end_col: int) -> PackedByteArray:
 				run = 0
 			px[(r * n + i) * 4] = run
 			run = mini(run + 1, 15) if soil[at + r + 1] == 1 else 0
+	if _map != null and _map.moon:
+		# (the polish pass, round 7: world 2's steps down to home, the last island, a step and the home ground, each
+		# its own depth under its own top: the island's deep cobbles stood beside the step's shallow earth in a ruled
+		# line down to the bed) in the same body of rock a cell is no deeper than its neighbour's depth and one: the
+		# beds of a lower top run on up into the higher one's foot on a slope, one body, no seam
+		for r in rows:
+			for i in range(1, n):
+				var k := (r * n + i) * 4
+				if s[(i + 1) * span + r + 1] == 1 and s[i * span + r + 1] == 1:
+					px[k] = mini(px[k], px[k - 4] + 1)
+			for i in range(n - 2, -1, -1):
+				var k := (r * n + i) * 4
+				if s[(i + 1) * span + r + 1] == 1 and s[(i + 2) * span + r + 1] == 1:
+					px[k] = mini(px[k], px[k + 4] + 1)
 	for r in rows:
 		var run := 15 if s[r + 1] == 1 else 0  # (left of the map the edge column repeats)
 		for i in n:  # G: solid cells to the left

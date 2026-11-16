@@ -82,6 +82,15 @@ void fragment() {
 	float ledge = step(127.5, cells4.a);  // open below: the underside of a ledge
 	float to_foot = mod(cells4.a, 128.0) * 32.0 + 32.0 - mod(level_pos.y, 32.0);  // units of wall below
 	float depth = cells.r * 32.0 + mod(level_pos.y, 32.0);
+	if (moon > 0.0) {
+		// (the polish pass, round 7) in world 2 the depth runs on across a row from cell to cell (TerrainView's sloped
+		// depth): where a lower top meets a higher one's rock, its beds rise into it on a slope, no ruled seam
+		float fxc = mod(level_pos.x, 32.0) - 16.0;
+		float solid_nb = fxc > 0.0 ? step(0.5, cells.b) : step(0.5, cells.g);
+		ivec2 nb = clamp(cell + ivec2(fxc > 0.0 ? 1 : -1, 0), ivec2(0), textureSize(depth_tex, 0) - 1);
+		float rn = floor(texelFetch(depth_tex, nb, 0).r * 255.0 + 0.5);
+		depth = mix(cells.r, rn, abs(fxc) / 32.0 * solid_nb) * 32.0 + mod(level_pos.y, 32.0);
+	}
 	float fx = mod(level_pos.x, 32.0);
 	float from_left = cells.g * 32.0 + fx;  // units of solid ground to the open air on the left
 	float from_right = cells.b * 32.0 + 32.0 - fx;
@@ -166,6 +175,9 @@ void fragment() {
 	// clods, a paler dry stretch, rain runnels down it), a sandstone ledge breaking out of it now and then,
 	// a few half-buried rocks lit on top with their own shadow under them, darker down to the screen's edge
 	float wide = step(200.0, width) * soil_k * step(560.0, level_pos.y);  // (the main ground band only: not a ledge's edge)
+	// (the polish pass, round 7: world 2's step down to home showed the bank's painted earth in a purple band under its
+	// grey beds) in world 2 only under the main ground's own top
+	wide *= mix(1.0, smoothstep(528.0, 568.0, level_pos.y - depth), moon);
 	vec2 lp = level_pos;
 	float patch_big = noise2(lp * vec2(0.009, 0.02) + 3.0);
 	float patch_mid = noise2(lp * vec2(0.035, 0.06) + 11.0);
