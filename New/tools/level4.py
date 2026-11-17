@@ -60,9 +60,20 @@ DIVE_SLOPE = 0.28  ## ... and after it (he dives 0.31 letting go: PITCH_DOWN)
 BIRD_MEET = 262  ## a vulture drifts 50 u/s once he is 3200 away: it meets him (560 u/s) this far before its place
 BIRD_CLEAR = 152  ## ... in a band its place's spread (30), its wobble (28), the hit (64) and a margin (30) over and under
 BIRD_SPAN = 222  ## ... as wide as its wobble (40), his racer's half length (118) and the hit (64), before and after
+JET_SPAN = 400  ## a jet passes him over this much of his way round where it meets him (it is 312 long, it closes
+JET_CLEAR = 134  ## at 1380 u/s, he slows climbing) ... a band its wobble (24), its body (36), the hit (34), a margin (40)
+CARGO_SPAN = 450  ## the cargo plane (552 long, closing at 800 u/s) ...
+CARGO_CLEAR = 160  ## ... its wobble (24), body (62), the hit, a margin
+HELI_SPAN = 340  ## a helicopter hovering: its sway (60), its body (128 + 48), his half length (118) ...
+HELI_CLEAR = 166  ## ... its bob (34 + 10), body (48), the hit, a margin
+LOW_ROOM = 200  ## a row sent under one keeps this much over the land
+GLIDE_SINK = 0.28  ## with the engine dead he sinks 0.07 a unit of way holding, 0.33 letting go: a glide row falls less
+GLIDE_HOLD = 0.1  ## ... and more than this
 MASTS = [(5000, 320), (7600, 330), (9000, 380), (29200, 300), (33300, 360), (36600, 340), (45000, 320), (49600, 300),
          (60600, 340)]
-FLOCKS = [(5600, -330, 3), (16300, -900, 3), (22700, -1450, 3), (31200, -650, 4), (43200, -500, 3), (46900, -520, 3),
+# (round 32: the flock at 16300 flew at -900, the height of the arc of Red Bobs at 15000 and of the climb from it to the
+# row at 17200: following either flew him into it; now -700, under them)
+FLOCKS = [(5600, -330, 3), (16300, -700, 3), (22700, -1450, 3), (31200, -650, 4), (43200, -500, 3), (46900, -520, 3),
           (55600, -620, 3), (61800, -460, 3)]
 JETS = [
 	# x, y, kind, pair
@@ -128,18 +139,40 @@ def cruise_y(pts, x):
 	return top - 380
 
 
+def meets():
+	"""Where the things that fly meet him, as boxes (x0, x1, top, bottom) a bob must keep out of: a flock's vultures
+	(each drifts BIRD_MEET towards him), a jet (and its pair), the cargo plane, a helicopter."""
+	out = []
+	for fx, fy, n in FLOCKS:
+		xs = [fx + k * 150 - BIRD_MEET for k in range(n)]
+		ys = [fy + (k % 2) * 110 - 50 for k in range(n)]
+		out.append((min(xs) - BIRD_SPAN, max(xs) + BIRD_SPAN, min(ys) - BIRD_CLEAR, max(ys) + BIRD_CLEAR))
+	for jx, jy, _, pair in JETS:
+		out.append((jx - JET_SPAN, jx + (420 if pair else 0) + JET_SPAN, jy - JET_CLEAR,
+				jy + (210 if pair else 0) + JET_CLEAR))
+	for cx, cy in CARGO:
+		out.append((cx - CARGO_SPAN, cx + CARGO_SPAN, cy - CARGO_CLEAR, cy + CARGO_CLEAR))
+	for hx, hy in HELIS:
+		out.append((hx - HELI_SPAN, hx + HELI_SPAN, hy - HELI_CLEAR, hy + HELI_CLEAR))
+	return out
+
+
 def bobs(pts):
 	out = []
+	rows = []  # each call's bobs: [first, end) in out
 	def arc(x, dy, n, gap=115, bow=0.0):  # a line of them by his way (dy: under it, negative: over it), bowed
+		rows.append((len(out), len(out) + n))
 		for k in range(n):
 			u = k / max(1, n - 1)
 			bx = x + k * gap
 			out.append([round(bx), round(cruise_y(pts, bx) + dy - bow * math.sin(u * math.pi))])
 	def low(x, n, over=210, gap=120):  # a row low over the land: a dare
+		rows.append((len(out), len(out) + n))
 		for k in range(n):
 			gx = x + k * gap
 			out.append([round(gx), round(ground_at(pts, gx) - over)])
 	def glide(ap, n=7):  # down the glide path to a runway: the way in
+		rows.append((len(out), len(out) + n))
 		x0, _, ay, _, _ = AIRPORTS[ap]
 		for k in range(n):
 			d = 2300 - k * 300
@@ -174,24 +207,49 @@ def bobs(pts):
 	# mast at 60600: taking them flew him into it) no bob lower than a path he can fly over a mast: MAST_CLEAR over its
 	# top round it, falling away at a slope he can climb before it (CLIMB_SLOPE) and dive after it (DIVE_SLOPE)
 	for b in out:
-		y0 = b[1]
 		for mx, mh in MASTS:
 			dx = b[0] - mx
 			if abs(dx) < 1200:
 				need = ground_at(pts, mx) - mh - MAST_CLEAR + max(0, abs(dx) - MAST_SPAN) * (
 					CLIMB_SLOPE if dx < 0 else DIVE_SLOPE)
 				b[1] = round(min(b[1], need))
-		if b[1] == y0:
-			continue
-		# ... and one lifted so is not lifted into a vulture's way: one met drifts BIRD_MEET towards him; in its band
-		# (BIRD_CLEAR over or under where it meets him) the bob goes over it, the same slopes round it
-		for fx, fy, n in FLOCKS:
-			for k in range(n):
-				cx, cy = fx + k * 150 - BIRD_MEET, fy + (k % 2) * 110 - 50
-				dx = b[0] - cx
-				need = cy - BIRD_CLEAR + max(0, abs(dx) - BIRD_SPAN) * (CLIMB_SLOPE if dx < 0 else DIVE_SLOPE)
-				if abs(dx) < BIRD_SPAN + 200 and need < b[1] < cy + BIRD_CLEAR:
-					b[1] = round(need)
+	# (round 32: a row ran on at the height of the vultures, a jet or the cargo plane it meets: the line led into them)
+	# where each meets him, a box (meets()); a bob he could not leave for over or under it in time, at the slopes he
+	# flies, goes to its nearer side, the whole row the same way (round the box's top, or its bottom when that leaves
+	# LOW_ROOM over the land)
+	for x0, x1, top, bottom in meets():
+		for r0, r1 in rows:
+			row = out[r0:r1]
+			over, under = [], []
+			for b in row:
+				d = max(0, x0 - b[0], b[0] - x1)
+				up = top + d * (CLIMB_SLOPE if b[0] < x0 else DIVE_SLOPE)
+				down = bottom - d * (DIVE_SLOPE if b[0] < x0 else CLIMB_SLOPE)
+				if up < b[1] < down:
+					over.append((b, up))
+					under.append((b, down))
+			if not over:
+				continue
+			can_under = all(y <= ground_at(pts, b[0]) - LOW_ROOM for b, y in under)
+			cost = lambda moves: sum(abs(y - b[1]) for b, y in moves)
+			for b, y in (under if can_under and cost(under) < cost(over) else over):
+				b[1] = round(y)
+	# (round 32: past the engine's death he only glides; the rows there sat 600 to 1000 under any glide from the line
+	# before, out of his reach, and a glider low enough to take the low one met the mast at 60600: he cannot climb)
+	# the bobs past it lie on one glide from the height the line before left him at: as steep as keeps it over every
+	# vulture's box and mast ahead, then GLIDE_SINK down, and along the runway's glide path once it meets it
+	ex = next(x for x, e in EVENTS if e == "engine")
+	sy = max((b for b in out if b[0] < ex), key=lambda b: b[0])[1]
+	tops = [(x1, top) for x0, x1, top, _ in meets() if x1 > ex]
+	tops += [(mx + MAST_SPAN, ground_at(pts, mx) - mh - MAST_CLEAR) for mx, mh in MASTS if mx > ex]
+	slope = min([GLIDE_SINK] + [(top - sy) / (x1 - ex) for x1, top in tops])
+	assert slope >= GLIDE_HOLD, "a glide from the engine's death cannot clear what flies or stands ahead"
+	last = max([x1 for x1, _ in tops] + [ex])
+	x0, _, ay, _, _ = AIRPORTS[-1]
+	for b in out:
+		if b[0] > ex:
+			y = sy + slope * (min(b[0], last) - ex) + GLIDE_SINK * max(0, b[0] - last)
+			b[1] = round(min(y, ay - 62 - (x0 + 380 - b[0]) * GLIDE))
 	return out
 
 
