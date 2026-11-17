@@ -324,8 +324,12 @@ func _start() -> void:
 	if _start_card:
 		var card := _start_card
 		_start_card = null
+		# (the polish pass, round 47: it faded out over 0.3 s, a see-through card over the take-off: now it flies off the
+		# right edge whole and solid, the way he is going, from the touch on; a swell first read as no answer to the
+		# touch, and shrunk small it read as a leftover box)
+		var away := card.size.x - (card.get_meta(&"box", Rect2()) as Rect2).position.x + 40.0
 		var t := card.create_tween()
-		t.tween_property(card, "modulate:a", 0.0, 0.3)
+		t.tween_property(card, "position:x", away, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		t.tween_callback(card.queue_free)
 
 
@@ -360,6 +364,7 @@ func _make_start_card() -> Control:
 		var tw := f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 72).x
 		var cx := minf(v.x * 0.66, v.x - 16.0 - (maxf(tw, 520.0) + 80.0) * 0.5)  # (an iPad: the plate whole on the screen)
 		var box := Rect2(cx - maxf(tw, 520.0) * 0.5 - 40.0, y - 78.0, maxf(tw, 520.0) + 80.0, 408.0)
+		card.set_meta(&"box", box)
 		card.draw_style_box(plate, box)
 		card.draw_string_outline(f, Vector2(cx - tw * 0.5, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 72, 16, FlightHud.INK)
 		card.draw_string(f, Vector2(cx - tw * 0.5, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 72, FlightHud.AMBER)

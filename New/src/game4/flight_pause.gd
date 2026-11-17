@@ -6,6 +6,7 @@ extends Control
 var _resume: JuicyButton
 var _row: HBoxContainer
 var _plate := StyleBoxFlat.new()
+var _shade := 0.0  ## the dark over the sky, darkening in
 
 
 static func open(host: Control, resume: Callable, home: Callable) -> FlightPause:
@@ -39,13 +40,20 @@ static func open(host: Control, resume: Callable, home: Callable) -> FlightPause
 	p.add_child(p._row)
 	p.resized.connect(p._layout)
 	p._layout.call_deferred()
-	p.modulate.a = 0.0
-	p.create_tween().tween_property(p, "modulate:a", 1.0, 0.2)
+	# (the polish pass, round 47: it faded in over 0.2 s, see-through over the sky: now the shade darkens in and the
+	# plate pops up solid round its middle)
+	p.scale = Vector2.ONE * 0.7
+	var t := p.create_tween().set_parallel()
+	t.tween_property(p, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_method(func(x: float) -> void:
+		p._shade = x
+		p.queue_redraw(), 0.0, 0.6, 0.2)
 	return p
 
 
 func _layout() -> void:
 	var v := size
+	pivot_offset = _box().get_center()
 	_resume.size = _resume.get_combined_minimum_size()
 	var box := _box()
 	_resume.position = Vector2(v.x * 0.5 - _resume.size.x * 0.5, box.position.y + 128.0)
@@ -60,7 +68,7 @@ func _box() -> Rect2:
 
 func _draw() -> void:
 	var v := size
-	draw_rect(Rect2(Vector2.ZERO, v), Color(0.02, 0.03, 0.06, 0.6))
+	draw_rect(Rect2(-v, v * 3.0), Color(0.02, 0.03, 0.06, _shade))  # (wide: whole on the screen while it pops)
 	var box := _box()
 	draw_style_box(_plate, box)
 	var f: Font = Ui.font_slant

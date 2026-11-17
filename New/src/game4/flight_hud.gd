@@ -35,7 +35,7 @@ const TYPE_RATE := 46.0  ## letters a second
 const RADIO_LIFE := 5.5  ## seconds a radio line stays
 const RADIO_IN := 0.16  ## it rises in from under the screen's bottom edge
 const RADIO_OUT := 0.22  ## and sinks back out under it, solid all the while (round 46)
-const RADIO_GROW := 2400.0  ## pixels a second its plate grows by to take the next word
+const LEAVE := 0.24  ## seconds the plates take to slide off at the end
 
 var world: FlightWorld
 var view: FlightView
@@ -48,7 +48,7 @@ var _shown_score := 0.0
 var _radio := ""
 var _radio_at := -10.0
 var _radio_x := 0.0
-var _radio_w := 0.0  ## its plate's width, growing as the words come
+var _leave_at := -1.0  ## when leave() was called (-1: playing)
 var _warn_at := Vector2(-1.0, -1.0)  ## the warning plate's place on the screen, eased (y -1: none shown)
 var _pops: Array = []  # [text, at (screen), age, colour, size, big]
 var _plates := StyleBoxFlat.new()
@@ -93,8 +93,12 @@ func _pause_rect() -> Rect2:
 	return Rect2(Vector2(safe.end.x - PAUSE, safe.position.y + TOP - 4.0), Vector2(PAUSE, PAUSE))
 
 
+## The run is over: the top plates slide up off the screen, the radar off its left edge, the radio line sinks out,
+## all solid (the polish pass, round 47: it all faded out over 0.25 s, see-through over the logbook's opening).
 func leave() -> void:
-	create_tween().tween_property(self, "modulate:a", 0.0, 0.25)
+	if _leave_at < 0.0:
+		_leave_at = _clock
+		_radio_at = minf(_radio_at, _clock - (RADIO_LIFE - RADIO_OUT))
 
 
 func to_screen(p: Vector2) -> Vector2:
@@ -193,12 +197,22 @@ func _draw() -> void:
 	if _flash > 0.0:
 		draw_rect(Rect2(Vector2.ZERO, v), Color(1, 1, 1, 0.45 * _flash))
 	_left_rects.clear()
+	var out := 0.0  # (leaving: 0 to 1, eased in)
+	if _leave_at >= 0.0:
+		out = pow(clampf((_clock - _leave_at) / LEAVE, 0.0, 1.0), 2.0)
+		if out >= 1.0 and _clock - _radio_at > RADIO_LIFE:
+			return
+	draw_set_transform(Vector2(0.0, -out * (TOP + FUEL_R * 2.0 + 40.0)), 0.0, Vector2.ONE)
 	_draw_fuel(Vector2(safe.position.x + FUEL_R + 12.0, safe.position.y + TOP + FUEL_R + 6.0))
 	_draw_planes(Vector2(safe.position.x + FUEL_R * 2.0 + 40.0, safe.position.y + TOP + 6.0))
 	_draw_route(safe)
 	_draw_score(safe)
+	draw_set_transform(Vector2(-out * (safe.position.x + FUEL_R * 2.0 + 60.0), 0.0), 0.0, Vector2.ONE)
 	_draw_radar(Vector2(safe.position.x + FUEL_R + 12.0, safe.position.y + TOP + FUEL_R * 2.0 + RADAR_R + 52.0))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_radio(safe)
+	if _leave_at >= 0.0:
+		return  # (the rest, called out in flight, is gone at once)
 	_draw_traffic_edge(safe)
 	_draw_landing(safe)
 	_draw_pops(safe)
@@ -445,12 +459,9 @@ func _draw_radio(safe: Rect2) -> void:
 			break
 	_radio_x = want if age < 0.05 else lerpf(_radio_x, want, minf(1.0, get_process_delta_time() * 8.0))
 	box.position.x = _radio_x
-	var fit := f.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 90.0
-	_radio_w = fit if age < 0.05 else move_toward(_radio_w, fit, get_process_delta_time() * RADIO_GROW)
-	box.size.x = minf(_radio_w, box.size.x)
-	# (a word shows once its plate has grown round it, never sticking out past its end)
-	while f.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 90.0 > _radio_w + 1.0 and shown.rfind(" ") > 0:
-		shown = shown.substr(0, shown.rfind(" "))
+	# (its plate just fits the words shown, a word longer with each: round 47, growing it to the next word showed an
+	# empty tail, read as a bug)
+	box.size.x = minf(f.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 90.0, box.size.x)
 	var rise := 1.0 - clampf(age / RADIO_IN, 0.0, 1.0)
 	var sink := clampf((age - (RADIO_LIFE - RADIO_OUT)) / RADIO_OUT, 0.0, 1.0)
 	var down := maxf(rise * rise, sink * sink) * (v.y - box.position.y + 8.0)

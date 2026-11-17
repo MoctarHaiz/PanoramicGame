@@ -31,6 +31,7 @@ extends Node
 ## (world 3) --coach=2,5 takes frames that many ticks after the new weaver's line at the bottom starts to come or go.
 ## (world 4) --at_x=4100,5000 takes a frame as he passes each x in the level, instead.
 ## (world 4) --radio=0.05,0.6 takes frames that many seconds after each radio line comes, --ended=0.05 after the logbook opens.
+## (world 4) --started=0.05 after his first touch, --paused=0.05 after the pause opens 3 s into the flight.
 
 const LevelPack := preload("res://tests/level_pack.gd")
 ## Screen size (landscape) and safe-area margins (left, top, right, bottom) in device pixels.
@@ -616,9 +617,32 @@ func _tour(vp: SubViewport, device: String) -> void:
 		return
 	# (world 4) instead: frames these seconds after each radio line comes in at the bottom (--radio=0.05,0.6,5.4),
 	# then these after the logbook opens (--ended=0.05,0.15)
-	if (a.has("radio") or a.has("ended")) and Worlds.is_sky():
+	if (a.has("radio") or a.has("ended") or a.has("started") or a.has("paused")) and Worlds.is_sky():
 		var hud: Node = g.hud
 		var k := 0
+		# (--started=0.05,0.1: frames after his first touch sends the start card away)
+		await _wait_for(func() -> bool: return g.phase == &"play", 60.0)
+		var t1 := 0.0
+		var n1 := 0
+		for s: String in String(a.get("started", "")).split(",", false):
+			await _wait(float(s) - t1)
+			t1 = float(s)
+			_draw_now()
+			n1 += 1
+			_save(vp.get_texture().get_image(), device, "start_%02d" % n1)
+		# (--paused=0.05,0.1: 3 s into the flight, the pause opens: frames after it)
+		if a.has("paused"):
+			await _wait(3.0 - t1)
+			g.pause_game()
+			var t2 := 0.0
+			var n2 := 0
+			for s: String in String(a.paused).split(","):
+				await _wait(float(s) - t2)
+				t2 = float(s)
+				_draw_now()
+				n2 += 1
+				_save(vp.get_texture().get_image(), device, "pause_%02d" % n2)
+			g.resume_game()
 		var last := INF  # (each line's age: a frame as it passes each mark, a new line starting the marks over)
 		while a.has("radio") and k < frames and int(g.world.state) < 2:
 			await get_tree().process_frame
