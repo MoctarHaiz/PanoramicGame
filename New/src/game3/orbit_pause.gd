@@ -11,6 +11,7 @@ const CREAM := Color("fff1d6")
 const ROUND := Vector2(88, 88)
 
 var _clock := 0.0
+var _shade := 0.0  ## the shade under it, darkening as it pops up
 var _resume: StarButton
 var _row: HBoxContainer
 var _goal_mask := 0
@@ -49,13 +50,20 @@ static func open(host: Control, resume: Callable, home: Callable, goal_mask := 0
 	p.add_child(p._row)
 	p.resized.connect(p._layout)
 	p._layout.call_deferred()
-	p.modulate.a = 0.0
-	p.create_tween().tween_property(p, "modulate:a", 1.0, 0.2)
+	# (round 50: it faded in over 0.2 s, see-through words and buttons over the frozen run: it pops up from 0.7
+	# whole and solid round the screen's middle, as world 4's, the shade darkening under it)
+	p.scale = Vector2(0.7, 0.7)
+	var t := p.create_tween().set_parallel()
+	t.tween_property(p, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_method(func(a: float) -> void:
+		p._shade = a
+		p.queue_redraw(), 0.0, 0.62, 0.2)
 	return p
 
 
 func _layout() -> void:
 	var v := size
+	pivot_offset = v * 0.5
 	var cx := _middle()
 	_resume.position = Vector2(cx - _resume.size.x * 0.5, v.y * 0.42)
 	_row.size = _row.get_combined_minimum_size()
@@ -74,7 +82,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var v := size
-	draw_rect(Rect2(Vector2.ZERO, v), Color(0.03, 0.02, 0.09, 0.62))
+	draw_rect(Rect2(-v, v * 3.0), Color(0.03, 0.02, 0.09, _shade))  # (wide: still the whole screen while it is scaled)
 	var f: Font = Ui.font_slant
 	var title := TranslationServer.translate("PAUSED")
 	var fs := 72

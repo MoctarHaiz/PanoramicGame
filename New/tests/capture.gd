@@ -619,7 +619,8 @@ func _tour(vp: SubViewport, device: String) -> void:
 		return
 	# (world 4) instead: frames these seconds after each radio line comes in at the bottom (--radio=0.05,0.6,5.4),
 	# then these after the logbook opens (--ended=0.05,0.15)
-	if (a.has("radio") or a.has("ended") or a.has("started") or a.has("paused")) and Worlds.is_sky():
+	# (worlds 3 and 4: --started, --paused, --ended; --radio is world 4's)
+	if (a.has("radio") or a.has("ended") or a.has("started") or a.has("paused")) and (Worlds.is_sky() or Worlds.is_stars()):
 		var hud: Node = g.hud
 		var k := 0
 		# (--started=0.05,0.1: frames after his first touch sends the start card away)

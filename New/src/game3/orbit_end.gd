@@ -27,6 +27,8 @@ const PLINTH := 130.0  ## the radius of the stone he stands on
 var world: OrbitWorld
 var news := {}
 var _clock := 0.0
+const PAGE_RISE := 0.3  ## the page rises from the bottom edge in this long
+const ROW_AT := 0.5  ## its buttons pop up then
 var _won := false
 var _stones := OrbitView.stones_tex()  # (held while the card is up: drawn each frame)
 var _shown := 0.0
@@ -76,12 +78,9 @@ static func open(host: Control, w: OrbitWorld, found: Dictionary, home: Callable
 	row.add_child(go)
 	e.add_child(row)
 	e._row = row
-	row.modulate.a = 0.0
-	var t := row.create_tween()
-	t.tween_interval(0.5)
-	t.tween_property(row, "modulate:a", 1.0, 0.3)
-	e.modulate.a = 0.0
-	e.create_tween().tween_property(e, "modulate:a", 1.0, 0.3)
+	# (round 50: the page and its buttons faded in, see-through over the run's last frame: the page rises solid from
+	# the bottom edge, eased out, never past its place; the buttons pop up from 0.6, as world 4's logbook)
+	row.visible = false
 	Audio.play_sfx(&"panel_open")
 	return e
 
@@ -89,6 +88,11 @@ static func open(host: Control, w: OrbitWorld, found: Dictionary, home: Callable
 func _process(delta: float) -> void:
 	_clock += delta
 	_row.size = _row.get_combined_minimum_size()
+	_row.pivot_offset = _row.size * 0.5
+	if not _row.visible and _clock > ROW_AT:
+		_row.visible = true
+		_row.scale = Vector2(0.6, 0.6)
+		_row.create_tween().tween_property(_row, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var wide := size.x >= WIDE
 	var mid := size.x * 0.41 if wide else size.x * 0.5  # (under the result: the left is his, the right the goals')
 	_hero.visible = wide
@@ -117,7 +121,8 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var v := size
-	draw_rect(Rect2(Vector2.ZERO, v), Color(0.03, 0.02, 0.09, 0.72))
+	draw_rect(Rect2(Vector2.ZERO, v), Color(0.03, 0.02, 0.09, 0.72 * clampf(_clock / PAGE_RISE, 0.0, 1.0)))
+	draw_set_transform(Vector2(0.0, _rise()))
 	# a beadwork band across the top and the bottom
 	for row: float in [12.0, v.y - 12.0]:
 		var n := int(v.x / 22.0)
@@ -226,6 +231,12 @@ func _draw() -> void:
 		else:
 			_text(f, words.substr(0, cut), 22, at + Vector2(0, -4), Color(GOLD, k))
 			_text(f, words.substr(cut + 1), 22, at + Vector2(0, 20), Color(GOLD, k))
+	draw_set_transform(Vector2.ZERO)
+
+
+## How far under its place the page still is (it rises in PAGE_RISE, eased out).
+func _rise() -> float:
+	return pow(1.0 - clampf(_clock / PAGE_RISE, 0.0, 1.0), 3.0) * size.y
 
 
 ## His feet on a wide screen: the left's middle, a stone's top under them.
@@ -240,7 +251,7 @@ func _place_hero() -> void:
 	var k := mini(int(_clock * HERO_FPS), frames.size() - 1) if _won else frames.size() - 1
 	OrbitHero._fit(_hero, frames[k])
 	var breath := 1.0 + 0.012 * sin(_clock * 2.4)
-	_hero.position = _feet()
+	_hero.position = _feet() + Vector2(0.0, _rise())
 	_hero.scale = Vector2(_hero_base, _hero_base * breath)
 	_hero.modulate = Color(1, 1, 1) if _won else Color(0.86, 0.86, 0.95)
 
@@ -397,12 +408,12 @@ func _draw_rank_row(centre: Vector2, room: float) -> void:
 			words = TranslationServer.translate("W3_TO_GO").format([WeaverThreads.at(won) - now])
 		total += 40.0 + Ui.font_strong.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 157.0
 	var k := minf(1.0, room / total)
-	draw_set_transform(centre * (1.0 - k), 0.0, Vector2(k, k))
+	draw_set_transform(centre * (1.0 - k) + Vector2(0.0, _rise()), 0.0, Vector2(k, k))  # (rising with the page)
 	var x0 := centre.x - total * 0.5
 	_draw_rank_chip(Vector2(x0 + chip + 8.0, centre.y))
 	if news.has("string_after"):
 		_draw_thread_line(Vector2(x0 + total, centre.y))
-	draw_set_transform_matrix(Transform2D.IDENTITY)
+	draw_set_transform(Vector2(0.0, _rise()))
 
 
 ## The rank and its three beads, right-aligned at `at` (its baseline's right end).

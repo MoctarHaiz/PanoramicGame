@@ -338,8 +338,11 @@ func _start() -> void:
 		# (the polish pass, round 21: as it faded, its hand still followed him into his first leap and the whole card
 		# shrank and slid up under him: it fades where it stood)
 		card.set_meta(&"fading", true)
+		# (round 50: it faded out over 0.2 s, a see-through card over his first leap: it slides off the right edge
+		# whole, starting fast, as world 4's)
+		var away := card.size.x - float(card.get_meta(&"left", 0.0)) + 40.0
 		var t := card.create_tween()
-		t.tween_property(card, "modulate:a", 0.0, 0.2)  # (gone as the new weaver's line comes in: round 21)
+		t.tween_property(card, "position:x", away, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		t.tween_callback(card.queue_free)
 
 
@@ -372,6 +375,7 @@ func _make_start_card() -> Control:
 		var at: Vector2 = card.get_meta(&"at") if card.has_meta(&"at") else view.hero.get_global_transform_with_canvas().origin
 		if card.has_meta(&"fading") and not card.has_meta(&"at"):
 			card.set_meta(&"at", at)  # (where he stood as it began to fade)
+		hand.visible = not card.has_meta(&"fading")  # (round 50: the card slides away; the hand, left alone mid-screen, goes at once)
 		var lift := smoothstep(0.15, 0.7, swipe)
 		hand.position = at + Vector2(118.0, 30.0 - 170.0 * lift)  # beside him, never over his face
 		hand.modulate.a = smoothstep(0.0, 0.12, swipe) * (1.0 - smoothstep(0.75, 0.95, swipe))
@@ -388,6 +392,7 @@ func _make_start_card() -> Control:
 			cx = (lo + hi) * 0.5
 			y += 26.0  # (and lower: the title clear of the score's disc)
 		var span := 2.0 * minf(cx - lo, hi - cx)
+		card.set_meta(&"left", minf(cx - 560.0, hand.position.x))  # (its leftmost: how far it slides to be gone)
 		# a soft dark pool under the words (they lie over the home stone and the sky)
 		card.draw_texture_rect_region(BeadArt.texture(), Rect2(Vector2(cx - 560.0, y - 150.0), Vector2(1120.0, 720.0)),
 				Rect2(BeadArt.CELL, 0, BeadArt.CELL, BeadArt.CELL), Color(0.03, 0.02, 0.09, 0.55))

@@ -46,6 +46,7 @@ var _goals: Array = []  ## the weaver's three goals (WeaverGoals), and which are
 var goal_mask := 0
 var _goal_check := 0.0
 var _dive_shown := 0.0
+var _leaving := false  ## the run is over: only the top plates, sliding away (leave())
 var _dive_in := false  ## the dive's prompt popping up (or shown), not shrinking away
 var string_base := 0  ## the star-beads on his long thread before this run (Save.string_3)
 var _threads := 1  ## the long thread's patterns won so far (WeaverThreads)
@@ -202,9 +203,12 @@ func pop(text: String, colour: Color, size: int) -> void:
 	_pops.append([text, colour, size, _clock])
 
 
+## The run is over: the top plates slide up off the screen (round 50: it all faded over 0.25 s under the opening
+## page, see-through plates), the rest (the moments, banners, coach line, edges) gone at once.
 func leave() -> void:
+	_leaving = true
 	var t := create_tween()
-	t.tween_property(self, "modulate:a", 0.0, 0.25)
+	t.tween_property(self, "position:y", -(dial_rect.end.y + 60.0), 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 
 
 func _process(delta: float) -> void:
@@ -300,6 +304,8 @@ func _draw() -> void:
 		draw_string_outline(f2, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 8, INK)
 		draw_string(f2, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color("ffb347"))
 	_draw_disc(disc)
+	if _leaving:
+		return
 	# a star lost: the screen's edges pulse red
 	var hit := clampf(1.0 - (_clock - _hit_at) / 0.6, 0.0, 1.0)
 	if hit > 0.0:
