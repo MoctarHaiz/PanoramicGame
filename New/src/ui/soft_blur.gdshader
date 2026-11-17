@@ -11,6 +11,7 @@ shader_type canvas_item;
 // - half a level of dither: the 8-bit screen shows no bands in the smooth gradients.
 // `grey` drains the picture before the duotone; `tame` softens its brightest parts (the sun's bloom).
 
+uniform float spread = 1.05;  // the four outer taps' distance from the middle one, in texels (the pause's third-size picture: less, the same blur on screen)
 uniform float grey : hint_range(0.0, 1.0) = 0.0;
 uniform float tame : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 shadow_tint : source_color = vec4(0.12, 0.05, 0.13, 1.0);
@@ -60,7 +61,7 @@ void fragment() {
 	// (each the average of a block of the screen) leave no step along a slanted edge (blind round 12: "the blurred
 	// background shows blocky low-resolution artefacts")
 	vec2 texel = TEXTURE_PIXEL_SIZE;
-	vec2 d = texel * 1.05;
+	vec2 d = texel * spread;
 	vec2 at[5] = {UV, UV + d, UV - d, UV + vec2(d.x, -d.y), UV + vec2(-d.x, d.y)};
 	vec4 blur = vec4(0.0);
 	for (int i = 0; i < 5; i++) {

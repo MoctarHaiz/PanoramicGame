@@ -764,8 +764,10 @@ func chip(text: String, tone := Tone.CRIMSON, font_size := 38, icon_name := "", 
 ## blur; 3 is 1/8 of the screen, 6 is 1/64). Drawn stretched over the screen through soft_blur.gdshader,
 ## which smooths its texels away (a bicubic resize back up kept each block's step along a slanted edge:
 ## blind round 12, "blocky low-resolution artefacts"). For the panels over the game; taken once, so
-## nothing is copied every frame. Null where nothing is drawn (headless runs).
-func blurred_snapshot(vp: Viewport, halvings := 4) -> Texture2D:
+## nothing is copied every frame. `scale` shrinks it further after the halvings (Lanczos): the pause's
+## 1/2 then 2/3, a third of the screen (polish round 37: 1.3 MB where 1/2 held 3 MB, the blur the same:
+## its shader's `spread` set to match). Null where nothing is drawn (headless runs).
+func blurred_snapshot(vp: Viewport, halvings := 4, scale := 1.0) -> Texture2D:
 	if DisplayServer.get_name() == "headless" or not vp:
 		return null
 	var tex := vp.get_texture()
@@ -775,6 +777,8 @@ func blurred_snapshot(vp: Viewport, halvings := 4) -> Texture2D:
 	for i in halvings:
 		if img.get_width() > 8 and img.get_height() > 8:
 			img.shrink_x2()
+	if scale < 1.0:
+		img.resize(maxi(8, roundi(img.get_width() * scale)), maxi(8, roundi(img.get_height() * scale)), Image.INTERPOLATE_LANCZOS)
 	return ImageTexture.create_from_image(img)
 
 

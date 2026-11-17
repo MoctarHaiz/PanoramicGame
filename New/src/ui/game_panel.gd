@@ -181,8 +181,11 @@ func _snapshot_then_enter(hide: Array) -> void:
 		return
 	# a light blur (1/4, smoothed by its shader; the pause's 1/2: he is seen in it): the scene readable behind the
 	# panel, a little out of focus (round 20: 1/32 smeared it into "a dirty screen"; blind round 13, of 1/8: "blurred
-	# to mud")
-	_picture.texture = Ui.blurred_snapshot(get_viewport(), 1 if _mood == &"" else 2)
+	# to mud"). The pause's picture is taken at a third (1.3 MB, not 3: world 1's texture peak is the pause), its taps
+	# drawn closer (spread 0.41 texel, not 1.05) so the blur on screen stays that of the 1/2 one (polish round 37)
+	var third := _mood == &""
+	_picture.texture = Ui.blurred_snapshot(get_viewport(), 1 if third else 2, 2.0 / 3.0 if third else 1.0)
+	(_picture.material as ShaderMaterial).set_shader_parameter(&"spread", 0.41 if third else 1.05)
 	for n: CanvasItem in _out_of_picture:  # back at once: only the picture leaves them out
 		if is_instance_valid(n):
 			n.visible = true

@@ -57,6 +57,7 @@ var _timeline := []  # every 5 s of the run: [seconds, texture MB, nodes, draw c
 var _phase_wall := {}  # phase -> wall seconds it lasted
 var _first := _First.new()  # processes before every other node: the start of the frame's scripts
 var _all_pictures := PackedStringArray()  # every picture in res://assets
+var _hq := []  # [path, 4/3 with mipmaps else 1]: high-quality VRAM pictures, where this machine has no BPTC (_texture_now)
 var _cached := {}  # picture path -> true once in the resource cache
 var _late_loads := []  # [seconds into the run, path] of pictures first loaded during the run
 var _run_clock := -1.0  # seconds into the run (-1: not in the run)
@@ -115,6 +116,12 @@ func _ready() -> void:
 	add_child(_first)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	_all_pictures = _pictures("res://assets")
+	if not RenderingServer.has_os_feature("bptc"):
+		for path in _all_pictures:
+			var import := ConfigFile.new()
+			if import.load(path + ".import") == OK and int(import.get_value("params", "compress/mode", 0)) == 2 \
+					and import.get_value("params", "compress/high_quality", false):
+				_hq.append([path, 4.0 / 3.0 if import.get_value("params", "mipmaps/generate", false) else 1.0])
 	get_tree().node_added.connect(func(n: Node) -> void:
 		var what: String = n.get_script().resource_path.get_file() if n.get_script() else n.get_class()
 		_added[what] = _added.get(what, 0) + 1
@@ -189,7 +196,7 @@ func _ready() -> void:
 		if t >= next_mark:
 			next_mark += 5.0
 			_note_loads(t)
-			_timeline.append([snappedf(t, 0.1), snappedf((Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) - _own_target) / MB, 0.1),
+			_timeline.append([snappedf(t, 0.1), snappedf(_texture_now() / MB, 0.1),
 					Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
 					_vp.get_render_info(Viewport.RENDER_INFO_TYPE_CANVAS, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)])
 		if not paused and t >= pause_at:
@@ -240,7 +247,7 @@ func _process(_delta: float) -> void:
 	if not DisplayServer.window_can_draw():
 		_undrawn += 1
 		RenderingServer.force_draw(false)
-	var texture := Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) - _own_target
+	var texture := _texture_now()
 	if _last_texture > 0.0 and texture - _last_texture > _jump_mb * MB:
 		var added := _added_before.duplicate()
 		added.merge(_added)
@@ -270,13 +277,26 @@ func _process(_delta: float) -> void:
 			["draw_calls", _vp.get_render_info(Viewport.RENDER_INFO_TYPE_CANVAS, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)],
 			["objects", _vp.get_render_info(Viewport.RENDER_INFO_TYPE_CANVAS, Viewport.RENDER_INFO_OBJECTS_IN_FRAME)],
 			["primitives", _vp.get_render_info(Viewport.RENDER_INFO_TYPE_CANVAS, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)],
-			["texture_mb", (Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) - _own_target) / MB],
+			["texture_mb", _texture_now() / MB],
 			["video_mb", (Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) - _own_target) / MB],
 			["buffer_mb", Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / MB],
 			["ram_mb", Performance.get_monitor(Performance.MEMORY_STATIC) / MB],  # sounds, scripts, pictures' CPU copies (debug builds)
 			["nodes", Performance.get_monitor(Performance.OBJECT_NODE_COUNT)],
 			["orphans", Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)]]:
 		m.get_or_add(pair[0], []).append(float(pair[1]))
+
+
+## The texture memory a phone holds now, in bytes (this tool's render target left out). A machine without
+## BPTC (this Mac's OpenGL) holds a high-quality VRAM picture as RGBA8, 4 bytes a pixel, where a phone holds
+## it as ASTC 4x4, 1 byte: the 3 bytes over are taken off (polish round 37: 3 MB of world 1's "83").
+func _texture_now() -> float:
+	var bytes := Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) - _own_target
+	for h: Array in _hq:
+		if ResourceLoader.has_cached(h[0]):
+			var tex := load(h[0]) as Texture2D  # (from the cache: no load)
+			if tex:
+				bytes -= tex.get_width() * tex.get_height() * 3.0 * float(h[1])
+	return bytes
 
 
 ## Notes the pictures that entered the resource cache since the last call (-1: before the run).
@@ -336,7 +356,7 @@ func _texture_list() -> Array:
 		var bytes := tex.get_width() * tex.get_height() * per_px * mips
 		listed += bytes
 		out.append([snappedf(bytes / MB, 0.01), path.trim_prefix("res://assets/"), "%dx%d" % [tex.get_width(), tex.get_height()]])
-	var total := Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) - _own_target
+	var total := _texture_now()
 	out.append([snappedf((total - listed) / MB, 0.01), "(other)", ""])
 	out.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
 	return out
@@ -377,7 +397,8 @@ func _report(device: String, px: Vector2i, out: String) -> bool:
 	var leaked: int = int(_nodes.get("menu_again", 0) - _nodes.get("menu", 0))
 	var orphans: float = table.get("menu_again", {}).get("orphans_max", 0.0)
 	var checks := [
-		["texture memory %.1f MB (budget %.0f MB at 2556 x 1179)" % [texture_peak, TEXTURE_BUDGET_MB], texture_peak < TEXTURE_BUDGET_MB],
+		["texture memory %.1f MB%s (budget %.0f MB at 2556 x 1179)" % [texture_peak, " on a phone (%d high-quality pictures counted as ASTC: this machine has no BPTC, it holds them as RGBA8)" % _hq.size() if _hq else "",
+				TEXTURE_BUDGET_MB], texture_peak < TEXTURE_BUDGET_MB],
 		["frames of play: worst %.2f ms of the game's own work (scripts + drawing), wall time p99 %.2f ms (budget %.0f ms)" % [
 				own_worst, run.get("work_ms_p99", 0.0), FRAME_BUDGET_MS],
 				table.has("run") and own_worst < FRAME_BUDGET_MS and run.get("work_ms_p99", 99.0) < FRAME_BUDGET_MS],
