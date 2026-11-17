@@ -67,13 +67,15 @@ CARGO_CLEAR = 160  ## ... its wobble (24), body (62), the hit, a margin
 HELI_SPAN = 340  ## a helicopter hovering: its sway (60), its body (128 + 48), his half length (118) ...
 HELI_CLEAR = 166  ## ... its bob (34 + 10), body (48), the hit, a margin
 LOW_ROOM = 200  ## a row sent under one keeps this much over the land
+STORM_EXIT = 270  ## over a storm he leaves it this far over its middle (FlightBot aims at 340, leaves at 270) ...
+STORM_DIVE = 0.28  ## ... diving at most this steeply after it (he dives 0.31 letting go)
 GLIDE_SINK = 0.28  ## with the engine dead he sinks 0.07 a unit of way holding, 0.33 letting go: a glide row falls less
 GLIDE_HOLD = 0.1  ## ... and more than this
 MASTS = [(5000, 320), (7600, 330), (9000, 380), (29200, 300), (33300, 360), (36600, 340), (45000, 320), (49600, 300),
          (60600, 340)]
 # (round 32: the flock at 16300 flew at -900, the height of the arc of Red Bobs at 15000 and of the climb from it to the
 # row at 17200: following either flew him into it; now -700, under them)
-FLOCKS = [(5600, -330, 3), (16300, -700, 3), (22700, -1450, 3), (31200, -650, 4), (43200, -500, 3), (46900, -520, 3),
+FLOCKS = [(5600, -330, 3), (16300, -700, 3), (22500, -1150, 3), (31200, -650, 4), (43200, -500, 3), (46900, -520, 3),
           (55600, -620, 3), (61800, -460, 3)]
 JETS = [
 	# x, y, kind, pair
@@ -185,7 +187,7 @@ def bobs(pts):
 	arc(15000, 0, 7, bow=120)
 	arc(17200, -40, 6, bow=-90)
 	arc(19000, 0, 6, bow=110)
-	arc(22300, 20, 6, bow=-90)
+	arc(21900, 20, 6, bow=-90)
 	glide(2)
 	arc(28000, 0, 7, bow=120)
 	arc(30300, 160, 6, bow=-80)
@@ -213,6 +215,17 @@ def bobs(pts):
 				need = ground_at(pts, mx) - mh - MAST_CLEAR + max(0, abs(dx) - MAST_SPAN) * (
 					CLIMB_SLOPE if dx < 0 else DIVE_SLOPE)
 				b[1] = round(min(b[1], need))
+	# (the polish pass, round 40: past the storm at 20800, too near the land to pass under, he leaves it over its top;
+	# the row after it and the glide's first bobs lay 300 to 500 under any dive from there, out of reach, and the
+	# vultures at 22700 stood across that dive: every run took a strike there, or overflew the runway) past a storm he
+	# can only leave over its top, no bob lies lower than a dive from there (STORM_EXIT over it, at STORM_DIVE)
+	for sx, sy, sw in STORMS:
+		if sy + 330 < min(ground_at(pts, x) for x in range(sx - sw // 2, sx + sw // 2, STEP)) - 200:
+			continue  # (he can pass under it)
+		ex, ey = sx + sw // 2, sy - STORM_EXIT
+		for b in out:
+			if b[0] > ex:
+				b[1] = round(min(b[1], ey + (b[0] - ex) * STORM_DIVE))
 	# (round 32: a row ran on at the height of the vultures, a jet or the cargo plane it meets: the line led into them)
 	# where each meets him, a box (meets()); a bob he could not leave for over or under it in time, at the slopes he
 	# flies, goes to its nearer side, the whole row the same way (round the box's top, or its bottom when that leaves
