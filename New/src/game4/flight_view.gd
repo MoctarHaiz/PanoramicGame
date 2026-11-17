@@ -78,8 +78,15 @@ var _boom_age := 10.0
 var _bolt := PackedVector2Array()  # the last bolt's zigzag
 var _bolt_age := 10.0
 var _bolt_storm: FlightWorld.Storm
-var _truck_x := INF  # the fuel truck driving to him (x), its airport
-var _truck_ap := -1
+## (the polish pass, round 28: his racer took off through the fuel truck: it was parked at the runway's far end, under
+## his climb, and drove up to stop just ahead of his nose, where his take-off run starts) a runway's fuel truck comes
+## once he has landed there: from past the screen's left edge, along the land, up behind him (its middle TRUCK_BEHIND
+## units behind his: a gap behind his tail), never past him; it stays where it served him when he leaves. (Not parked
+## ahead: he takes off from anywhere past his touchdown; nor before the runway: the approach lights, his way in.)
+var _trucks := {}  # airport -> its fuel truck's x, once he has landed there
+const TRUCK_ENTER := 260.0  ## units past the view's left edge it sets off from
+const TRUCK_BEHIND := 255.0
+const TRUCK_SPEED := 520.0  ## units a second
 var _far_seeds: Array = []
 var _cloud_seeds: Array = []
 var _front_seeds: Array = []
@@ -730,11 +737,12 @@ func _draw_airport(ci: CanvasItem, i: int, a: FlightWorld.Airport) -> void:
 			_piece(ci, &"village", Vector2(a.x0 + len * 0.86, by), 0.8)
 			_bunting(ci, a.x0 + len * 0.3, a.x0 + len * 0.42, by)
 			_windsock(ci, Vector2(a.x1 - 120.0, by))
-	# the fuel truck: parked by the hangar, it drives to him while he rolls
-	if i == _truck_ap and _truck_x < INF:
-		_piece(ci, &"truck", Vector2(_truck_x, by), 0.55, Vector2(0.5, 1.0), 0.0, _truck_x > world.pos.x)
-	elif i > 0:
+	# the fuel truck: behind him once he has landed (_drive_truck); home's by the village, past his stop
+	if i == world.airports.size() - 1:
 		_piece(ci, &"truck", Vector2(a.x0 + len * 0.9, by), 0.55)
+	elif _trucks.has(i):
+		var tx: float = _trucks[i]
+		_piece(ci, &"truck", Vector2(tx, world.ground_y(tx) - 2.0), 0.55)
 	_runway(ci, i, a)
 
 
@@ -878,19 +886,14 @@ func _bunting(ci: CanvasItem, x0: float, x1: float, y: float) -> void:
 		ci.draw_line(p0, p1, INK, 2.5)
 
 
-## The fuel truck: while he rolls after a landing, it drives from the hangar side to him.
+## The fuel truck: while he rolls after a landing, it drives in from the left and up behind him (never past him).
 func _drive_truck(delta: float) -> void:
-	if world.mode == FlightWorld.Mode.ROLL and not world.departing and world.rolling_on > 0 \
-			and world.rolling_on < world.airports.size() - 1:
-		var a := world.airports[world.rolling_on]
-		if _truck_ap != world.rolling_on:
-			_truck_ap = world.rolling_on
-			_truck_x = a.x0 + (a.x1 - a.x0) * 0.9
-		var want := world.pos.x + 230.0
-		_truck_x = move_toward(_truck_x, want, 380.0 * delta)
-	elif world.mode != FlightWorld.Mode.ROLL:
-		_truck_ap = -1
-		_truck_x = INF
+	var i := world.rolling_on
+	if world.mode == FlightWorld.Mode.ROLL and not world.departing and i > 0 and i < world.airports.size() - 1:
+		if not _trucks.has(i):
+			_trucks[i] = minf(view_rect.position.x - TRUCK_ENTER, world.pos.x - TRUCK_BEHIND)
+		var x: float = _trucks[i]
+		_trucks[i] = move_toward(x, maxf(world.pos.x - TRUCK_BEHIND, x), TRUCK_SPEED * delta)
 
 
 # --- the air ---------------------------------------------------------------------------------------------------------
