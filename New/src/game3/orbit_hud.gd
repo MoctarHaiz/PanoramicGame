@@ -46,6 +46,7 @@ var _goals: Array = []  ## the weaver's three goals (WeaverGoals), and which are
 var goal_mask := 0
 var _goal_check := 0.0
 var _dive_shown := 0.0
+var _dive_in := false  ## the dive's prompt popping up (or shown), not shrinking away
 var string_base := 0  ## the star-beads on his long thread before this run (Save.string_3)
 var _threads := 1  ## the long thread's patterns won so far (WeaverThreads)
 var _banners: Array = []  # goals met, waiting their turn: [text, the time it showed (-1 while waiting)]
@@ -64,6 +65,7 @@ const POP_LIFE := 1.6  ## a moment's line lasts this long ...
 const POP_RISE := 30.0  ## ... rising this fast (px a second) (slower high on the screen, they sat on the stones)
 const POP_CAP := 0.85  ## a line's capitals stand this share of its size over its foot (its pop-in's swell too) ...
 const POP_FOOT := 0.22  ## ... and its tails hang this share under it
+const POP_OUT := 0.12  ## ... and at its end shrinks away whole and solid in this long (polish round 49: it faded over 0.4 s)
 var _hit_at := -10.0
 var _wove_at := -10.0
 var _chip := 0  ## the streak's xN shown by the score
@@ -228,7 +230,8 @@ func _process(delta: float) -> void:
 		pop(tr("W3_PAST_BEST"), Color("dffcf8"), 40)
 	# out of every stone's pull, falling into the night: the dive, his way back, said beside him
 	var drifting := world.in_air() and not world.diving and world.void_time > 0.2 and world.state == OrbitWorld.State.RUNNING
-	_dive_shown = move_toward(_dive_shown, 1.0 if drifting else 0.0, delta * (7.0 if drifting else 4.0))
+	_dive_in = drifting
+	_dive_shown = move_toward(_dive_shown, 1.0 if drifting else 0.0, delta * (1.0 / COACH_IN if drifting else 1.0 / COACH_OUT))
 	# the streak's fuse: its last three seconds tick
 	if world.streak > 0 and world.state == OrbitWorld.State.RUNNING:
 		var sec := ceili(world.fuse)
@@ -271,7 +274,10 @@ func _draw() -> void:
 		var t := "x%d" % _fuse_out_n
 		var tw2 := f2.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
 		var box := Rect2(disc.x - DISC - tw2 - 30.0, disc.y - 25.0 + 90.0 * gone * gone, tw2 + 44.0, 50.0)
-		var a := 1.0 - gone * gone
+		# (polish round 49: it fell away fading, a see-through red pill: now it falls solid, shrinking as it goes)
+		var a := 1.0
+		var fall := 1.0 - 0.6 * gone * gone
+		draw_set_transform(box.get_center() * (1.0 - fall), 0.0, Vector2(fall, fall))
 		_chip_box.border_color = Color(DANGER_TEXT, a)
 		_chip_box.bg_color = Color(INK, 0.9 * a)
 		draw_style_box(_chip_box, box)
@@ -279,6 +285,7 @@ func _draw() -> void:
 		draw_string_outline(f2, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, 8, Color(INK, a))
 		draw_string(f2, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(0.6, 0.56, 0.68, a))
 		draw_line(Vector2(at.x - 4.0, at.y - 10.0), Vector2(at.x + tw2 + 4.0, at.y - 18.0), Color(DANGER_TEXT, a), 5.0, true)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if _chip >= 2:  # (in its own amber pill, tucked under the disc's left: "the x2 floats loose")
 		var t := "x%d" % _chip
 		var pop3 := 1.0 + 0.35 * exp(-(_clock - _chip_at) * 7.0)
@@ -367,8 +374,13 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# the dive's prompt: chevrons sliding down beside him and its words
 	if _dive_shown > 0.01:
-		var a := _dive_shown
+		# (polish round 49: it faded in and out, see-through words over the night: now it pops up from half its size,
+		# a little past full, and shrinks away whole, as the coach line)
+		var a := 1.0
 		var at := hero_at + Vector2(150.0, -40.0)
+		var sc := lerpf(0.5, 1.0, _dive_shown) + 0.1 * sin(_dive_shown * PI) if _dive_in else lerpf(0.3, 1.0, _dive_shown)
+		var mid := at + Vector2(0.0, 60.0)
+		draw_set_transform(mid * (1.0 - sc), 0.0, Vector2(sc, sc))
 		for j in 3:
 			var slide := fmod(_clock * 2.2 + j / 3.0, 1.0)
 			var p := at + Vector2(0.0, -30.0 + slide * 90.0)
@@ -383,6 +395,7 @@ func _draw() -> void:
 		tp.x = clampf(tp.x, 20.0, get_rect().size.x - tw - 20.0)
 		draw_string_outline(f3, tp, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 14, Color(INK, a))
 		draw_string(f3, tp, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color(CREAM, a))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# the moments, line under line, each line's step from its own height, one moment at a time (pop())
 	if _pops.is_empty():
 		_pop_y = 0.7 if hero_y < 0.5 else 0.2
@@ -405,12 +418,14 @@ func _draw() -> void:
 		last = float(p[2])
 		var age := _clock - float(p[3])
 		var k := clampf(age / 0.18, 0.0, 1.0)
-		var a := clampf((POP_LIFE - age) / 0.4, 0.0, 1.0)
-		var size := int(float(p[2]) * (0.6 + 0.4 * k + 0.12 * sin(k * PI)))
+		var out := clampf((age - (POP_LIFE - POP_OUT)) / POP_OUT, 0.0, 1.0)
+		var shrink := 1.0 - 0.55 * out * out  # (round its middle: no see-through stage, as the coach line: round 45)
+		var a := 1.0
+		var size := int(float(p[2]) * (0.6 + 0.4 * k + 0.12 * sin(k * PI)) * shrink)
 		var f: Font = Ui.font_slant
 		var w := f.get_string_size(str(p[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		var at := Vector2(clampf(get_rect().size.x * 0.5 - w * 0.5, 20.0, maxf(20.0, get_rect().size.x - w - 20.0)),
-				y - age * rise)
+				y - age * rise - float(p[2]) * 0.4 * (1.0 - shrink))
 		var top := at.y - float(p[2]) * POP_CAP
 		for b in blocks:
 			if at.x < b.end.x and at.x + w > b.position.x:

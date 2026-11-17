@@ -29,6 +29,8 @@ extends Node
 ## tour (worlds 3 and 4): a whole bot run, a frame every --every seconds (3), --frames at most (60).
 ## (world 3) --banner=0.05,2.5 takes frames that many seconds after each goal's banner shows, instead.
 ## (world 3) --coach=2,5 takes frames that many ticks after the new weaver's line at the bottom starts to come or go.
+## (world 3) --leaving=0.3,0.1 (before a moment's line ends), --fuseout=0.2,0.5 (after the fuse burns out), --dive=0.3,0.7
+## (as the dive's prompt passes those shares of shown, coming and going): pop_NN, fuse_NN, divein_NN, diveout_NN.
 ## (world 4) --at_x=4100,5000 takes a frame as he passes each x in the level, instead.
 ## (world 4) --radio=0.05,0.6 takes frames that many seconds after each radio line comes, --ended=0.05 after the logbook opens.
 ## (world 4) --started=0.05 after his first touch, --paused=0.05 after the pause opens 3 s into the flight.
@@ -717,6 +719,52 @@ func _tour(vp: SubViewport, device: String) -> void:
 					k += 1
 					_save(vp.get_texture().get_image(), device, "tour_%02d" % k)
 		print("coach line: gone %d, between %d, shown %d frames, %d turns" % (ticks + [turns]))
+		return
+	# (world 3) instead, in one run: frames these seconds before a moment's line ends (--leaving=0.3,0.1 -> pop_NN), these
+	# seconds after the streak's fuse burns out (--fuseout=0.2,0.5 -> fuse_NN), and as the dive's prompt passes these
+	# shares of shown, coming (--dive=0.3,0.7 -> divein_NN) and going (diveout_NN)
+	if (a.has("leaving") or a.has("fuseout") or a.has("dive")) and Worlds.is_stars():
+		var hud: Node = g.hud
+		var marks_l: Array = Array(String(a.get("leaving", "")).split(",", false)).map(func(s: String) -> float: return float(s))
+		var marks_f: Array = Array(String(a.get("fuseout", "")).split(",", false)).map(func(s: String) -> float: return float(s))
+		var marks_d: Array = Array(String(a.get("dive", "")).split(",", false)).map(func(s: String) -> float: return float(s))
+		var n := {"pop": 0, "fuse": 0, "divein": 0, "diveout": 0}
+		var left := INF  # the oldest line's time left (last tick)
+		var born := -1.0
+		var burnt := INF  # seconds since the fuse burnt out (last tick)
+		var dive := 0.0
+		while int(g.world.state) < 2 and n.pop + n.fuse + n.divein + n.diveout < frames:
+			await get_tree().process_frame
+			var clock := float(hud._clock)
+			var shots: Array[String] = []
+			if not hud._pops.is_empty():
+				var b := float(hud._pops[0][3])
+				var now := OrbitHud.POP_LIFE - (clock - b)
+				if b == born:
+					for m: float in marks_l:
+						if left > m and now <= m:
+							shots.append("pop")
+				born = b
+				left = now
+			else:
+				born = -1.0
+			var since := clock - float(hud._fuse_out_at)
+			for m: float in marks_f:
+				if burnt < m and since >= m:
+					shots.append("fuse")
+			burnt = since
+			var d := float(hud._dive_shown)
+			for m: float in marks_d:
+				if dive < m and d >= m:
+					shots.append("divein")
+				elif dive > m and d <= m:
+					shots.append("diveout")
+			dive = d
+			for kind: String in shots:
+				n[kind] += 1
+				_draw_now()
+				_save(vp.get_texture().get_image(), device, "%s_%02d" % [kind, n[kind]])
+		print("leaving shots: %s" % n)
 		return
 	# (world 3) instead: frames these seconds after a moment's line comes while an older one still shows (--pushed=0.03,0.1)
 	var at_push: String = a.get("pushed", "")
