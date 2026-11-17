@@ -414,6 +414,15 @@ static func counter_pop(parent: Node, at: Vector2) -> void:
 	Confetti.make(parent, at).sparkle(7, SPARKS, Vector2(160, 380), 0.85, Vector2(0.35, 0.6))
 
 
+## A Red Bob landing on the HUD counter's gem (`r`: its radius): a thin warm ring opens from its rim and a few sparks
+## fly off its edge; no light over the gem. (Polish round 33: counter_pop's white glow and ring, added over the gem
+## once per Red Bob, stacked when a string of them landed and washed the gem to a white disc over the ×N badge, in
+## one frame of four in a run.)
+static func counter_land(parent: Node, at: Vector2, r: float) -> void:
+	ring(parent, at, r * 1.02, r * 1.75, 0.28, Color(1, 0.78, 0.4, 0.7), 5.0)
+	Confetti.make(parent, at).sparkle(3, SPARKS, Vector2(150, 300), 0.6, Vector2(0.25, 0.45), r)
+
+
 ## A bandit strikes him: the painted burst at the contact, blown the way he is pushed (`push`: -1 left, 1 right),
 ## a short white light under it. (Round 15: it was the last blow of the older kit: additive rays, shards of light and
 ## five gold stars over a painted fight.)

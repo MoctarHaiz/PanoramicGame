@@ -40,6 +40,11 @@ var _pause: JuicyButton
 var _shown_bobs := -1
 var _shown_lives := -1
 var _in_flight := 0  # Red Bobs on their way to the counter (counted when they land)
+## The counter lights up at most once in LIGHT_GAP seconds, taking or landing (polish round 33: a string of Red Bobs
+## lit it once each and the added lights stacked: a white disc over the gem, a halo over the sky)
+const LIGHT_GAP := 0.14
+var _taken_lit := -1.0
+var _landed_lit := -1.0
 var _fx: Node2D  # effects (the Fx kit is sized for a 1280-tall design: drawn at half size)
 var _clock := 0.0
 var _lives_box: Control
@@ -238,7 +243,9 @@ func refresh() -> void:
 		if bumped:
 			_bump(_bob_icon, 1.4)
 			_bump(_number, 1.3)
-			_glow_at(_count_box.get_global_rect(), Color(1, 0.85, 0.45, 0.6), 1.3, true)  # behind: the gem stays crisp
+			if _clock - _taken_lit >= LIGHT_GAP:
+				_taken_lit = _clock
+				_glow_at(_count_box.get_global_rect(), Color(1, 0.85, 0.45, 0.6), 1.3, true)  # behind: the gem stays crisp
 	if world.lives != _shown_lives:
 		if _shown_lives > world.lives:
 			for i in range(maxi(world.lives, 0), mini(_shown_lives, _hearts.size())):
@@ -454,7 +461,9 @@ func bob_launched() -> void:
 
 func bob_arrived() -> void:
 	_in_flight = maxi(_in_flight - 1, 0)
-	Fx.counter_pop(_fx, bob_target() * 2.0)
+	if _clock - _landed_lit >= LIGHT_GAP:
+		_landed_lit = _clock
+		Fx.counter_land(_fx, bob_target() * 2.0, _bob_icon.size.x)  # its radius at Fx's half size
 
 
 ## The Red Bob counter's rect on screen (the combo badge pins itself to its corner).
