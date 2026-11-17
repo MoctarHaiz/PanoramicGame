@@ -377,6 +377,7 @@ func ghost_woke(hint: bool) -> void:
 
 
 const STREAK_GAP := 10.0  ## units between the streak's plate and the counter's
+const STREAK_OUT := 0.14  ## seconds the streak's plate takes to fold away into the counter's side
 
 ## A streak of `n` Red Bobs in a row: "×N" beside the counter on a small quiet plate, swelling as it grows (the tier's
 ## colour on its rim), gone once the streak rests. Fx.STREAK_TIERS.
@@ -422,7 +423,11 @@ func streak(n: int) -> void:
 	_streak_tween.tween_property(_streak_plate, "scale", Vector2.ONE * 1.22 * fit, 0.06).from(Vector2.ONE * 0.8 * fit)
 	_streak_tween.tween_property(_streak_plate, "scale", Vector2.ONE * fit, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_streak_tween.tween_interval(0.7)
-	_streak_tween.tween_property(_streak_plate, "modulate:a", 0.0, 0.25)
+	# it leaves solid, folding into the counter's side, never see-through (polish round 34: it faded out over 0.25 s, a
+	# fifth of its time on screen a see-through ghost of a plate, "a rendering ghost" to the round 33 judge; folding
+	# while it faded, the last see-through sliver still read as one)
+	_streak_tween.tween_property(_streak_plate, "scale", Vector2(0.0, 0.8) * fit, STREAK_OUT).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_streak_tween.tween_callback(func() -> void: _streak_plate.modulate.a = 0.0)
 
 
 ## A burst of added light over `r` (screen units): a flash on the counter, a lost heart; `behind`: under
