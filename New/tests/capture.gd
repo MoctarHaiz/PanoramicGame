@@ -581,6 +581,18 @@ func _tour(vp: SubViewport, device: String) -> void:
 	await get_tree().process_frame
 	var g: Node = Nav.current
 	g.autopilot = OrbitBot.new(7) if Worlds.is_stars() else FlightBot.new(7)
+	if a.has("after") and Worlds.is_sky():  # (world 4) instead: frames these seconds after each take-off (--after=0.5,1.2)
+		var k := 0
+		while k < frames:
+			await g.world.took_off
+			var t0 := 0.0
+			for s: String in a.after.split(","):
+				await _wait(float(s) - t0)
+				t0 = float(s)
+				_draw_now()
+				k += 1
+				_save(vp.get_texture().get_image(), device, "tour_%02d" % k)
+		return
 	for n in frames:
 		await _wait(every)
 		_draw_now()

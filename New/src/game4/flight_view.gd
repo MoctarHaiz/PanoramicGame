@@ -693,6 +693,12 @@ func _draw_airport(ci: CanvasItem, i: int, a: FlightWorld.Airport) -> void:
 	var y := a.y
 	var len := a.x1 - a.x0
 	var by := y - 2.0  # the buildings' feet (behind the runway)
+	# (the polish pass, round 26: his racer took off through the radar masts. Their lattice is the masts' in the hills,
+	# the red and white ones that bring him down, and he flew through it unharmed: the city's stood where he lifts off,
+	# the air base's at its runway's end, under his climb. A take-off can start anywhere past the touchdown (a press
+	# 0.45 s after it), so no place on a runway he leaves is clear of his climb: the radars stand only at the start's
+	# strip (behind him) and at home (he rolls past it to his stop); the plateau's dish, under his climb past the hangar,
+	# stands before it, where he rolls)
 	match a.kind:
 		&"strip":
 			_radar(ci, Vector2(a.x0 - 10.0, by), 0.6)
@@ -702,19 +708,17 @@ func _draw_airport(ci: CanvasItem, i: int, a: FlightWorld.Airport) -> void:
 		&"city":
 			_piece(ci, &"hangar", Vector2(a.x0 + len * 0.25, by), 0.75)
 			_piece(ci, &"tower", Vector2(a.x0 + len * 0.55, by), 0.9)
-			_radar(ci, Vector2(a.x0 + len * 0.8, by), 0.75)
 			_windsock(ci, Vector2(a.x0 + len * 0.95, by))
 		&"plateau":
 			_piece(ci, &"hangar", Vector2(a.x0 + len * 0.6, by), 0.55)
-			_piece(ci, &"dish", Vector2(a.x0 + len * 0.86, by), 0.55)
-			_windsock(ci, Vector2(a.x0 + len * 0.4, by))
+			_piece(ci, &"dish", Vector2(a.x0 + len * 0.46, by), 0.55)
+			_windsock(ci, Vector2(a.x0 + len * 0.34, by))
 		&"base":
 			_piece(ci, &"hangar", Vector2(a.x0 + len * 0.2, by), 0.75)
 			_piece(ci, &"hangar", Vector2(a.x0 + len * 0.42, by), 0.75)
 			_parked_jet(ci, a.x0 + len * 0.2 + 30.0, by, 0.46)  # each in front of its hangar's door
 			_parked_jet(ci, a.x0 + len * 0.42 + 30.0, by, 0.46)
 			_piece(ci, &"tower", Vector2(a.x0 + len * 0.84, by), 0.8)
-			_radar(ci, Vector2(a.x0 + len * 0.96, by), 0.8)
 		&"field":
 			_piece(ci, &"hangar", Vector2(a.x0 + len * 0.6, by), 0.65)
 			_piece(ci, &"dish", Vector2(a.x0 + len * 0.82, by), 0.5)
