@@ -28,6 +28,7 @@ extends Node
 ## camp (a camp fire flaring up as he runs past it) and continue (caught past it: the panel's CONTINUE), 2026-11-15.
 ## tour (worlds 3 and 4): a whole bot run, a frame every --every seconds (3), --frames at most (60).
 ## (world 3) --banner=0.05,2.5 takes frames that many seconds after each goal's banner shows, instead.
+## (world 3) --coach=2,5 takes frames that many ticks after the new weaver's line at the bottom starts to come or go.
 ## (world 4) --at_x=4100,5000 takes a frame as he passes each x in the level, instead.
 
 const LevelPack := preload("res://tests/level_pack.gd")
@@ -630,6 +631,37 @@ func _tour(vp: SubViewport, device: String) -> void:
 				k += 1
 				_save(vp.get_texture().get_image(), device, "tour_%02d" % k)
 			await _wait_for(func() -> bool: return hud._banners.is_empty() or hud._banners[0] != shown, 10.0)
+		return
+	# (world 3) instead: frames that many ticks after the new weaver's line at the bottom starts to come or go
+	# (--coach=2,5), and how often it is between shown and gone, in the log
+	if a.has("coach") and Worlds.is_stars():
+		var hud: Node = g.hud
+		var after: Array = []
+		for s: String in String(a.coach).split(","):
+			after.append(int(s))
+		var k := 0
+		var ticks := [0, 0, 0]  # gone, between, shown
+		var turns := 0
+		var last := 0.0
+		var going := 0  # 1 coming, -1 going, 0 still
+		var since := -1
+		while int(g.world.state) < 2:
+			await get_tree().process_frame
+			var c := float(hud._coach_shown)
+			ticks[0 if c <= 0.02 else (2 if c >= 0.98 else 1)] += 1
+			var now := signi(roundi((c - last) * 1000.0))
+			last = c
+			if now != 0 and now != going:
+				turns += 1
+				since = 0
+			going = now if now != 0 else (0 if c <= 0.0 or c >= 1.0 else going)
+			if since >= 0:
+				since += 1
+				if since in after and k < frames:
+					_draw_now()
+					k += 1
+					_save(vp.get_texture().get_image(), device, "tour_%02d" % k)
+		print("coach line: gone %d, between %d, shown %d frames, %d turns" % (ticks + [turns]))
 		return
 	# (world 3) instead: frames these seconds after a moment's line comes while an older one still shows (--pushed=0.03,0.1)
 	var at_push: String = a.get("pushed", "")

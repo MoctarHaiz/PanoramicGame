@@ -80,6 +80,9 @@ var _coach_shown := 0.0
 var _coach_key := ""
 var _coach_rect := Rect2()  ## where the line was drawn (it steps aside for him or a star-eater under it)
 var _coach_hold := 0.0  ## the line stays out of his way till then (round 18)
+var _coach_in := false  ## popping up (or shown), not shrinking away
+const COACH_IN := 0.18  ## seconds it takes to pop up, a little past full and back (round 45)
+const COACH_OUT := 0.12  ## to shrink away
 var dial_rect := Rect2()  ## where the sky dial and its lights are (the world's own words keep off it)
 var _lives_box := StyleBoxFlat.new()
 
@@ -235,7 +238,8 @@ func _process(delta: float) -> void:
 	var key := _coach_line()
 	if key != "":
 		_coach_key = key
-	_coach_shown = move_toward(_coach_shown, 1.0 if key != "" else 0.0, delta * (8.0 if key != "" else 9.0))
+	_coach_in = key != ""
+	_coach_shown = move_toward(_coach_shown, 1.0 if _coach_in else 0.0, delta * (1.0 / COACH_IN if _coach_in else 1.0 / COACH_OUT))
 	var i := 0
 	while i < _pops.size():
 		if _clock - float(_pops[i][3]) > POP_LIFE:
@@ -331,26 +335,33 @@ func _draw() -> void:
 			draw_string_outline(fb, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, 10, Color(INK, drop))
 			draw_string(fb, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(Color("dffcf8"), drop))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	# the new weaver's line
+	# the new weaver's line (the polish pass, round 45: it faded in and out as it slid 20 px, and it comes and goes
+	# often (out of his way, under a goal's banner): a run filmed at every frame caught it see-through in one frame of
+	# seven it showed, its words a ghost over the stars. It pops up and shrinks away whole and solid, never see-
+	# through: a HUD piece leaves by moving or being replaced, never through a faded stage (rounds 34, 36, 42).)
 	if _coach_shown > 0.01 and _coach_key != "":
-		var a := _coach_shown
 		var fc: Font = Ui.font_slant
 		var text := tr(_coach_key)
 		if _coach_key == "W3_COACH_5":
 			text = text.format([maxi(world.streak + 1, 2)])
 		var tw := fc.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
-		var box := Rect2(get_rect().size.x * 0.5 - (tw + 84.0) * 0.5, safe.end.y - 74.0 + 20.0 * (1.0 - a), tw + 84.0, 54.0)
-		_coach_rect = Rect2(box.position.x, safe.end.y - 74.0, box.size.x, box.size.y)  # (where it rests: see _coach_line)
-		_coach_box.bg_color = Color(INK, 0.86 * a)
-		_coach_box.border_color = Color(0.86, 0.92, 1.0, 0.7 * a)
+		var box := Rect2(get_rect().size.x * 0.5 - (tw + 84.0) * 0.5, safe.end.y - 74.0, tw + 84.0, 54.0)
+		_coach_rect = box  # (where it rests: see _coach_line)
+		var u := _coach_shown
+		# (whole, scaled round its middle as the goal banners: folded flat, its words squashed or gone, it read as a
+		# glitch too) it pops up out of half its size a little past full, and shrinks to a third as it goes
+		var k := (0.5 + 0.5 * (1.0 + 2.2 * pow(u - 1.0, 3.0) + 1.2 * pow(u - 1.0, 2.0))) if _coach_in else 0.3 + 0.7 * u * u
+		draw_set_transform(box.get_center() * (1.0 - k), 0.0, Vector2(k, k))
+		_coach_box.bg_color = Color(INK, 0.86)
+		_coach_box.border_color = Color(0.86, 0.92, 1.0, 0.7)
 		draw_style_box(_coach_box, box)
 		var b := box.position + Vector2(32.0, 27.0)
 		for j in 3:  # three beads in a ring: a loop
-			BeadArt.bead(self, b + Vector2.from_angle(-PI / 2.0 + TAU * j / 3.0 + _clock * 1.2) * 10.0, 5.5,
-					Color(_bead_tone(j), a))
+			BeadArt.bead(self, b + Vector2.from_angle(-PI / 2.0 + TAU * j / 3.0 + _clock * 1.2) * 10.0, 5.5, _bead_tone(j))
 		var tp := box.position + Vector2(60.0, 38.0)
-		draw_string_outline(fc, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, 8, Color(INK, a))
-		draw_string(fc, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(CREAM, a))
+		draw_string_outline(fc, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, 8, INK)
+		draw_string(fc, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, CREAM)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# the dive's prompt: chevrons sliding down beside him and its words
 	if _dive_shown > 0.01:
 		var a := _dive_shown
