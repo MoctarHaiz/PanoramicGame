@@ -210,6 +210,8 @@ func _place_camera(delta: float) -> void:
 	hud.stage_k = k
 	view.keep_clear = hud.dial_rect
 	view.keep_off = hud.pop_rect
+	view.keep_plates = hud.plates
+	view.keep_disc = hud.dial_disc
 	_sky.position = -(v * 0.06) - Vector2(fposmod(_cam.x * SKY_DRIFT * k, v.x * 0.06), _cam.y * SKY_DRIFT * k * 0.3).clamp(Vector2.ZERO, v * 0.06)
 
 

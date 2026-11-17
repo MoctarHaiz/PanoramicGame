@@ -72,6 +72,8 @@ var _nets: Array = []  # per loop that netted star-beads: [their places, the loo
 var _promise := {}  ## the loop the previewed leap would close: {beads (their indices), ancestors, stone}
 var keep_clear := Rect2()  ## the HUD's sky dial, in the viewport's units (the screen sets it): LOOP! keeps off it
 var keep_off := Rect2()  ## the HUD's moment lines ("Woven! +28"), in the viewport's units (the screen sets it): a loop's "+N" keeps off them
+var keep_plates: Array[Rect2] = []  ## the HUD's top plates, in the viewport's units (the screen sets it): a lost leap's red X stops short of them
+var keep_disc := Vector3()  ## ... and its sky dial's disc (middle x, y; radius z)
 
 
 func setup(w: OrbitWorld) -> void:
@@ -458,11 +460,29 @@ func _draw_front() -> void:
 		if _preview.end == &"void":
 			# into the night: a few red beads fading, a red X where they give out (not the whole lost flight)
 			var m := mini(n, VOID_SHOWN)
+			# (the polish pass, round 48: a leap lost over the top of the frame ran its X half under the lives' tab:
+			# the beads stop where the path would pass under a top plate, the X just short of its edge)
+			var xf := c.get_global_transform_with_canvas()
+			var pad := 22.0 * xf.get_scale().x + 4.0
+			var x := pts[m - 1]  # the X
+			var last := m - 1  # the last bead
 			for i in range(1, m):
+				if _under_plates(xf * pts[i], pad):
+					var a := pts[i - 1]
+					var b := pts[i]
+					for _s in 8:  # (where it goes under: halved down to a pixel or so)
+						var h := a.lerp(b, 0.5)
+						if _under_plates(xf * h, pad):
+							b = h
+						else:
+							a = h
+					x = a
+					last = i - 1
+					break
+			for i in range(1, last + 1):
 				var k := float(i) / float(m)
 				BeadArt.bead(c, pts[i], 8.0 * (1.0 - 0.3 * k) + 2.0, Color(col, 1.0 - k * 0.6))
 			if m > 1:
-				var x := pts[m - 1]
 				for d: Vector2 in [Vector2(1, 1), Vector2(1, -1)]:
 					c.draw_line(x - d * 15.0, x + d * 15.0, Color(NIGHT_INK, 0.9), 13.0, true)
 					c.draw_line(x - d * 15.0, x + d * 15.0, col, 7.0, true)
@@ -608,6 +628,14 @@ func _draw_beads_along(c: CanvasItem, path: PackedVector2Array, gap: float, r: f
 
 
 ## 0 at his middle .. 1 from CLEAR units off it: how much of a thread's bead shows there (his body kept clear).
+## Whether a point on the screen (viewport units) lies under one of the HUD's top plates, grown by `pad`.
+func _under_plates(q: Vector2, pad: float) -> bool:
+	for r: Rect2 in keep_plates:
+		if r.grow(pad).has_point(q):
+			return true
+	return keep_disc.z > 0.0 and q.distance_to(Vector2(keep_disc.x, keep_disc.y)) < keep_disc.z + pad
+
+
 func _clearing(p: Vector2) -> float:
 	var d := p.distance_squared_to(_clear_at)
 	if d >= CLEAR * CLEAR:

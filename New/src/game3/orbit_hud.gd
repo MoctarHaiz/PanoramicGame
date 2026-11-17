@@ -84,6 +84,9 @@ var _coach_in := false  ## popping up (or shown), not shrinking away
 const COACH_IN := 0.18  ## seconds it takes to pop up, a little past full and back (round 45)
 const COACH_OUT := 0.12  ## to shrink away
 var dial_rect := Rect2()  ## where the sky dial and its lights are (the world's own words keep off it)
+var plates: Array[Rect2] = []  ## the top's plates as drawn (his lights' tab, the score's disc and pill), in the viewport's units
+var _tab_rect := Rect2()
+var dial_disc := Vector3()  ## the sky dial's disc: its middle (x, y) and radius (z), in the viewport's units
 var _lives_box := StyleBoxFlat.new()
 
 
@@ -393,6 +396,7 @@ func _draw() -> void:
 	# all together
 	var sx := disc.x - DISC - 100.0
 	var blocks: Array[Rect2] = [dial_rect.grow(8.0), Rect2(sx, 0.0, get_rect().size.x - sx, disc.y + DISC + 26.0)]
+	plates = [_tab_rect, blocks[1]]
 	var lines: Array = []  # [text, colour, size, at, w, a]
 	var drop := 0.0
 	for p: Array in _pops:
@@ -492,6 +496,8 @@ func _draw_dial(dc: Vector2) -> void:
 	# his lights' tab out of the dial's right (drawn first: the dial over its left end)
 	var tab := Rect2(dc.x + 30.0, dc.y - 28.0, DIAL + 14.0 - 30.0 + 168.0, 56.0)
 	dial_rect = Rect2(dc.x - DIAL - 14.0, 0.0, tab.end.x - (dc.x - DIAL - 14.0), dc.y + DIAL + 14.0)
+	_tab_rect = tab
+	dial_disc = Vector3(dc.x, dc.y, DIAL + 14.0)
 	draw_style_box(_lives_box, tab)
 	# its face: a see-through ink disc, a fine violet rim
 	BeadArt.dot(self, dc, DIAL + 14.0, Color(INK, 0.55))
