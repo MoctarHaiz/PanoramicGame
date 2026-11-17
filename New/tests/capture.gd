@@ -362,6 +362,8 @@ func _capture(device: String, shot: String) -> void:
 		"screens" when not Worlds.is_stars() and not Worlds.is_sky():  # (worlds 1 and 2: --cardin=0.25 after the
 			await _capture_screens(vp, device)  # screen opens, --started= after the first touch, --resumed= after the
 			# pause closes, --ended= after the HUD leaves as he falls: <device>__card_NN, start_NN, resume_NN, end_NN)
+		"lessons" when not Worlds.is_stars() and not Worlds.is_sky():  # (worlds 1 and 2: the first run's first lesson,
+			await _capture_lessons(vp, device)  # --lessonin= after its card comes, --lessonout= after it is learned)
 		"pause", "controls":
 			await _start_game("game")
 			await _wait(0.5)
@@ -606,6 +608,23 @@ func _capture_screens(vp: SubViewport, device: String) -> void:
 	_bandit_ahead(g.world, 150.0)
 	await _wait_for(func() -> bool: return g._results_shown, 8.0)
 	await _marks(vp, device, a, "ended", "end")
+
+
+## (worlds 1 and 2) the first lesson's hint coming (--lessonin=0.05,0.1: lessonin_NN) and going once it is learned
+## (--lessonout=0.05,0.1: lessonout_NN).
+func _capture_lessons(vp: SubViewport, device: String) -> void:
+	var a := _args()
+	Save.tutorial_seen = false
+	Save.tutorial_learned = 0
+	Nav.go(&"game", {})
+	await _wait(1.0)
+	var g: Node = Nav.current
+	g._start()
+	await _wait_for(func() -> bool: return is_instance_valid(g._tutorial) and g._tutorial.lesson != 0, 10.0)
+	var t_in: float = await _marks(vp, device, a, "lessonin", "lessonin")
+	await _wait(1.0 - t_in)
+	g._tutorial._learn()
+	await _marks(vp, device, a, "lessonout", "lessonout")
 
 
 ## Frames at these marks (seconds from now, --key=0.05,0.1) named name_01...; the last mark back.

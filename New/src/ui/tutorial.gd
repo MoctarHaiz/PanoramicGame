@@ -43,6 +43,7 @@ var _hint: Control
 var _card: Control
 var _hand: Gesture
 var _skip: JuicyButton
+var _dim: TextureRect  # the vignette that holds the world back behind the hint
 var _last_check := -100
 var _last_step_look := -100
 var _calm := 0  # ticks since the last lesson
@@ -216,6 +217,7 @@ func _begin(move: int) -> void:
 	dim.modulate = Color(0.05, 0.0, 0.05, 0.7)
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hint.add_child(dim)
+	_dim = dim
 	# the words, on dark glass under the HUD, with the gesture's badge
 	_card = Card.new(Vector4(22, 16, 30, 18), true)
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -241,17 +243,21 @@ func _begin(move: int) -> void:
 	_place()
 	if not Device.changed.is_connected(_place):
 		Device.changed.connect(_place)
-	# it arrives: the card drops in, the hand fades in
+	# it arrives: the card pops in, the hand after it. (polish round 54: the card and the hand faded in, see-through
+	# words and a ghost of a hand over the held world: both come whole and solid, growing a little past full; only
+	# the vignette behind them, a shade, comes in by degrees)
 	var fit: float = _card.get_meta(&"fit", 1.0)
 	_card.scale = Vector2.ONE * 0.6 * fit
-	_card.modulate.a = 0.0
 	var t := _card.create_tween().set_parallel(true)
 	t.tween_property(_card, "scale", Vector2.ONE * fit, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.tween_property(_card, "modulate:a", 1.0, 0.15)
 	dim.modulate.a = 0.0
 	t.tween_property(dim, "modulate:a", 0.7, 0.25)
-	_hand.modulate.a = 0.0
-	t.tween_property(_hand, "modulate:a", 1.0, 0.3).set_delay(0.15)
+	var hand := _hand
+	hand.visible = false
+	hand.pivot_offset = hand.size / 2
+	hand.scale = Vector2.ONE * 0.6
+	t.tween_callback(func() -> void: hand.visible = true).set_delay(0.15)
+	t.tween_property(hand, "scale", Vector2.ONE, 0.22).set_delay(0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _exit_tree() -> void:
@@ -301,11 +307,20 @@ func _end() -> void:
 	_calm = 0
 	_touch.clear()
 	if is_instance_valid(_hint):
+		# (polish round 54: the whole hint faded over 0.18 s, its words and hand see-through over the world moving
+		# again: the card, the hand and Skip shrink a little together, whole and solid, and go; the shade clears.
+		# The hand and Skip gone at once beside a card still whole read as "abrupt and mismatched"; an ease-in shrink
+		# still looked untouched at 0.05 s, "nothing reacts to the tap": it shrinks at once, easing out)
 		var h := _hint
 		_hint = null
-		var t := h.create_tween()
-		t.tween_property(h, "modulate:a", 0.0, 0.18)
-		t.tween_callback(h.queue_free)
+		var t := h.create_tween().set_parallel(true)
+		for c: Control in [_card, _hand, _skip]:
+			var k := c.scale.x
+			c.pivot_offset = c.size / 2
+			t.tween_property(c, "scale", Vector2.ONE * 0.78 * k, 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			t.tween_callback(c.hide).set_delay(0.1)
+		t.tween_property(_dim, "modulate:a", 0.0, 0.18)
+		t.chain().tween_callback(h.queue_free)
 	if not pending():
 		var t2 := create_tween()
 		t2.tween_interval(0.3)
