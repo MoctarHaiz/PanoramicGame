@@ -18,6 +18,8 @@ extends Control
 
 const SOFT_BLUR := preload("res://src/ui/soft_blur.gdshader")
 
+const LEAVE_TIME := 0.1  ## seconds its band takes to shrink away when it goes (leave)
+
 var card: Card
 var banner: Control  # its title (Ui.ink_title)
 var art: Control
@@ -258,6 +260,18 @@ func _enter() -> void:
 		var x := art.position.x
 		art.position.x = x - 90.0
 		t.tween_property(art, "position:x", x, 0.3).set_delay(0.12).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+## It goes (the pause closed): the world shown again under it, the group shrinks a little whole and solid and hides,
+## the picture behind clears off the world it stands for. (polish round 53: the whole panel faded over 0.15 s, its band
+## and words a see-through ghost over the game; a HUD piece leaves by moving, never through a faded stage)
+func leave() -> void:
+	uncover()
+	var t := create_tween().set_parallel(true)
+	t.tween_method(_set_pop, _u, 0.82, LEAVE_TIME).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_callback(func() -> void: _pop.visible = false).set_delay(LEAVE_TIME)
+	t.tween_property(_back, "modulate:a", 0.0, 0.15)
+	t.chain().tween_callback(queue_free)
 
 
 func _exit_tree() -> void:

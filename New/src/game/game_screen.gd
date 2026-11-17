@@ -1055,17 +1055,18 @@ func resume_game() -> void:
 	if _overlay:
 		var o := _overlay
 		_overlay = null
-		if o is GamePanel:  # New (UX): the world back under it before it fades
-			(o as GamePanel).uncover()
-		var t := o.create_tween()
-		t.tween_property(o, "modulate:a", 0.0, 0.15)
-		t.tween_callback(o.queue_free)
+		if o is GamePanel:  # (the world back under it, its band shrinking away solid: GamePanel.leave)
+			(o as GamePanel).leave()
+		else:
+			o.queue_free()
 	if not _ready_to_start:  # a moment to find him again before the world moves
-		_countdown = RESUME_COUNT * RESUME_STEP
+		# (polish round 53: the 3 came at once, popping over the pause's band as it went: it waits for the band to go)
+		var lead := GamePanel.LEAVE_TIME
+		_countdown = lead + RESUME_COUNT * RESUME_STEP
 		_count_id += 1
 		for i in RESUME_COUNT:
-			get_tree().create_timer(i * RESUME_STEP).timeout.connect(_count_pop.bind(RESUME_COUNT - i, _count_id))
-		get_tree().create_timer(RESUME_COUNT * RESUME_STEP).timeout.connect(_count_go.bind(_count_id))
+			get_tree().create_timer(lead + i * RESUME_STEP).timeout.connect(_count_pop.bind(RESUME_COUNT - i, _count_id))
+		get_tree().create_timer(lead + RESUME_COUNT * RESUME_STEP).timeout.connect(_count_go.bind(_count_id))
 
 
 ## One number of the resume countdown: it pops in the middle, the next one replaces it.
@@ -1076,27 +1077,41 @@ func _count_pop(n: int, id: int) -> void:
 	Haptics.select()
 	# New (UX): drawn at a size the font has cached already (64, "Tap to start") and scaled up, so
 	# no new 96 px glyph atlas is made (about 8 MB of texture)
+	# (polish round 53: the bare number stood on whatever was behind, a dark pillar or a cloud, and read weak: it sits
+	# on a dark disc in a thin gold line on a hard ink drop, the HUD's pause plate, so it reads on any ground)
 	var label := Ui.display_text(str(n), 64, Ui.WHITE, Ui.NIGHT, Ui.BRAND_LIGHT)
 	label.depth = 4.0
 	label.refresh()
-	add_child(label)
-	label.z_index = OVERLAY_Z
+	var badge := Control.new()
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	badge.z_index = OVERLAY_Z
+	const R := 58.0  ## the disc's radius (before the badge's scale)
+	badge.size = Vector2(R, R) * 2.0
+	badge.draw.connect(func() -> void:
+		var c := badge.size / 2
+		badge.draw_circle(c + Hud.DROP * 2.0, R, Hud.INK)
+		badge.draw_circle(c, R, Hud.INK)
+		badge.draw_circle(c, R - 4.0, Color(Hud.DARK, 0.94))
+		badge.draw_arc(c, R - 7.0, 0.0, TAU, 64, Color("ffc928"), 3.0, true))
+	badge.add_child(label)
+	add_child(badge)
 	label.size = label.get_combined_minimum_size()
-	label.position = get_viewport_rect().size / 2 - label.size / 2
-	label.pivot_offset = label.size / 2
-	var k := 1.5
-	label.scale = Vector2.ONE * 0.5 * k
-	var t := label.create_tween()
-	t.tween_property(label, "scale", Vector2.ONE * 1.1 * k, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.tween_property(label, "scale", Vector2.ONE * k, 0.08)
+	label.position = badge.size / 2 - label.size / 2 + Vector2(0.0, 2.0)
+	badge.position = get_viewport_rect().size / 2 - badge.size / 2
+	badge.pivot_offset = badge.size / 2
+	var k := 1.6
+	badge.scale = Vector2.ONE * 0.5 * k
+	var t := badge.create_tween()
+	t.tween_property(badge, "scale", Vector2.ONE * 1.1 * k, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_property(badge, "scale", Vector2.ONE * k, 0.08)
 	# (polish round 52: each number faded as it shrank, a see-through ghost under the next one: now the next number
 	# replaces it at once, and the last shrinks away whole and solid as the world moves)
 	if n > 1:
 		t.tween_interval(RESUME_STEP - 0.22)
 	else:
 		t.tween_interval(RESUME_STEP - 0.22 - 0.12)
-		t.tween_property(label, "scale", Vector2.ONE * 0.3 * k, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.tween_callback(label.queue_free)
+		t.tween_property(badge, "scale", Vector2.ONE * 0.3 * k, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	t.tween_callback(badge.queue_free)
 
 
 ## GO: the world moves again (the countdown's chord).
