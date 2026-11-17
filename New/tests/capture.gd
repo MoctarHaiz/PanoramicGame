@@ -27,6 +27,7 @@ extends Node
 ## every device), controls (the pause with its Controls open: the five moves), credits (the settings' About).
 ## camp (a camp fire flaring up as he runs past it) and continue (caught past it: the panel's CONTINUE), 2026-11-15.
 ## tour (worlds 3 and 4): a whole bot run, a frame every --every seconds (3), --frames at most (60).
+## (world 3) --banner=0.05,2.5 takes frames that many seconds after each goal's banner shows, instead.
 
 const LevelPack := preload("res://tests/level_pack.gd")
 ## Screen size (landscape) and safe-area margins (left, top, right, bottom) in device pixels.
@@ -597,6 +598,25 @@ func _tour(vp: SubViewport, device: String) -> void:
 				_draw_now()
 				k += 1
 				_save(vp.get_texture().get_image(), device, "tour_%02d" % k)
+		return
+	# (world 3) instead: frames these seconds after each goal's banner shows (--banner=0.05,2.5)
+	var at_banner: String = a.get("banner", "")
+	if at_banner != "" and Worlds.is_stars():
+		var hud: Node = g.hud
+		var k := 0
+		while k < frames and int(g.world.state) < 2:
+			await _wait_for(func() -> bool: return not hud._banners.is_empty() and float(hud._banners[0][1]) >= 0.0, 600.0)
+			if hud._banners.is_empty():
+				return
+			var shown: Array = hud._banners[0]
+			var t0 := 0.0
+			for s: String in at_banner.split(","):
+				await _wait(float(s) - t0)
+				t0 = float(s)
+				_draw_now()
+				k += 1
+				_save(vp.get_texture().get_image(), device, "tour_%02d" % k)
+			await _wait_for(func() -> bool: return hud._banners.is_empty() or hud._banners[0] != shown, 10.0)
 		return
 	for n in frames:
 		await _wait(every)

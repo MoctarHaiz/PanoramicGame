@@ -51,6 +51,10 @@ var _threads := 1  ## the long thread's patterns won so far (WeaverThreads)
 var _banners: Array = []  # goals met, waiting their turn: [text, the time it showed (-1 while waiting)]
 var _banner_box := StyleBoxFlat.new()
 const BANNER_TIME := 2.6
+const BANNER_IN := 0.12  ## s to fade in where it rests
+const BANNER_OUT := 0.15  ## s to fade out where it rests
+const BANNER_POP := 0.14  ## how much larger it comes in
+const BANNER_SETTLE := 0.18  ## s to settle to its size
 var _pop_y := 0.3
 const POP_LIFE := 1.6  ## a moment's line lasts this long ...
 const POP_RISE := 30.0  ## ... rising this fast (px a second) (slower high on the screen, they sat on the stones)
@@ -290,7 +294,10 @@ func _draw() -> void:
 				_edges(Color(OrbitView.HEAT, 0.3 + 0.2 * sin(_clock * 16.0)), 110.0)
 				break
 	_draw_beasts_away(safe)
-	# a goal met: its own banner sliding up at the bottom, one at a time (not a third line of the moments, clear of them)
+	# a goal met: its own banner at the bottom, one at a time (not a third line of the moments, clear of them).
+	# (the polish pass, round 29: it slid up from under the screen's edge and back down, so for half a second at each
+	# end it showed cut in two by the edge, its words half gone: now it is stamped in place, a little large and
+	# settling, and fades where it rests)
 	if not _banners.is_empty():
 		var B: Array = _banners[0]
 		if float(B[1]) < 0.0:
@@ -300,11 +307,13 @@ func _draw() -> void:
 		if age > BANNER_TIME:
 			_banners.pop_front()
 		else:
-			var drop := smoothstep(0.0, 0.25, age) * (1.0 - smoothstep(BANNER_TIME - 0.3, BANNER_TIME, age))
+			var drop := smoothstep(0.0, BANNER_IN, age) * (1.0 - smoothstep(BANNER_TIME - BANNER_OUT, BANNER_TIME, age))
 			var fb: Font = Ui.font_slant
 			var text: String = B[0]
 			var tw := fb.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
-			var box := Rect2(get_rect().size.x * 0.5 - (tw + 100.0) * 0.5, safe.end.y - 96.0 + 110.0 * (1.0 - drop), tw + 100.0, 64.0)
+			var box := Rect2(get_rect().size.x * 0.5 - (tw + 100.0) * 0.5, safe.end.y - 96.0, tw + 100.0, 64.0)
+			var k := 1.0 + BANNER_POP * (1.0 - smoothstep(0.0, BANNER_SETTLE, age))
+			draw_set_transform(box.get_center() * (1.0 - k), 0.0, Vector2(k, k))  # (scaled round its middle)
 			_banner_box.bg_color = Color(INK, 0.92 * drop)
 			_banner_box.border_color = Color(WeaverGoals.MET, drop)
 			draw_style_box(_banner_box, box)
@@ -316,6 +325,7 @@ func _draw() -> void:
 			var tp := box.position + Vector2(68.0, 44.0)
 			draw_string_outline(fb, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, 10, Color(INK, drop))
 			draw_string(fb, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(Color("dffcf8"), drop))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# the new weaver's line
 	if _coach_shown > 0.01 and _coach_key != "":
 		var a := _coach_shown
