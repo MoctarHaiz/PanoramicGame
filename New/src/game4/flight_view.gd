@@ -921,10 +921,13 @@ func _draw_air() -> void:
 				Rect2(face * _bob_px, 0, _bob_px, _bob_px), Color(1, 1, 1, a))
 	# vultures: wings up and down
 	for b in world.birds:
-		if not b.alive or b.at.x < seen.position.x or b.at.x > seen.end.x:
+		if b.at.x < seen.position.x or b.at.x > seen.end.x:
+			continue
+		if not b.alive:
+			_feathers(ci, b, world.time - b.struck)
 			continue
 		var up := fposmod(b.phase * 2.2, 1.0) < 0.5
-		_inked(ci, &"vulture_up" if up else &"vulture_down", b.at, 0.55, Vector2(0.5, 0.5))
+		_inked(ci, &"vulture_up" if up else &"vulture_down", b.at, 0.55, Vector2(0.5, 0.5), 6.0, b.flee >= 0.0 and b.away.x > 0.0)
 	# the jets, the cargo planes, the helicopters
 	for j in world.jets:
 		if not j.on or j.at.x < seen.position.x - 600.0 or j.at.x > seen.end.x + 400.0:
@@ -1171,6 +1174,29 @@ func _age_puffs(delta: float) -> void:
 					Color(0.08, 0.07, 0.07, 0.85) if last else Color(0.16, 0.14, 0.14, 0.78))
 		if world.leak:
 			puff(tail + Vector2(30, -4), Vector2(-60, 30), 0.9, 4.0, 14.0, Color(0.95, 0.75, 0.9, 0.5))
+
+
+## A struck vulture: its feathers burst out and drift down, shrinking away (it no longer just vanishes).
+func _feathers(ci: CanvasItem, b: FlightWorld.Bird, t: float) -> void:
+	if t < 0.0 or t > 1.1:
+		return
+	var k := clampf((1.1 - t) / 0.4, 0.0, 1.0)  # (they shrink away at the end, never a see-through ghost)
+	var spread := 30.0 + 170.0 * (1.0 - exp(-4.0 * t))
+	for i in 9:
+		var ang := i * TAU / 9.0 + 0.3
+		var c := b.at + Vector2(cos(ang), sin(ang)) * spread * (0.75 + 0.25 * float(i % 3)) + Vector2(0.0, 70.0 * t * t)
+		var turn := ang + sin(t * 7.0 + i) * 0.9 + i
+		var d := Vector2(cos(turn), sin(turn))
+		var n := Vector2(-d.y, d.x)
+		var ln := (15.0 + 3.0 * float(i % 3)) * k
+		var wd := 6.0 * k
+		var leaf := PackedVector2Array([c - d * ln, c - d * ln * 0.25 + n * wd, c + d * ln * 0.45 + n * wd * 0.6,
+				c + d * ln, c + d * ln * 0.45 - n * wd * 0.6, c - d * ln * 0.25 - n * wd])
+		var tone := Color(0.45, 0.33, 0.21) if i % 2 else Color(0.29, 0.2, 0.13)
+		ci.draw_colored_polygon(leaf, tone)
+		leaf.append(leaf[0])
+		ci.draw_polyline(leaf, Color(0.02, 0.0, 0.0), 2.5 * k)
+		ci.draw_line(c - d * ln * 1.15, c + d * ln * 0.7, Color(0.85, 0.78, 0.66), 1.5 * k)  # its quill
 
 
 ## A crash: the fireball, debris and smoke.

@@ -90,6 +90,7 @@ const JET_SPEED := 820.0
 const JET_LEAD := 4200.0  ## units ahead of him a jet shows (off the screen's right edge)
 const CARGO_SPEED := 240.0
 const BIRD_DRIFT := 50.0
+const FLEE_SPEED := 460.0  ## a frightened vulture's speed away from him
 const CHARGE := 0.9  ## seconds inside a storm's dark body before a bolt finds him
 const SHOT_RANGE := 1000.0  ## a villager's reach: from its weapon's tip to him, him above it
 const AIM_RANGE := 1400.0  ## he comes this near: it raises its weapon
@@ -138,6 +139,9 @@ class Bird:
 	var home := Vector2.ZERO
 	var phase := 0.0
 	var alive := true
+	var flee := -1.0  ## seconds since it took fright (a strike, a bolt): off, away from him, harmless
+	var away := Vector2.ZERO  ## where it flees, as seen from him
+	var struck := -10.0  ## when he struck it (its feathers burst)
 
 class Shooter:
 	var kind := &"elder"  ## elder (his moukhala), hunter (a shotgun: three balls at once), woman (a rifle), granny (a slingshot: a stone)
@@ -759,6 +763,18 @@ func _place_on(i: int, first: bool) -> void:
 
 # --- the others: jets, birds, storms, events -------------------------------------------------------------------------
 
+## A strike or a bolt: the vultures round him take fright and scatter away from him, rising if they can, harmless (the
+## polish pass, round 39: a strike's fire sent him diving into the rest of its flock, a second strike every run).
+func _scatter() -> void:
+	for b in birds:
+		if b.alive and b.flee < 0.0 and b.at.x > pos.x - 400.0 and b.at.x < pos.x + 2000.0:
+			var rel := b.at - pos
+			b.flee = 0.0
+			b.away = rel.normalized() if rel.length() > 1.0 else Vector2.UP
+			var up := (b.away + Vector2(0.25, -0.9)).normalized()
+			if up.dot(rel) > 0.0:
+				b.away = up
+
 func _others() -> void:
 	var flying := mode == Mode.FLY
 	for e: Array in events:
@@ -782,6 +798,14 @@ func _others() -> void:
 	for b in birds:
 		if not b.alive:
 			continue
+		if b.flee >= 0.0:  # took fright: away from him (as seen from him, so never across him), harmless
+			b.flee += TICK
+			b.phase += TICK * 2.0
+			b.at += (vel + b.away * FLEE_SPEED * (0.7 + b.flee * 0.9)) * TICK  # (quicker and quicker: out of the frame)
+			b.at.y = minf(b.at.y, ground_y(b.at.x) - 70.0)  # (skimming the land, never into it)
+			if b.flee > 4.0:
+				b.alive = false
+			continue
 		b.phase += TICK
 		if b.home.x - pos.x < 3200.0:
 			b.home.x -= BIRD_DRIFT * TICK
@@ -790,6 +814,8 @@ func _others() -> void:
 			for p in hit_points():
 				if p.distance_to(b.at) < HIT_R + 30.0:
 					b.alive = false
+					b.struck = time
+					_scatter()
 					if fire > 0.0:  # burning already: it burns faster
 						fire = minf(fire, 2.5)
 						fire_started.emit(&"bird")
@@ -817,6 +843,7 @@ func _others() -> void:
 				s.flash = 0.0
 				s.bolt_x = pos.x
 				lightning.emit(s, true)
+				_scatter()
 				if fire > 0.0:
 					fire = minf(fire, 2.5)
 					fire_started.emit(&"lightning")

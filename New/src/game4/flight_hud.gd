@@ -388,7 +388,7 @@ func _draw_radar(c: Vector2) -> void:
 	for s in world.storms:
 		blip.call(s.at, Color(0.5, 0.7, 1.0), 10.0)
 	for b in world.birds:
-		if b.alive:
+		if b.alive and b.flee < 0.0:
 			blip.call(b.at, Color(0.9, 0.75, 0.5), 2.5)
 	for j in world.jets:
 		if j.on and not j.done:

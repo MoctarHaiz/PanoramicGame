@@ -163,7 +163,7 @@ func _round_others(w: FlightWorld, tgt: float) -> float:
 			var up := j.climb if j.kind in [&"fighter", &"delta"] else w.pos.y <= y
 			tgt = y - r if up else y + r
 	for b in w.birds:  # (over them, or under them when the way is down and there is room)
-		if b.alive and b.at.x > x - 100.0 and b.at.x < x + 1500.0 and absf(tgt - b.at.y) < 220.0:
+		if b.alive and b.flee < 0.0 and b.at.x > x - 100.0 and b.at.x < x + 1500.0 and absf(tgt - b.at.y) < 220.0:
 			tgt = b.at.y + 230.0 if tgt > b.at.y and w.ground_y(b.at.x) - b.at.y > 420.0 else b.at.y - 230.0
 	for s in w.storms:
 		if s.at.x + s.w * 0.5 > x and s.at.x - s.w * 0.5 < x + 1800.0 and absf(tgt - s.at.y) < 330.0:
