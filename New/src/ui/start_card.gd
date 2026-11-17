@@ -14,6 +14,8 @@ extends Control
 const PILL_PAD := Vector2(28, 6)  ## from the words and the hand to the pill's edge
 const FOOT := 14.0  ## from the bottom of it all to the safe area's foot (design units)
 
+var _box: Control
+
 
 func _init(first_run: bool) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -44,10 +46,26 @@ func _init(first_run: bool) -> void:
 		strip.add_child(moves)
 		box.add_child(strip)
 	box.add_child(tap_pill(tr("TAP_TO_START")))  # the call to action
-	box.modulate.a = 0.0
-	box.create_tween().tween_property(box, "modulate:a", 1.0, 0.3).set_delay(0.2)
+	_box = box
+	# (polish round 52: it faded in over 0.3 s and out over 0.25 s, a see-through card over the run: now it pops up
+	# solid round its middle a little past full, and at the first touch it drops off the screen's foot whole)
+	visible = false
+	var t := create_tween()
+	t.tween_interval(0.2)
+	t.tween_callback(func() -> void:
+		visible = true
+		pivot_offset = box.position + box.size * 0.5)
+	t.tween_property(self, "scale", Vector2.ONE, 0.2).from(Vector2.ONE * 0.6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	resized.connect(_fit.bind(box))
 	box.minimum_size_changed.connect(_fit.bind(box))
+
+
+## The first touch: it drops off the foot of the screen whole and solid, fast from the start, then goes.
+func leave() -> void:
+	var top := _box.position.y + _box.size.y * (1.0 - _box.scale.y) * 0.5
+	var t := create_tween()
+	t.tween_property(self, "position:y", size.y - top + 30.0, 0.2).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	t.tween_callback(queue_free)
 
 
 ## The call to action's pill: bold display letters (cream to gold, an ink outline and depth) on a slim pill of dark

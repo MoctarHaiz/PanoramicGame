@@ -219,14 +219,15 @@ func _process(delta: float) -> void:
 		_hearts[0].scale = Vector2.ONE * (1.0 + 0.16 * beat)
 
 
-## The run is over: the HUD leaves in a blink (it slides up out of the screen as it fades), never
-## held half see-through.
+## The run is over: the HUD leaves in a blink, sliding up out of the screen whole and solid, never held half
+## see-through. (polish round 52: it faded as it slid 110 px, so its plates showed as ghosts over the results; now it
+## goes as far as its row reaches, the safe area's top included, and needs no fade)
 func leave() -> void:
 	set_process(false)
-	var t := create_tween().set_parallel(true)
-	t.tween_property(self, "position:y", -110.0, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-	t.tween_property(self, "modulate:a", 0.0, 0.14).set_delay(0.06)
-	t.chain().tween_callback(hide)  # gone, not waiting above the screen (nor catching a tap)
+	var away := Device.insets().y + 12.0 + ROW_HEIGHT + 60.0
+	var t := create_tween()
+	t.tween_property(self, "position:y", -away, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	t.tween_callback(hide)  # gone, not waiting above the screen (nor catching a tap)
 
 
 ## Where Panoramic is on screen (game_screen sets it every frame).

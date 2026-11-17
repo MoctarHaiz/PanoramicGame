@@ -359,6 +359,9 @@ func _capture(device: String, shot: String) -> void:
 			if shot == "lesson_pause":
 				game.pause_game()
 				await _wait(0.6)
+		"screens" when not Worlds.is_stars() and not Worlds.is_sky():  # (worlds 1 and 2: --cardin=0.25 after the
+			await _capture_screens(vp, device)  # screen opens, --started= after the first touch, --resumed= after the
+			# pause closes, --ended= after the HUD leaves as he falls: <device>__card_NN, start_NN, resume_NN, end_NN)
 		"pause", "controls":
 			await _start_game("game")
 			await _wait(0.5)
@@ -578,6 +581,46 @@ func _capture_sky(shot: String) -> void:
 
 ## (worlds 3 and 4, the polish pass) the bot plays a whole run; a frame is saved every --every seconds of game time,
 ## --frames at most, to look the run over picture by picture for flaws (the last frame: the result).
+## (worlds 1 and 2) the screens' moments of change, each at its marks: the start card coming (--cardin), going at the
+## first touch (--started), the resume countdown after a pause (--resumed), the HUD leaving as the run ends (--ended).
+func _capture_screens(vp: SubViewport, device: String) -> void:
+	var a := _args()
+	Save.tutorial_seen = true
+	Save.tutorial_learned = Tutorial.ALL | Tutorial.MOON
+	Nav.go(&"game", {})
+	var g: Node = Nav.current
+	var t_card: float = await _marks(vp, device, a, "cardin", "card")
+	await _wait(1.2 - t_card)
+	g._start()
+	g.autopilot = Bot.new(7)
+	var t_start: float = await _marks(vp, device, a, "started", "start")
+	await _wait(3.0 - t_start)
+	g.pause_game()
+	await _wait(0.6)
+	g.resume_game()
+	await _marks(vp, device, a, "resumed", "resume")
+	await _wait(2.0)
+	g.autopilot = null
+	g.world.lives = 1
+	g.world.mercy = 0
+	_bandit_ahead(g.world, 150.0)
+	await _wait_for(func() -> bool: return g._results_shown, 8.0)
+	await _marks(vp, device, a, "ended", "end")
+
+
+## Frames at these marks (seconds from now, --key=0.05,0.1) named name_01...; the last mark back.
+func _marks(vp: SubViewport, device: String, a: Dictionary, key: String, name: String) -> float:
+	var t0 := 0.0
+	var n := 0
+	for s: String in String(a.get(key, "")).split(",", false):
+		await _wait(float(s) - t0)
+		t0 = float(s)
+		_draw_now()
+		n += 1
+		_save(vp.get_texture().get_image(), device, "%s_%02d" % [name, n])
+	return t0
+
+
 func _tour(vp: SubViewport, device: String) -> void:
 	var a := _args()
 	var every := float(a.get("every", "3"))

@@ -117,7 +117,7 @@ var _news := {}  # what record_run found new (for the panel)
 var _end_wait := 0.0  # seconds of World.end_time before the panel
 ## Before the first touch the world waits (the 2017 "Ready" state): the start card shows the moves.
 var _ready_to_start := true
-var _start_card: Control
+var _start_card: StartCard
 var _arrival: Control  ## his arrival home: its title, its tally and "Tap to continue" (ArrivalCard)
 var _tutorial: Tutorial  # the first run's lessons (Tutorial), while some are left
 var _overlay: Control
@@ -777,13 +777,11 @@ func _start() -> void:
 	if _start_card:
 		var card := _start_card
 		_start_card = null
-		var t := card.create_tween()
-		t.tween_property(card, "modulate:a", 0.0, 0.25)
-		t.tween_callback(card.queue_free)
+		card.leave()
 
 
 ## Before the first touch: TAP TO START (and, after the first run, the five moves): StartCard.
-func _make_start_card() -> Control:
+func _make_start_card() -> StartCard:
 	return StartCard.new(Tutorial.pending())
 
 
@@ -1070,7 +1068,7 @@ func resume_game() -> void:
 		get_tree().create_timer(RESUME_COUNT * RESUME_STEP).timeout.connect(_count_go.bind(_count_id))
 
 
-## One number of the resume countdown: it pops in the middle and fades.
+## One number of the resume countdown: it pops in the middle, the next one replaces it.
 func _count_pop(n: int, id: int) -> void:
 	if not is_inside_tree() or _paused or id != _count_id:
 		return
@@ -1091,9 +1089,13 @@ func _count_pop(n: int, id: int) -> void:
 	var t := label.create_tween()
 	t.tween_property(label, "scale", Vector2.ONE * 1.1 * k, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.tween_property(label, "scale", Vector2.ONE * k, 0.08)
-	t.tween_interval(RESUME_STEP - 0.4)
-	t.tween_property(label, "modulate:a", 0.0, 0.18)
-	t.parallel().tween_property(label, "scale", Vector2.ONE * 0.8 * k, 0.18)
+	# (polish round 52: each number faded as it shrank, a see-through ghost under the next one: now the next number
+	# replaces it at once, and the last shrinks away whole and solid as the world moves)
+	if n > 1:
+		t.tween_interval(RESUME_STEP - 0.22)
+	else:
+		t.tween_interval(RESUME_STEP - 0.22 - 0.12)
+		t.tween_property(label, "scale", Vector2.ONE * 0.3 * k, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	t.tween_callback(label.queue_free)
 
 
