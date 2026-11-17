@@ -53,6 +53,13 @@ KNOTS = [
 	(66600, 0), (69000, -300), (71000, -700), (END, -400),
 ]
 
+MAST_CLEAR = 130  ## a bob near a mast stays this far over its top ...
+MAST_SPAN = 170  ## ... this far before and after it (his racer's half length and the mast's hit width) ...
+CLIMB_SLOPE = 0.35  ## ... then lower by this much a unit before it (he climbs 0.45 at most: FlightWorld.PITCH_UP)
+DIVE_SLOPE = 0.28  ## ... and after it (he dives 0.31 letting go: PITCH_DOWN)
+BIRD_MEET = 262  ## a vulture drifts 50 u/s once he is 3200 away: it meets him (560 u/s) this far before its place
+BIRD_CLEAR = 152  ## ... in a band its place's spread (30), its wobble (28), the hit (64) and a margin (30) over and under
+BIRD_SPAN = 222  ## ... as wide as its wobble (40), his racer's half length (118) and the hit (64), before and after
 MASTS = [(5000, 320), (7600, 330), (9000, 380), (29200, 300), (33300, 360), (36600, 340), (45000, 320), (49600, 300),
          (60600, 340)]
 FLOCKS = [(5600, -330, 3), (16300, -900, 3), (22700, -1450, 3), (31200, -650, 4), (43200, -500, 3), (46900, -520, 3),
@@ -163,6 +170,28 @@ def bobs(pts):
 	low(59900, 5, over=240)
 	arc(60800, 40, 6, bow=100)
 	glide(5)
+	# (the polish pass, round 31: the low row at 4700 ran through the mast at 5000, the one at 59900 ended under the
+	# mast at 60600: taking them flew him into it) no bob lower than a path he can fly over a mast: MAST_CLEAR over its
+	# top round it, falling away at a slope he can climb before it (CLIMB_SLOPE) and dive after it (DIVE_SLOPE)
+	for b in out:
+		y0 = b[1]
+		for mx, mh in MASTS:
+			dx = b[0] - mx
+			if abs(dx) < 1200:
+				need = ground_at(pts, mx) - mh - MAST_CLEAR + max(0, abs(dx) - MAST_SPAN) * (
+					CLIMB_SLOPE if dx < 0 else DIVE_SLOPE)
+				b[1] = round(min(b[1], need))
+		if b[1] == y0:
+			continue
+		# ... and one lifted so is not lifted into a vulture's way: one met drifts BIRD_MEET towards him; in its band
+		# (BIRD_CLEAR over or under where it meets him) the bob goes over it, the same slopes round it
+		for fx, fy, n in FLOCKS:
+			for k in range(n):
+				cx, cy = fx + k * 150 - BIRD_MEET, fy + (k % 2) * 110 - 50
+				dx = b[0] - cx
+				need = cy - BIRD_CLEAR + max(0, abs(dx) - BIRD_SPAN) * (CLIMB_SLOPE if dx < 0 else DIVE_SLOPE)
+				if abs(dx) < BIRD_SPAN + 200 and need < b[1] < cy + BIRD_CLEAR:
+					b[1] = round(need)
 	return out
 
 

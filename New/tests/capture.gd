@@ -28,6 +28,7 @@ extends Node
 ## camp (a camp fire flaring up as he runs past it) and continue (caught past it: the panel's CONTINUE), 2026-11-15.
 ## tour (worlds 3 and 4): a whole bot run, a frame every --every seconds (3), --frames at most (60).
 ## (world 3) --banner=0.05,2.5 takes frames that many seconds after each goal's banner shows, instead.
+## (world 4) --at_x=4100,5000 takes a frame as he passes each x in the level, instead.
 
 const LevelPack := preload("res://tests/level_pack.gd")
 ## Screen size (landscape) and safe-area margins (left, top, right, bottom) in device pixels.
@@ -598,6 +599,15 @@ func _tour(vp: SubViewport, device: String) -> void:
 				_draw_now()
 				k += 1
 				_save(vp.get_texture().get_image(), device, "tour_%02d" % k)
+		return
+	# (world 4) instead: a frame as he passes each of these x in the level (--at_x=4100,4600,5000)
+	if a.has("at_x") and Worlds.is_sky():
+		var k := 0
+		for s: String in String(a.at_x).split(","):
+			await _wait_for(func() -> bool: return float(g.world.pos.x) >= float(s) or int(g.world.state) >= 2, 600.0)
+			_draw_now()
+			k += 1
+			_save(vp.get_texture().get_image(), device, "tour_%02d" % k)
 		return
 	# (world 3) instead: frames these seconds after each goal's banner shows (--banner=0.05,2.5)
 	var at_banner: String = a.get("banner", "")
