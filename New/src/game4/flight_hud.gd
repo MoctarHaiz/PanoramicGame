@@ -32,6 +32,10 @@ const RADAR_R := 58.0
 const PLANE_W := 50.0  ## his racers left, each this wide
 const RADAR_RANGE := 4800.0  ## units ahead its edge shows
 const TYPE_RATE := 46.0  ## letters a second
+const RADIO_LIFE := 5.5  ## seconds a radio line stays
+const RADIO_IN := 0.16  ## it rises in from under the screen's bottom edge
+const RADIO_OUT := 0.22  ## and sinks back out under it, solid all the while (round 46)
+const RADIO_GROW := 2400.0  ## pixels a second its plate grows by to take the next word
 
 var world: FlightWorld
 var view: FlightView
@@ -44,6 +48,7 @@ var _shown_score := 0.0
 var _radio := ""
 var _radio_at := -10.0
 var _radio_x := 0.0
+var _radio_w := 0.0  ## its plate's width, growing as the words come
 var _warn_at := Vector2(-1.0, -1.0)  ## the warning plate's place on the screen, eased (y -1: none shown)
 var _pops: Array = []  # [text, at (screen), age, colour, size, big]
 var _plates := StyleBoxFlat.new()
@@ -414,14 +419,22 @@ func _draw_radar(c: Vector2) -> void:
 
 func _draw_radio(safe: Rect2) -> void:
 	var age := _clock - _radio_at
-	if _radio == "" or age > 5.5:
+	if _radio == "" or age > RADIO_LIFE:
 		return
 	var v := get_rect().size
-	var shown := _radio.substr(0, int(age * TYPE_RATE))
+	# (the polish pass, round 46: its words came in a letter at a time in a plate already as long as the whole line,
+	# "Radar: traff" and an empty plate, and it faded out over 0.4 s, a see-through ghost over the hills: now its words
+	# come whole, a word at a time, its plate growing with them, and it rises in from under the screen's edge and
+	# sinks back out, solid)
+	var shown := _radio
+	var n := int(age * TYPE_RATE)
+	if n < _radio.length():  # (the word the typing has reached, whole)
+		var cut := _radio.find(" ", maxi(n, 1))
+		if cut > 0:
+			shown = _radio.substr(0, cut)
 	var f: Font = Ui.font_body
 	var fs := 24
 	var tw := f.get_string_size(_radio, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	var a := clampf((5.5 - age) / 0.4, 0.0, 1.0)
 	var box := Rect2(v.x * 0.5 - (tw + 90.0) * 0.5, safe.end.y - 66.0, tw + 90.0, 50.0)
 	# never over the villagers below: aside to the bottom's other end (eased)
 	var want := box.position.x
@@ -432,18 +445,29 @@ func _draw_radio(safe: Rect2) -> void:
 			break
 	_radio_x = want if age < 0.05 else lerpf(_radio_x, want, minf(1.0, get_process_delta_time() * 8.0))
 	box.position.x = _radio_x
+	var fit := f.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 90.0
+	_radio_w = fit if age < 0.05 else move_toward(_radio_w, fit, get_process_delta_time() * RADIO_GROW)
+	box.size.x = minf(_radio_w, box.size.x)
+	# (a word shows once its plate has grown round it, never sticking out past its end)
+	while f.get_string_size(shown, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 90.0 > _radio_w + 1.0 and shown.rfind(" ") > 0:
+		shown = shown.substr(0, shown.rfind(" "))
+	var rise := 1.0 - clampf(age / RADIO_IN, 0.0, 1.0)
+	var sink := clampf((age - (RADIO_LIFE - RADIO_OUT)) / RADIO_OUT, 0.0, 1.0)
+	var down := maxf(rise * rise, sink * sink) * (v.y - box.position.y + 8.0)
+	draw_set_transform(Vector2(0.0, down), 0.0, Vector2.ONE)
 	var st := _plates.duplicate() as StyleBoxFlat
-	st.bg_color = Color(PLATE, 0.9 * a)
-	st.border_color = Color(GREEN, 0.8 * a)
+	st.bg_color = Color(PLATE, 0.9)
+	st.border_color = Color(GREEN, 0.8)
 	draw_style_box(st, box)
 	# a little tower mast, its light blinking
 	var m := box.position + Vector2(30.0, 37.0)
-	draw_line(m, m + Vector2(0, -26), Color(CREAM, a), 4.0)
-	draw_line(m + Vector2(-9, 0), m + Vector2(0, -26), Color(CREAM, a), 3.0)
-	draw_line(m + Vector2(9, 0), m + Vector2(0, -26), Color(CREAM, a), 3.0)
+	draw_line(m, m + Vector2(0, -26), CREAM, 4.0)
+	draw_line(m + Vector2(-9, 0), m + Vector2(0, -26), CREAM, 3.0)
+	draw_line(m + Vector2(9, 0), m + Vector2(0, -26), CREAM, 3.0)
 	if fposmod(_clock, 0.6) < 0.3:
-		draw_circle(m + Vector2(0, -28), 4.5, Color(RED, a))
-	draw_string(f, Vector2(box.position.x + 56.0, box.position.y + 34.0), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(CREAM, a))
+		draw_circle(m + Vector2(0, -28), 4.5, RED)
+	draw_string(f, Vector2(box.position.x + 56.0, box.position.y + 34.0), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, CREAM)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## A jet on its way, still off the screen ahead: a red arrowhead on the right edge.

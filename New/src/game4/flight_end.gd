@@ -14,6 +14,7 @@ const GOLD := Color("ffc93a")
 const STAMP_AT := 0.5  ## seconds before LANDED HOME! is stamped
 const ROW_AT := 0.8  ## ... the first row, and each next
 const ROW_STEP := 0.22
+const PAGE_RISE := 0.3  ## seconds the logbook takes to rise into place (round 46)
 const STARS_AT := 2.2
 
 var world: FlightWorld
@@ -55,11 +56,11 @@ static func open(host: Control, w: FlightWorld, v: FlightView, found: Dictionary
 	go.pressed.connect(again)
 	e._row.add_child(go)
 	e.add_child(e._row)
-	e._row.modulate.a = 0.0
+	e._row.visible = false
 	e.resized.connect(e._layout)
 	e._layout.call_deferred()
-	e.modulate.a = 0.0
-	e.create_tween().tween_property(e, "modulate:a", 1.0, 0.25)
+	# (the polish pass, round 46: the whole logbook faded in over 0.25 s, a see-through page over the airfield: the
+	# shade behind it still darkens in, the page rises into place solid, see _draw; its buttons pop up solid)
 	Audio.play_sfx(&"panel_open")
 	Audio.stinger(&"win" if e._won else &"game_over")
 	return e
@@ -81,8 +82,11 @@ func _layout() -> void:
 
 func _process(delta: float) -> void:
 	_clock += delta
-	if _clock > STARS_AT + 0.6 and _row.modulate.a < 1.0:
-		_row.modulate.a = minf(1.0, _row.modulate.a + delta * 4.0)
+	if _clock > STARS_AT + 0.6 and not _row.visible:
+		_row.visible = true
+		_row.pivot_offset = _row.size * 0.5
+		_row.scale = Vector2.ONE * 0.6
+		_row.create_tween().tween_property(_row, "scale", Vector2.ONE, PAGE_RISE).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	var due := clampi(int((_clock - STARS_AT) / 0.3) + 1, 0, world.stars()) if _clock >= STARS_AT else 0
 	while _stars_played < due:
 		Audio.play_tuned(&"star", _stars_played)
@@ -92,8 +96,12 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var v := size
-	draw_rect(Rect2(Vector2.ZERO, v), Color(0.02, 0.03, 0.06, 0.5))
+	var up := clampf(_clock / PAGE_RISE, 0.0, 1.0)
+	draw_rect(Rect2(Vector2.ZERO, v), Color(0.02, 0.03, 0.06, 0.5 * up))
 	var r := _page_rect()
+	# (it rises from below and slows into place, solid, never past it: an overshoot put its head off the screen's top)
+	var rise := pow(1.0 - up, 3.0) * (v.y - r.position.y)
+	draw_set_transform(Vector2(0.0, rise), 0.0, Vector2.ONE)
 	draw_style_box(_page, r)
 	# the racer's zigzag along the page's head
 	var head := Rect2(r.position + Vector2(4, 4), Vector2(r.size.x - 8.0, 44.0))
@@ -192,6 +200,7 @@ func _draw() -> void:
 			ls -= 1
 		var lw := body.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x
 		draw_string(body, Vector2(xc - lw * 0.5, sy + 160.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(INK, 0.75))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _star(c: Vector2, r: float, col: Color) -> void:

@@ -30,6 +30,7 @@ extends Node
 ## (world 3) --banner=0.05,2.5 takes frames that many seconds after each goal's banner shows, instead.
 ## (world 3) --coach=2,5 takes frames that many ticks after the new weaver's line at the bottom starts to come or go.
 ## (world 4) --at_x=4100,5000 takes a frame as he passes each x in the level, instead.
+## (world 4) --radio=0.05,0.6 takes frames that many seconds after each radio line comes, --ended=0.05 after the logbook opens.
 
 const LevelPack := preload("res://tests/level_pack.gd")
 ## Screen size (landscape) and safe-area margins (left, top, right, bottom) in device pixels.
@@ -612,6 +613,36 @@ func _tour(vp: SubViewport, device: String) -> void:
 			_draw_now()
 			k += 1
 			_save(vp.get_texture().get_image(), device, "tour_%02d" % k)
+		return
+	# (world 4) instead: frames these seconds after each radio line comes in at the bottom (--radio=0.05,0.6,5.4),
+	# then these after the logbook opens (--ended=0.05,0.15)
+	if (a.has("radio") or a.has("ended")) and Worlds.is_sky():
+		var hud: Node = g.hud
+		var k := 0
+		var last := INF  # (each line's age: a frame as it passes each mark, a new line starting the marks over)
+		while a.has("radio") and k < frames and int(g.world.state) < 2:
+			await get_tree().process_frame
+			var age := float(hud._clock) - float(hud._radio_at)
+			if age < last:
+				last = -0.001
+			for s: String in String(a.radio).split(","):
+				if last < float(s) and age >= float(s) and k < frames:
+					_draw_now()
+					k += 1
+					_save(vp.get_texture().get_image(), device, "tour_%02d" % k)
+			last = age
+		if a.has("ended"):
+			Engine.time_scale = 4.0
+			await _wait_for(func() -> bool: return g._results, 900.0)
+			Engine.time_scale = 1.0
+			var t0 := 0.0
+			var e := 0
+			for s: String in String(a.ended).split(","):
+				await _wait(float(s) - t0)
+				t0 = float(s)
+				_draw_now()
+				e += 1
+				_save(vp.get_texture().get_image(), device, "end_%02d" % e)
 		return
 	# (world 3) instead: frames these seconds after each goal's banner shows (--banner=0.05,2.5)
 	var at_banner: String = a.get("banner", "")
