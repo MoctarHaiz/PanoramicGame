@@ -582,7 +582,9 @@ func _tour(vp: SubViewport, device: String) -> void:
 	Nav.go(&"orbit" if Worlds.is_stars() else &"flight", {})
 	await get_tree().process_frame
 	var g: Node = Nav.current
-	g.autopilot = OrbitBot.new(7) if Worlds.is_stars() else FlightBot.new(7)
+	var seed_value := int(a.get("seed", "7"))  # (--seed=N --miss=0.3: another bot run, missing that share of its moves)
+	var miss := float(a.get("miss", "0"))
+	g.autopilot = OrbitBot.new(seed_value, miss) if Worlds.is_stars() else FlightBot.new(seed_value, miss)
 	# (world 4) instead: frames these seconds after each take-off (--after=0.5,1.2), or after each touchdown (--landed=)
 	var marks: String = a.get("after", a.get("landed", ""))
 	if marks != "" and Worlds.is_sky():
@@ -627,6 +629,28 @@ func _tour(vp: SubViewport, device: String) -> void:
 				k += 1
 				_save(vp.get_texture().get_image(), device, "tour_%02d" % k)
 			await _wait_for(func() -> bool: return hud._banners.is_empty() or hud._banners[0] != shown, 10.0)
+		return
+	# (world 3) instead: frames these seconds after a moment's line comes while an older one still shows (--pushed=0.03,0.1)
+	var at_push: String = a.get("pushed", "")
+	if at_push != "" and Worlds.is_stars():
+		var hud: Node = g.hud
+		var k := 0
+		var last := -1.0  # the newest line's birth (-1: none showing)
+		while k < frames and int(g.world.state) < 2:
+			await get_tree().process_frame
+			if hud._pops.is_empty():
+				last = -1.0
+				continue
+			var newest := float(hud._pops[-1][3])
+			if last >= 0.0 and newest > last + 0.05:
+				var t0 := 0.0
+				for s: String in at_push.split(","):
+					await _wait(float(s) - t0)
+					t0 = float(s)
+					_draw_now()
+					k += 1
+					_save(vp.get_texture().get_image(), device, "tour_%02d" % k)
+			last = float(hud._pops[-1][3]) if not hud._pops.is_empty() else -1.0
 		return
 	for n in frames:
 		await _wait(every)

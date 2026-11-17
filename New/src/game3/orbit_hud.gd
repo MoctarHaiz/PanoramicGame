@@ -35,7 +35,7 @@ var _pause: StarButton
 var _shown_score := 0.0
 var _lost_at := [-10.0, -10.0, -10.0]
 var _clock := 0.0
-var _pops: Array = []  # [text, colour, size, born, when a newer moment pushed it out (-1 not)]
+var _pops: Array = []  # [text, colour, size, born]
 var _chart_ancestors: PackedFloat32Array = []
 var hero_y := 0.5  ## where he is on the screen, a share of its height (the screen sets it): the moments keep off him
 var hero_at := Vector2.ZERO  ## ... and his middle, in this HUD's own units (the dive's prompt is beside him)
@@ -62,8 +62,6 @@ const POP_LIFE := 1.6  ## a moment's line lasts this long ...
 const POP_RISE := 30.0  ## ... rising this fast (px a second) (slower high on the screen, they sat on the stones)
 const POP_CAP := 0.85  ## a line's capitals stand this share of its size over its foot (its pop-in's swell too) ...
 const POP_FOOT := 0.22  ## ... and its tails hang this share under it
-const POP_OUT := 0.25  ## a newer moment's lines push the older ones out: they fade this fast ...
-const POP_FLY := 50.0  ## ... flying up this far
 var _hit_at := -10.0
 var _wove_at := -10.0
 var _chip := 0  ## the streak's xN shown by the score
@@ -187,10 +185,11 @@ func _on_fuse_out(was: int) -> void:
 
 
 func pop(text: String, colour: Color, size: int) -> void:
-	for p: Array in _pops:  # one moment at a time: the lines before this one fly up and fade (a line of the moment
-		if float(p[4]) < 0.0 and _clock - float(p[3]) > 0.01:  # before under a new "Woven!" read as a garble)
-			p[4] = _clock
-	_pops.append([text, colour, size, _clock, -1.0])
+	# one moment at a time: a new moment's lines take the place of the ones before at once (a line of the moment before
+	# under a new "Woven!" read as a garble; polish round 36: pushed up 50 px while it faded over 0.25 s, the faded
+	# "Bitten! A star lost" still lay across the new "Woven! +28": a see-through ghost)
+	_pops = _pops.filter(func(p: Array) -> bool: return _clock - float(p[3]) <= 0.01)
+	_pops.append([text, colour, size, _clock])
 
 
 func leave() -> void:
@@ -237,7 +236,7 @@ func _process(delta: float) -> void:
 	_coach_shown = move_toward(_coach_shown, 1.0 if key != "" else 0.0, delta * (8.0 if key != "" else 9.0))
 	var i := 0
 	while i < _pops.size():
-		if _clock - float(_pops[i][3]) > POP_LIFE or (float(_pops[i][4]) >= 0.0 and _clock - float(_pops[i][4]) > POP_OUT):
+		if _clock - float(_pops[i][3]) > POP_LIFE:
 			_pops.remove_at(i)
 		else:
 			i += 1
@@ -373,45 +372,35 @@ func _draw() -> void:
 		_pop_y = 0.7 if hero_y < 0.5 else 0.2
 	var rise := POP_RISE
 	var y0 := get_rect().size.y * _pop_y
-	var ys := PackedFloat32Array([y0, y0])  # each stack's line: the moment now's, the pushed-out lines'
-	var lasts := PackedFloat32Array([0.0, 0.0])
+	var y := y0  # the moment's lines, each under the one before
+	var last := 0.0
 	# (the polish pass, round 9: "a star-eater bit you" rose onto his lights' tab) a line never crosses the top's
 	# clusters it is under (the dial and its lights, the score's disc and pill): the moment's lines stop under them,
-	# all together; the pushed-out lines fade before they reach them
+	# all together
 	var sx := disc.x - DISC - 100.0
 	var blocks: Array[Rect2] = [dial_rect.grow(8.0), Rect2(sx, 0.0, get_rect().size.x - sx, disc.y + DISC + 26.0)]
-	var lines: Array = []  # [text, colour, size, at, w, a, out]
+	var lines: Array = []  # [text, colour, size, at, w, a]
 	var drop := 0.0
 	for p: Array in _pops:
-		var out := float(p[4]) >= 0.0
-		var s := 1 if out else 0
-		if lasts[s] > 0.0:
-			ys[s] += lasts[s] * POP_FOOT + float(p[2]) * POP_CAP + 6.0
-		lasts[s] = float(p[2])
+		if last > 0.0:
+			y += last * POP_FOOT + float(p[2]) * POP_CAP + 6.0
+		last = float(p[2])
 		var age := _clock - float(p[3])
 		var k := clampf(age / 0.18, 0.0, 1.0)
 		var a := clampf((POP_LIFE - age) / 0.4, 0.0, 1.0)
-		var lift := age * rise
-		if out:
-			var u := clampf((_clock - float(p[4])) / POP_OUT, 0.0, 1.0)
-			a *= 1.0 - u
-			lift += u * POP_FLY
 		var size := int(float(p[2]) * (0.6 + 0.4 * k + 0.12 * sin(k * PI)))
 		var f: Font = Ui.font_slant
 		var w := f.get_string_size(str(p[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 		var at := Vector2(clampf(get_rect().size.x * 0.5 - w * 0.5, 20.0, maxf(20.0, get_rect().size.x - w - 20.0)),
-				ys[s] - lift)
+				y - age * rise)
 		var top := at.y - float(p[2]) * POP_CAP
 		for b in blocks:
 			if at.x < b.end.x and at.x + w > b.position.x:
-				if out:
-					a *= clampf((top - b.end.y) / 18.0, 0.0, 1.0)
-				else:
-					drop = maxf(drop, b.end.y - top)
-		lines.append([str(p[0]), p[1], size, at, w, a, out])
+				drop = maxf(drop, b.end.y - top)
+		lines.append([str(p[0]), p[1], size, at, w, a])
 	for L: Array in lines:
 		var f: Font = Ui.font_slant
-		var at: Vector2 = L[3] + (Vector2.ZERO if L[6] else Vector2(0.0, drop))
+		var at: Vector2 = L[3] + Vector2(0.0, drop)
 		draw_string_outline(f, at, L[0], HORIZONTAL_ALIGNMENT_LEFT, -1, L[2], 14, Color(INK, L[5]))
 		draw_string(f, at, L[0], HORIZONTAL_ALIGNMENT_LEFT, -1, L[2], Color(L[1], L[5]))
 
