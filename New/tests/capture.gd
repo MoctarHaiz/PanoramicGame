@@ -584,7 +584,8 @@ func _tour(vp: SubViewport, device: String) -> void:
 	var g: Node = Nav.current
 	var seed_value := int(a.get("seed", "7"))  # (--seed=N --miss=0.3: another bot run, missing that share of its moves)
 	var miss := float(a.get("miss", "0"))
-	g.autopilot = OrbitBot.new(seed_value, miss) if Worlds.is_stars() else FlightBot.new(seed_value, miss)
+	var late := int(a.get("late", "0"))  # (--late=8: its thumb that many ticks late)
+	g.autopilot = OrbitBot.new(seed_value, miss) if Worlds.is_stars() else FlightBot.new(seed_value, miss, late)
 	# (world 4) instead: frames these seconds after each take-off (--after=0.5,1.2), or after each touchdown (--landed=)
 	var marks: String = a.get("after", a.get("landed", ""))
 	if marks != "" and Worlds.is_sky():

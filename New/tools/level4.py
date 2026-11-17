@@ -85,8 +85,8 @@ JETS = [
 CARGO = [(6900, -520), (33200, -560)]
 HELIS = [(37000, -620), (41800, -560)]
 STORMS = [(20800, -1500, 1600), (44200, -760, 1400), (57600, -1330, 1300)]
-FOLK = [(4000, "elder"), (4160, "woman"), (17450, "hunter"), (17610, "granny"), (17770, "elder"), (30300, "woman"),
-	(30460, "hunter"), (48300, "granny"), (48460, "elder")]
+FOLK = [(4000, "elder"), (17450, "hunter"), (17610, "granny"), (17770, "elder"), (30300, "woman"),
+	(30460, "hunter"), (48300, "granny")]
 EVENTS = [(42200, "leak"), (47800, "gear"), (58800, "engine")]
 WRECKS = [(6200, "wreck"), (17300, "jet_wreck"), (30600, "jet_wreck"), (33900, "wreck"), (36200, "jet_wreck"),
           (44800, "wreck"), (55500, "jet_wreck")]
