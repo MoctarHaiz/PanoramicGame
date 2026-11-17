@@ -316,14 +316,27 @@ func _camp_lit(i: int) -> void:
 	pill.reset_size()
 	var bar := _track.get_global_rect()
 	var top := bar.end.y + 14.0 - origin.y  # (j9_9: "keep the CAMP FIRE! banner from touching the progress bar": it was 4)
-	pill.position = Vector2(bar.get_center().x - origin.x - pill.size.x / 2.0, top - 10.0)
-	pill.pivot_offset = pill.size / 2.0
-	pill.modulate.a = 0.0
+	pill.position = Vector2(bar.get_center().x - origin.x - pill.size.x / 2.0, top)
+	_notice_show(pill, CAMP_HOLD)
+
+
+const NOTICE_Z := 12  ## the notices under the bar: over GameScreen's Red Bobs flying to the counter (its fliers, z 11)
+const NOTICE_IN := 0.18
+const NOTICE_OUT := 0.14
+
+## A notice under the bar (the camp fire's, the Great Ghost's), placed: it unfolds down out of the bar, holds `hold`
+## seconds and folds back up into it, solid all the while, over the Red Bobs flying past it to the counter (polish
+## round 42: a Red Bob and its streak crossed "CAMP FIRE!" on their way up; it faded in and out, a see-through plate in
+## a quarter of its frames, the faded ghost the judges mark down, as the xN badge's in round 34).
+func _notice_show(pill: Control, hold: float) -> void:
+	pill.z_index = NOTICE_Z
+	var fit := pill.scale.x
+	pill.pivot_offset = Vector2(pill.size.x / 2.0, 0.0)
+	pill.scale = Vector2(fit, 0.0)
 	var t := pill.create_tween()
-	t.tween_property(pill, "modulate:a", 1.0, 0.12)
-	t.parallel().tween_property(pill, "position:y", top, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.tween_interval(CAMP_HOLD)
-	t.tween_property(pill, "modulate:a", 0.0, 0.3)
+	t.tween_property(pill, "scale:y", fit, NOTICE_IN).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.tween_interval(hold)
+	t.tween_property(pill, "scale:y", 0.0, NOTICE_OUT).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	t.tween_callback(pill.queue_free)
 
 
@@ -366,14 +379,8 @@ func ghost_woke(hint: bool) -> void:
 	pill.pivot_offset = Vector2(pill.size.x / 2.0, 0.0)
 	pill.scale = Vector2.ONE * fit
 	var cx := clampf(bar.get_center().x - origin.x, 16.0 + pill.size.x * fit / 2.0, room + 16.0 - pill.size.x * fit / 2.0)
-	pill.position = Vector2(cx - pill.size.x / 2.0, top - 10.0)
-	pill.modulate.a = 0.0
-	var t := pill.create_tween()
-	t.tween_property(pill, "modulate:a", 1.0, 0.15)
-	t.parallel().tween_property(pill, "position:y", top, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.tween_interval(GHOST_HINT_HOLD if hint else GHOST_HOLD)
-	t.tween_property(pill, "modulate:a", 0.0, 0.35)
-	t.tween_callback(pill.queue_free)
+	pill.position = Vector2(cx - pill.size.x / 2.0, top)
+	_notice_show(pill, GHOST_HINT_HOLD if hint else GHOST_HOLD)
 
 
 const STREAK_GAP := 10.0  ## units between the streak's plate and the counter's
