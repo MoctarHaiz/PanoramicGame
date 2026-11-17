@@ -78,6 +78,7 @@ func enter(data: Dictionary) -> void:
 	view.string_base = Save.string_3
 	view.setup(world)
 	hud = OrbitHud.new()
+	hud.z_index = 11  # over the world's effects (view.fx, z 10: a woven loop's ring washed over "Woven!" and the dial, polish round 38), under the cards (20)
 	add_child(hud)
 	hud.string_base = Save.string_3
 	hud.setup(world)
@@ -208,6 +209,7 @@ func _place_camera(delta: float) -> void:
 	hud.stage_at = _stage.position
 	hud.stage_k = k
 	view.keep_clear = hud.dial_rect
+	view.keep_off = hud.pop_rect
 	_sky.position = -(v * 0.06) - Vector2(fposmod(_cam.x * SKY_DRIFT * k, v.x * 0.06), _cam.y * SKY_DRIFT * k * 0.3).clamp(Vector2.ZERO, v * 0.06)
 
 

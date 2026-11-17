@@ -71,6 +71,7 @@ var _thread: Array = WeaverThreads.tones(0)
 var _nets: Array = []  # per loop that netted star-beads: [their places, the loop's middle, the time]
 var _promise := {}  ## the loop the previewed leap would close: {beads (their indices), ancestors, stone}
 var keep_clear := Rect2()  ## the HUD's sky dial, in the viewport's units (the screen sets it): LOOP! keeps off it
+var keep_off := Rect2()  ## the HUD's moment lines ("Woven! +28"), in the viewport's units (the screen sets it): a loop's "+N" keeps off them
 
 
 func setup(w: OrbitWorld) -> void:
@@ -432,6 +433,19 @@ func _draw_front() -> void:
 			var fs := int(84.0 * (1.0 + 0.35 * exp(-k * 9.0)))
 			var tw := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			var at := mid + Vector2(-tw * 0.5 + 26.0, 28.0 - 60.0 * k)
+			# (polish round 38: a loop woven high in the frame burst its "+4" onto the HUD's "Woven! +28", a teal 4 between
+			# the words: the count steps under the HUD's lines, or over them when the loop's middle is above them)
+			if keep_off.has_area():
+				var xf := c.get_global_transform_with_canvas()
+				var on := xf * Rect2(at + Vector2(-58.0, -fs * 0.85), Vector2(tw + 58.0, fs * 1.07))
+				var off := keep_off.grow(18.0)
+				if on.intersects(off):
+					var below := (xf * mid).y > off.get_center().y
+					if not below and off.position.y - on.size.y < 12.0:  # (no room over them: under them)
+						below = true
+					elif below and off.end.y + on.size.y > c.get_viewport_rect().size.y - 12.0:
+						below = false
+					at.y += ((off.end.y - on.position.y) if below else (off.position.y - on.end.y)) / xf.get_scale().y
 			var a := clampf((1.0 - k) * 2.0, 0.0, 1.0)
 			BeadArt.shiny(c, at + Vector2(-34.0, -fs * 0.33), 24.0, Color(PICKUP, a))
 			c.draw_string_outline(f, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 22, Color(NIGHT_INK, a))

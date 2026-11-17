@@ -58,6 +58,8 @@ const BANNER_SETTLE := 0.18  ## s to settle to its size
 const BANNER_GAP := 80.0  ## px kept between it and his feet (OrbitScreen raises the frame by banner_room())
 var _banner_rect := Rect2()  # where the banner rests (none: no area)
 var _pop_y := 0.3
+static var _halo: GradientTexture2D  # a soft round shade, the moments' lines drawn on it (_draw)
+var pop_rect := Rect2()  ## where the moments' lines are now, in the viewport's units (none: no area): a woven loop's "+N" keeps off them (OrbitView)
 const POP_LIFE := 1.6  ## a moment's line lasts this long ...
 const POP_RISE := 30.0  ## ... rising this fast (px a second) (slower high on the screen, they sat on the stones)
 const POP_CAP := 0.85  ## a line's capitals stand this share of its size over its foot (its pop-in's swell too) ...
@@ -370,6 +372,7 @@ func _draw() -> void:
 	# the moments, line under line, each line's step from its own height, one moment at a time (pop())
 	if _pops.is_empty():
 		_pop_y = 0.7 if hero_y < 0.5 else 0.2
+		pop_rect = Rect2()
 	var rise := POP_RISE
 	var y0 := get_rect().size.y * _pop_y
 	var y := y0  # the moment's lines, each under the one before
@@ -398,6 +401,28 @@ func _draw() -> void:
 			if at.x < b.end.x and at.x + w > b.position.x:
 				drop = maxf(drop, b.end.y - top)
 		lines.append([str(p[0]), p[1], size, at, w, a])
+	# each line on a soft shade of ink, wider than its words and fading to nothing at its rim (polish round 38: the light
+	# ring and the rope's lit wedge passing behind a line washed its outline out; on the night sky the shade is unseen)
+	if not _halo:
+		var g := Gradient.new()
+		g.offsets = PackedFloat32Array([0.0, 0.45, 1.0])
+		g.colors = PackedColorArray([Color.WHITE, Color(1, 1, 1, 0.75), Color(1, 1, 1, 0)])
+		_halo = GradientTexture2D.new()
+		_halo.gradient = g
+		_halo.fill = GradientTexture2D.FILL_RADIAL
+		_halo.fill_from = Vector2(0.5, 0.5)
+		_halo.fill_to = Vector2(1.0, 0.5)
+		_halo.width = 64
+		_halo.height = 64
+	pop_rect = Rect2()
+	for L: Array in lines:
+		var at: Vector2 = L[3] + Vector2(0.0, drop)
+		var s := float(L[2])
+		var r := Rect2(at.x, at.y - s * POP_CAP, float(L[4]), s * (POP_CAP + POP_FOOT))
+		pop_rect = r if not pop_rect.has_area() else pop_rect.merge(r)
+		var mid := Vector2(at.x + float(L[4]) * 0.5, at.y - s * 0.4)
+		var half := Vector2(float(L[4]) * 0.5 + s * 0.9, s * 0.95)
+		draw_texture_rect(_halo, Rect2(mid - half, half * 2.0), false, Color(INK, 0.6 * float(L[5])))
 	for L: Array in lines:
 		var f: Font = Ui.font_slant
 		var at: Vector2 = L[3] + Vector2(0.0, drop)
