@@ -18,6 +18,7 @@ const KEEP_IN := 0.62  ## his body stays within this share of the way from the f
 const HAIR := 200.0  ## his feet to the top of his hair (drawn OrbitHero.SIZE big): all of him stays in the frame ...
 const EDGE := 24.0  ## ... this far in from its sides ...
 const EDGE_FOOT := 92.0  ## ... over its foot (a gap over the coach's line there, which steps aside if he nears) ...
+const FOOT_EASE := 6.0  ## how fast that foot room grows to a goal's banner and back (1/s)
 const HUD_BAND := 140.0  ## ... and under the HUD's top plates (the sky dial's foot, or this before it is drawn)
 const END_WIN := 2.4  ## seconds of his cheer on the Sun Gate before the chart
 const END_LOSE := 1.6
@@ -41,6 +42,7 @@ var _end_time := 0.0
 var _paused := false
 var _cam := Vector2.ZERO
 var _zoom := 0.6
+var _foot_room := EDGE_FOOT  # (EDGE_FOOT, or over a goal's banner while one shows)
 var _cam_placed := false
 var _shake := 0.0
 var _seeds: PackedVector3Array = []
@@ -192,6 +194,9 @@ func _place_camera(delta: float) -> void:
 	_cam = _cam.clamp(body - half * KEEP_IN, body + half * KEEP_IN)
 	var k := _zoom * v.y / 640.0
 	var hair := feet + Vector2.UP.rotated(view.hero.rotation) * HAIR
+	# (the polish pass, round 30: a goal's banner at the foot of the screen lay over him when he was low in the frame:
+	# while one shows, his feet are kept over it, the frame easing up to it)
+	_foot_room = lerpf(_foot_room, maxf(EDGE_FOOT, hud.banner_room()), 1.0 - exp(-delta * FOOT_EASE))
 	_cam = _keep_whole(_cam, feet, hair, v, k)
 	_shake = maxf(_shake - delta * 2.5, 0.0)
 	var jolt := Vector2(sin(_clock * 53.0), cos(_clock * 47.0)) * 18.0 * _shake * _shake * Prefs.shake()
@@ -214,7 +219,7 @@ func _keep_whole(cam: Vector2, feet: Vector2, hair: Vector2, v: Vector2, k: floa
 	var lo := Vector2(-INF, -INF)
 	var hi := Vector2(INF, INF)
 	for q: Vector2 in [feet, hair]:
-		lo = lo.max(q - Vector2(v.x * 0.5 - EDGE, v.y * 0.5 - EDGE_FOOT) / k)
+		lo = lo.max(q - Vector2(v.x * 0.5 - EDGE, v.y * 0.5 - _foot_room) / k)
 		hi = hi.min(q + Vector2(v.x * 0.5 - EDGE, v.y * 0.5 - top) / k)
 	return Vector2(cam.x if lo.x > hi.x else clampf(cam.x, lo.x, hi.x),
 			(lo.y + hi.y) * 0.5 if lo.y > hi.y else clampf(cam.y, lo.y, hi.y))

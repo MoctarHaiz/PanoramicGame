@@ -55,6 +55,8 @@ const BANNER_IN := 0.12  ## s to fade in where it rests
 const BANNER_OUT := 0.15  ## s to fade out where it rests
 const BANNER_POP := 0.14  ## how much larger it comes in
 const BANNER_SETTLE := 0.18  ## s to settle to its size
+const BANNER_GAP := 80.0  ## px kept between it and his feet (OrbitScreen raises the frame by banner_room())
+var _banner_rect := Rect2()  # where the banner rests (none: no area)
 var _pop_y := 0.3
 const POP_LIFE := 1.6  ## a moment's line lasts this long ...
 const POP_RISE := 30.0  ## ... rising this fast (px a second) (slower high on the screen, they sat on the stones)
@@ -298,6 +300,7 @@ func _draw() -> void:
 	# (the polish pass, round 29: it slid up from under the screen's edge and back down, so for half a second at each
 	# end it showed cut in two by the edge, its words half gone: now it is stamped in place, a little large and
 	# settling, and fades where it rests)
+	_banner_rect = Rect2()
 	if not _banners.is_empty():
 		var B: Array = _banners[0]
 		if float(B[1]) < 0.0:
@@ -312,6 +315,7 @@ func _draw() -> void:
 			var text: String = B[0]
 			var tw := fb.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
 			var box := Rect2(get_rect().size.x * 0.5 - (tw + 100.0) * 0.5, safe.end.y - 96.0, tw + 100.0, 64.0)
+			_banner_rect = box
 			var k := 1.0 + BANNER_POP * (1.0 - smoothstep(0.0, BANNER_SETTLE, age))
 			draw_set_transform(box.get_center() * (1.0 - k), 0.0, Vector2(k, k))  # (scaled round its middle)
 			_banner_box.bg_color = Color(INK, 0.92 * drop)
@@ -551,6 +555,8 @@ func _draw_beasts_away(safe: Rect2) -> void:
 		var at := mid + d * minf(t, 1.0)
 		if _coach_shown > 0.01 and _coach_key != "" and _coach_rect.grow(40.0).has_point(at):
 			continue  # (under the tip's plate: tucked half under its end, or set beside it pointing into it, it misread)
+		if _banner_rect.has_area() and _banner_rect.grow(40.0).has_point(at):
+			at.y = _banner_rect.position.y - 64.0  # (the polish pass, round 30: over a goal's banner, clear of it)
 		var dir := d.normalized()
 		var side := dir.orthogonal()
 		var near := 1.0 - clampf((far - 500.0) / 800.0, 0.0, 1.0)
@@ -571,6 +577,14 @@ func _draw_beasts_away(safe: Rect2) -> void:
 		draw_colored_polygon(PackedVector2Array([tip + dir * 9.0, at - dir * 27.0 * pulse + side * 30.0 * pulse,
 				at - dir * 12.0 * pulse, at - dir * 27.0 * pulse - side * 30.0 * pulse]), Color(INK, 0.9))
 		draw_colored_polygon(dart, Color(OrbitView.DANGER, 0.6 + 0.4 * near))
+
+
+## How much of the screen's foot the goal's banner holds now, his gap over it included (0 with none): the camera
+## keeps his feet over it. (the polish pass, round 30: low in the frame he stood on its words, his red X under it)
+func banner_room() -> float:
+	if _banners.is_empty():
+		return 0.0
+	return get_rect().size.y - (_safe_rect().end.y - 96.0) + BANNER_GAP
 
 
 ## How much `at` (in the HUD's units) lies on a stone, its tree's crown included: 1 on it, 0 clear by 40 or more.
