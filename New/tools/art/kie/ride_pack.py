@@ -15,7 +15,12 @@ drawing's left-right place is the one that fits it best on the drawings before a
 still over the shield while his scarf flutters and his knees give. Brought to his size by his head against his run's
 (k: the drawings are drawn larger than his air sheet's, the hair's area misleads here).
 
+(polish round 27) The page holds his shield alone too (ride_shield.py: the first drawing's shield, his boots taken
+off it), and its origin: the point that lies on the first drawing's origin, where he stands; when he plunges into the
+Moon Lake off it, it stays on the water (HeroView.shield_left()).
+
     python3 tools/art/kie/ride_cut.py
+    python3 tools/art/kie/ride_shield.py
     python3 tools/art/kie/ride_pack.py
 """
 import json
@@ -80,16 +85,23 @@ def main() -> None:
         x = round((hips - place[j]) * K, 1)  # his hips over his box, in this drawing's own px
         pics.append(r)
         frames.append({"hips": [x, round(r.shape[0] * 0.45, 1)], "origin": [x, float(r.shape[0] - 1)]})
+    cut = json.loads((CUT / "shield.json").read_text())
+    assert cut["cell"] == "%02d" % ORDER[0]
+    shield = resized(rgba(CUT / "shield.png"), K)
+    pics.append(shield)
     w, h, spots = pack([(p.shape[1] + 2 * PAD, p.shape[0] + 2 * PAD) for p in pics])
     page = np.zeros((h, w, 4), np.float32)
-    for (a, f), (x0, y0) in zip(zip(pics, frames), spots):
+    for (a, f), (x0, y0) in zip(zip(pics, frames + [{}]), spots):
         x0, y0 = x0 + PAD, y0 + PAD
         page[y0:y0 + a.shape[0], x0:x0 + a.shape[1]] = a
         f["page"] = 0
         f["region"] = [x0, y0, a.shape[1], a.shape[0]]
+    first = frames[0]["origin"]
+    lone = {"region": [spots[-1][0] + PAD, spots[-1][1] + PAD, shield.shape[1], shield.shape[0]],
+            "origin": [first[0], round(first[1] - cut["top"] * K, 1)]}
     Image.fromarray((page * 255.0 + 0.5).astype(np.uint8), "RGBA").save(OUT / "hero_ride.png", optimize=True)
     (OUT / "hero_ride.json").write_text(json.dumps({"page": "hero_ride.png", "fps": FPS, "loop": True,
-                                                    "frames": frames}, indent=1))
+                                                    "frames": frames, "shield": lone}, indent=1))
     print("hero_ride.png %d x %d, %d drawings, places %s" % (w, h, n, place.round(1)))
 
 

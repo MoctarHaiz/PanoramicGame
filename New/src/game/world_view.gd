@@ -66,6 +66,18 @@ var _banks: Array = []  # [material, column, row] of each bank standing in a poo
 var _ground_task := -1  # round 10: the worker thread working out the ground's data (-1: none)
 var _water: Array[ShaderMaterial] = []  # the pools' (round 9: the scroll for their reflection)
 var _was_climbing := false
+## (polish round 27, world 2) his shield, left on the Moon Lake as he plunged off it riding (HeroView.shield_left()):
+## it glides on a little, slaps flat and bobs, then sinks
+var _shield: Sprite2D
+var _shield_t := 0.0
+var _shield_tilt := 0.0
+const SHIELD_GLIDE := 0.4  ## its glide on the water at first, against his speed, slowing by e every 1/SHIELD_DRAG s
+const SHIELD_DRAG := 2.0
+const SHIELD_FLOAT := 8.0  ## units its underside lies under the surface, and its bob there
+const SHIELD_BOB := 3.0
+const SHIELD_STAY := 1.1  ## seconds it floats, then it sinks (units at its first second of sinking) and fades
+const SHIELD_SINK := 60.0
+const SHIELD_FADE := 0.8
 var _bandit_air := {}  # bandit id -> it was in a leap in the last frame
 var _moon: MoonView  # (world 2: Level.moon) its rune stones, springs, bridges and the Moon Masks' blinks
 var _camps: CampView  # the camp fires a run goes on from (2026-11-15), laid once the painted ground is worked out
@@ -482,6 +494,8 @@ func refresh(delta := 0.0) -> void:
 		m.set_shader_parameter(&"scroll", scroll)
 	_watch_splashes(scroll)
 	_place_hero(delta)
+	if _shield:
+		_float_shield(delta)
 	_place_bandits(scroll, delta)
 	_place_rings()
 
@@ -562,6 +576,37 @@ func _on_stung(sp: World.Spirit, _lives: int) -> void:
 ## (world 2) Into the Moon Lake from the air: a splash where he broke its surface.
 func _on_plunged(lx: float) -> void:
 	Fx.splash(fx, _fx(Vector2(lx - world.scroll, world.lake_top(lx))), 1.1)
+	# (polish round 27) off his shield: it stays on the water where it was drawn, under him (in the level, behind
+	# the lake's front water)
+	var s := _hero.shield_left()
+	if s == null:
+		return
+	if _shield:
+		_shield.queue_free()
+	s.transform = _level_root.global_transform.affine_inverse() * _hero.global_transform
+	_level_root.add_child(s)
+	_shield = s
+	_shield_t = 0.0
+	_shield_tilt = s.rotation
+
+
+func _float_shield(delta: float) -> void:
+	_shield_t += delta
+	var t := _shield_t
+	_shield.position.x += SHIELD_GLIDE * World.SCROLL_SPEED * 60.0 * exp(-t * SHIELD_DRAG) * delta
+	var top := world.lake_top(_shield.position.x)
+	if top < INF:
+		var sunk := maxf(t - SHIELD_STAY, 0.0)
+		var to := top + SHIELD_FLOAT + SHIELD_BOB * sin(t * 5.0) * exp(-t * 1.2) + sunk * sunk * SHIELD_SINK
+		_shield.position.y = lerpf(_shield.position.y, to, 1.0 - exp(-delta * 14.0))
+	_shield.rotation = _shield_tilt * exp(-t * 4.0) * cos(t * 8.0)
+	var seen := clampf(1.0 - (t - SHIELD_STAY) / SHIELD_FADE, 0.0, 1.0)
+	(_shield.material as ShaderMaterial).set_shader_parameter(&"opacity", seen)
+	(_shield.material as ShaderMaterial).set_shader_parameter(&"outline_opacity", seen)
+	_shield.modulate.a = seen
+	if seen <= 0.0:
+		_shield.queue_free()
+		_shield = null
 
 
 ## (world 2) Out of the water in a leap: a splash, a ring of light on the surface as big as the leap, his trail.

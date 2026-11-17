@@ -221,6 +221,9 @@ static var _swim_fps := 11.0
 static var _ride: Array = []  # (worlds 1 and 2) his shield ride's frames (their page: one of _pages' last)
 static var _extra := PackedStringArray()  # the jsons of the world pages loaded last in _pages (world_frames()), in order
 static var _ride_fps := 10.0
+## (polish round 27) his shield alone on the ride's page: its region, its origin (the point on the first ride drawing's
+## origin) and its page (HeroView.shield_left())
+static var _ride_shield := {}
 
 var _sprite: Sprite2D
 var _cast: Sprite2D  # his shadow on the hut at home (HOME_CAST)
@@ -313,6 +316,7 @@ static func world_frames(moon: bool) -> void:
 	_extra = PackedStringArray()
 	_swim = []
 	_ride = []
+	_ride_shield = {}
 	for path in want:
 		if not ResourceLoader.exists(path):
 			continue
@@ -331,6 +335,35 @@ static func world_frames(moon: bool) -> void:
 		else:
 			_ride = into
 			_ride_fps = float(s.fps)
+			_ride_shield = s.get("shield", {}).duplicate()
+			if not _ride_shield.is_empty():
+				_ride_shield.page = slot
+
+
+## (polish round 27, world 2; the round 23 judge: "the shield vanishes in one frame as he starts to swim") as he plunges
+## off his shield into the Moon Lake: the shield alone where it is drawn in this frame (his transform: in his parent's
+## space), with his look (his shader, set to its region), for the lake to keep; null when he is not riding it.
+func shield_left() -> Sprite2D:
+	if _anim != &"ride" or _ride_shield.is_empty():
+		return null
+	var s := Sprite2D.new()
+	s.texture = _pages[int(_ride_shield.page)]
+	s.centered = false
+	s.region_enabled = true
+	var r: Array = _ride_shield.region
+	s.region_rect = Rect2(r[0], r[1], r[2], r[3])
+	var o := Vector2(_ride_shield.origin[0], _ride_shield.origin[1])
+	s.offset = -o
+	s.transform = transform
+	var m: ShaderMaterial = _material.duplicate()
+	var size := s.texture.get_size()
+	m.set_shader_parameter(&"region", Vector4(r[0] / size.x, r[1] / size.y, r[2] / size.x, r[3] / size.y))
+	m.set_shader_parameter(&"figure_box", Vector4(-o.x, -o.y, r[2], r[3]))
+	m.set_shader_parameter(&"bend_on", false)
+	m.set_shader_parameter(&"grip_on", false)
+	m.set_shader_parameter(&"amount", 0.0)
+	s.material = m
+	return s
 
 
 func _init() -> void:
