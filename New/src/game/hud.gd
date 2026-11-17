@@ -320,7 +320,7 @@ func _camp_lit(i: int) -> void:
 	_notice_show(pill, CAMP_HOLD)
 
 
-const NOTICE_Z := 12  ## the notices under the bar: over GameScreen's Red Bobs flying to the counter (its fliers, z 11)
+const NOTICE_Z := 1  ## the notices under the bar: over the HUD's own plates (the HUD itself is over the Red Bobs in flight)
 const NOTICE_IN := 0.18
 const NOTICE_OUT := 0.14
 

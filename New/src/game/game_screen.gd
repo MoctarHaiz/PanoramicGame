@@ -160,6 +160,7 @@ const DEATH_FRAME := 0.4
 ## The panels, the start card, the lessons and the resume countdown are drawn over the world's effects
 ## (WorldView.fx is at z 10: a knock-out's "+1" landed on the pause panel's buttons).
 const OVERLAY_Z := 20
+const HUD_Z := 12  ## over the Red Bobs flying to the counter (_fliers, z 11), under the overlays
 const DEATH_FRAME_TIME := 0.5
 ## New (UX): no ad banner while playing unless the config asks for one ([ads] banner_in_play): under
 ## the swipe area it invites accidental clicks (AdMob's placement policy); pause and results show it.
@@ -194,11 +195,15 @@ func enter(data: Dictionary) -> void:
 	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_flash)
 	hud = Hud.new()
+	# (polish round 44: the Red Bobs flying to the counter, z 11, drew over the HUD: in their last frames each one sat
+	# on the counter's gem, a second gem beside it, and its streak crossed the count; the HUD is over them now, and a
+	# Red Bob rising into the counter from below slips in behind its plate)
+	hud.z_index = HUD_Z
 	add_child(hud)
 	hud.setup(world)
 	hud.pause_pressed.connect(pause_game)
 	_fliers = Node2D.new()
-	_fliers.z_index = 11  # New (audio): over the effects layer (view.fx, z 10): the pickup's ring never covers its face
+	_fliers.z_index = 11  # New (audio): over the world's effects (view.fx): the pickup's ring never covers its face; under the HUD
 	add_child(_fliers)
 	world.jumped.connect(func() -> void: Audio.play_sfx(&"jump"))
 	world.landed.connect(_on_landed)
