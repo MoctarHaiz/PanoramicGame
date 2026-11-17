@@ -53,10 +53,8 @@ var _threads := 1  ## the long thread's patterns won so far (WeaverThreads)
 var _banners: Array = []  # goals met, waiting their turn: [text, the time it showed (-1 while waiting)]
 var _banner_box := StyleBoxFlat.new()
 const BANNER_TIME := 2.6
-const BANNER_IN := 0.12  ## s to fade in where it rests
-const BANNER_OUT := 0.15  ## s to fade out where it rests
-const BANNER_POP := 0.14  ## how much larger it comes in
-const BANNER_SETTLE := 0.18  ## s to settle to its size
+const BANNER_IN := 0.18  ## s to pop up where it rests, from half its size a little past full and back (round 51)
+const BANNER_OUT := 0.12  ## s to shrink away whole where it rests
 const BANNER_GAP := 80.0  ## px kept between it and his feet (OrbitScreen raises the frame by banner_room())
 var _banner_rect := Rect2()  # where the banner rests (none: no area)
 var _pop_y := 0.3
@@ -320,7 +318,8 @@ func _draw() -> void:
 	# a goal met: its own banner at the bottom, one at a time (not a third line of the moments, clear of them).
 	# (the polish pass, round 29: it slid up from under the screen's edge and back down, so for half a second at each
 	# end it showed cut in two by the edge, its words half gone: now it is stamped in place, a little large and
-	# settling, and fades where it rests)
+	# settling, and fades where it rests. Round 51: its fades left a see-through banner over the stars, a frame in five
+	# at each end: it pops up and shrinks away whole and solid where it rests, as the coach line, never see-through)
 	_banner_rect = Rect2()
 	if not _banners.is_empty():
 		var B: Array = _banners[0]
@@ -331,25 +330,26 @@ func _draw() -> void:
 		if age > BANNER_TIME:
 			_banners.pop_front()
 		else:
-			var drop := smoothstep(0.0, BANNER_IN, age) * (1.0 - smoothstep(BANNER_TIME - BANNER_OUT, BANNER_TIME, age))
 			var fb: Font = Ui.font_slant
 			var text: String = B[0]
 			var tw := fb.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
 			var box := Rect2(get_rect().size.x * 0.5 - (tw + 100.0) * 0.5, safe.end.y - 96.0, tw + 100.0, 64.0)
 			_banner_rect = box
-			var k := 1.0 + BANNER_POP * (1.0 - smoothstep(0.0, BANNER_SETTLE, age))
+			var u_in := clampf(age / BANNER_IN, 0.0, 1.0)
+			var u_out := clampf((BANNER_TIME - age) / BANNER_OUT, 0.0, 1.0)
+			var k := 0.5 + 0.5 * (1.0 + 2.2 * pow(u_in - 1.0, 3.0) + 1.2 * pow(u_in - 1.0, 2.0)) if u_out >= 1.0 else 0.3 + 0.7 * u_out * u_out
 			draw_set_transform(box.get_center() * (1.0 - k), 0.0, Vector2(k, k))  # (scaled round its middle)
-			_banner_box.bg_color = Color(INK, 0.92 * drop)
-			_banner_box.border_color = Color(WeaverGoals.MET, drop)
+			_banner_box.bg_color = Color(INK, 0.92)
+			_banner_box.border_color = WeaverGoals.MET
 			draw_style_box(_banner_box, box)
 			var pop2 := 1.0 + 0.5 * exp(-age * 6.0)
 			var b := box.position + Vector2(38.0, 32.0)
-			BeadArt.shiny(self, b, 16.0 * pop2, Color(WeaverGoals.MET, drop))
+			BeadArt.shiny(self, b, 16.0 * pop2, WeaverGoals.MET)
 			draw_polyline(PackedVector2Array([b + Vector2(-7, 0) * pop2, b + Vector2(-1, 6) * pop2, b + Vector2(8, -7) * pop2]),
-					Color(INK, drop), 4.5, true)
+					INK, 4.5, true)
 			var tp := box.position + Vector2(68.0, 44.0)
-			draw_string_outline(fb, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, 10, Color(INK, drop))
-			draw_string(fb, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(Color("dffcf8"), drop))
+			draw_string_outline(fb, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, 10, INK)
+			draw_string(fb, tp, text, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color("dffcf8"))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	# the new weaver's line (the polish pass, round 45: it faded in and out as it slid 20 px, and it comes and goes
 	# often (out of his way, under a goal's banner): a run filmed at every frame caught it see-through in one frame of
