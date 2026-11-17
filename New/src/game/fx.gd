@@ -578,10 +578,12 @@ static func bob_flight(parent: Node, from: Vector2, to: Vector2, start_size: flo
 	light.width = start_size * 0.8
 	# (blind round j9_7: "a tight cluster of red gems and pickup flashes sits right on the hero's torso and arm, so the
 	# avatar's silhouette disappears into a red blob ... keep the trail at least one body-width ahead") up and ahead
-	# first, off his body (it went up and back, over his head, before), then into the counter from below-left (a wide
-	# swoop: a narrower one drew its streak across the counter, the A/B after it)
+	# first, off his body (it went up and back, over his head, before), then up into the counter from below (a wide
+	# swoop: a narrower one drew its streak across the counter, the A/B after it; polish round 43: it came in from the
+	# lower left, level with the counter for its last stretch, and every Red Bob and its streak crossed the xN badge
+	# docked at the counter's left: rising from under the counter it clears the badge by 25 units or more)
 	var c1 := from + Vector2(70.0, -minf(90.0, 40.0 + from.distance_to(to) * 0.1))
-	var c2 := to + Vector2(-minf(220.0, from.distance_to(to) * 0.35), 70.0)
+	var c2 := to + Vector2(-minf(40.0, from.distance_to(to) * 0.05), minf(220.0, 80.0 + from.distance_to(to) * 0.2))
 	var t := s.create_tween()
 	# (blind round j9_3: "coin bubbles stack directly on the hero's body at the peak of his jump and hide his pose ... pop
 	# them on contact faster": a run of them lingered on him, slow for their first third) it leaves him at once, and
