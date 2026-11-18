@@ -775,6 +775,16 @@ func bandit_screen_rects() -> Array[Rect2]:
 	return out
 
 
+## One bandit's drawn body in screen pixels, from its feet to the top of its hair (Rect2() when it is not drawn):
+## the lesson that teaches the throw lights it and marks it as the target.
+func bandit_body_rect(b: World.Bandit) -> Rect2:
+	var v: BanditView = _bandits.get(b.id)
+	if not is_instance_valid(v) or not v.visible:
+		return Rect2()
+	var tall := World.BANDIT_SIZE.y * BanditView.KO_HEAD + GameArt.FEET_SINK
+	return _actors.get_global_transform() * Rect2(v.position.x - 50.0, v.position.y - tall, 100.0, tall)
+
+
 func _place_bandits(scroll: float, delta: float) -> void:
 	for b in world.bandits:
 		var v: BanditView = _bandits.get(b.id)

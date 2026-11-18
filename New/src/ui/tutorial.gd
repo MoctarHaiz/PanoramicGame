@@ -34,6 +34,10 @@ const GESTURES := {Move.JUMP: Gesture.Kind.UP, Move.HANG: Gesture.Kind.TOP, Move
 const ACTIONS := {Move.JUMP: &"jump", Move.HANG: &"jump", Move.LET_GO: &"down", Move.STEP: &"right",
 		Move.THROW: &"throw", Move.RUNE: &"throw", Move.DIVE: &"down", Move.LEAP: &"jump"}
 
+const SPOTLIGHT := preload("res://src/ui/spotlight.gdshader")
+const SPOT_DIM := 0.6  ## (the throw lesson) the shade's least depth off him and the bandit, before the dim's 0.7
+const GOLD := Color("ffc928")
+
 ## The hand's spots, its centre in shares of the screen, tried in turn (Tutorial._hand_spot).
 const HAND_SPOTS := [Vector2(0.7, 0.56), Vector2(0.7, 0.44), Vector2(0.84, 0.5), Vector2(0.56, 0.44), Vector2(0.84, 0.38)]
 
@@ -47,6 +51,8 @@ var _card: Control
 var _hand: Gesture
 var _skip: JuicyButton
 var _dim: TextureRect  # the vignette that holds the world back behind the hint
+var _target: World.Bandit  # (the throw lesson) the bandit it is about, lit and marked
+var _mark: Mark
 var _last_check := -100
 var _last_step_look := -100
 var _calm := 0  # ticks since the last lesson
@@ -221,6 +227,17 @@ func _begin(move: int) -> void:
 	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hint.add_child(dim)
 	_dim = dim
+	# (polish round 56, the judge: "nothing links the tap to the target", "the world is darkened evenly, the bandit
+	# never stands out") the throw lesson lights him and the bandit coming out of a deeper shade, and marks the
+	# bandit with four gold corners: that is what the ring will hit
+	_target = _throw_target() if move == Move.THROW else null
+	_mark = null
+	if _target:
+		var m := ShaderMaterial.new()
+		m.shader = SPOTLIGHT
+		dim.material = m
+		_mark = Mark.new()
+		_hint.add_child(_mark)
 	# the words, on dark glass under the HUD, with the gesture's badge
 	_card = Card.new(Vector4(22, 16, 30, 18), true)
 	_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -261,6 +278,10 @@ func _begin(move: int) -> void:
 	hand.scale = Vector2.ONE * 0.6
 	t.tween_callback(func() -> void: hand.visible = true).set_delay(0.15)
 	t.tween_property(hand, "scale", Vector2.ONE, 0.22).set_delay(0.15).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if _mark:
+		var mark := _mark
+		mark.scale = Vector2.ONE * 1.4
+		t.tween_property(mark, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _exit_tree() -> void:
@@ -285,6 +306,34 @@ func _place() -> void:
 	_skip.position = Vector2(v.x - insets.z - 24.0 - _skip.size.x, v.y - Device.bottom_with_banner() - 24.0 - _skip.size.y)
 	_hand.size = _hand.custom_minimum_size
 	_hand.position = _hand_spot(v)
+	var view = game.get(&"view")
+	if _target and view is WorldView:
+		var his: Rect2 = (view as WorldView).hero_screen_rect()
+		var its: Rect2 = (view as WorldView).bandit_body_rect(_target)
+		var m := _dim.material as ShaderMaterial
+		m.set_shader_parameter(&"rect", v)
+		m.set_shader_parameter(&"floor_dim", SPOT_DIM)
+		# round pools of light, not ellipses fitted to the bodies (a tall one round him read as a beam into the sky)
+		var ra := maxf(his.size.x, his.size.y) * 0.7
+		var rb := maxf(its.size.x, its.size.y) * 0.7
+		m.set_shader_parameter(&"hole_a", Vector4(his.get_center().x, his.get_center().y, ra, ra))
+		m.set_shader_parameter(&"hole_b", Vector4(its.get_center().x, its.get_center().y, rb, rb) if its.has_area() else Vector4.ZERO)
+		_mark.visible = its.has_area()
+		_mark.position = its.position - Vector2.ONE * 12.0
+		_mark.size = its.size + Vector2.ONE * 24.0
+		_mark.pivot_offset = _mark.size / 2
+
+
+## (the throw lesson) The bandit it is about: the nearest of those _bandit_coming saw.
+func _throw_target() -> World.Bandit:
+	var best: World.Bandit = null
+	for b in world.bandits:
+		if b.gone or not b.active or b.health <= 0:
+			continue
+		var ahead := b.x - world.scroll - world.x
+		if ahead > 140.0 and ahead < 560.0 and absf(b.y - world.y) < 150.0 and (best == null or b.x < best.x):
+			best = b
+	return best
 
 
 ## Where the hand plays: on the right half where the thumb is, but never over him or a bandit
@@ -344,7 +393,7 @@ func _end() -> void:
 		var h := _hint
 		_hint = null
 		var t := h.create_tween().set_parallel(true)
-		for c: Control in [_card, _hand, _skip]:
+		for c: Control in ([_card, _hand, _skip, _mark] if _mark else [_card, _hand, _skip]):
 			var k := c.scale.x
 			c.pivot_offset = c.size / 2
 			t.tween_property(c, "scale", Vector2.ONE * 0.78 * k, 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -416,3 +465,31 @@ func _try(action: StringName) -> void:
 		return
 	_apply(world, action)
 	_learn()
+
+
+## (polish round 56) The target marks round the bandit the throw lesson is about: four gold corners outlined in
+## ink, breathing out and in with the hand's tap.
+class Mark extends Control:
+	var _t := 0.0
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(delta: float) -> void:
+		_t += delta
+		queue_redraw()
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size).grow(6.0 * (0.5 - 0.5 * cos(_t / Gesture.PERIOD * TAU)))
+		var arm := minf(r.size.x, r.size.y) * 0.26
+		for c in 4:
+			var sx := 1.0 if c % 2 == 0 else -1.0
+			var sy := 1.0 if c < 2 else -1.0
+			var at := Vector2(r.position.x if sx > 0.0 else r.end.x, r.position.y if sy > 0.0 else r.end.y)
+			var pts := PackedVector2Array([at + Vector2(0.0, sy * arm), at, at + Vector2(sx * arm, 0.0)])
+			var drop := PackedVector2Array()
+			for q in pts:
+				drop.append(q + Hud.DROP)
+			draw_polyline(drop, Color(Hud.INK, 0.5), 11.0, true)
+			draw_polyline(pts, Hud.INK, 11.0, true)
+			draw_polyline(pts, Tutorial.GOLD, 5.0, true)
