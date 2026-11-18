@@ -34,6 +34,9 @@ const GESTURES := {Move.JUMP: Gesture.Kind.UP, Move.HANG: Gesture.Kind.TOP, Move
 const ACTIONS := {Move.JUMP: &"jump", Move.HANG: &"jump", Move.LET_GO: &"down", Move.STEP: &"right",
 		Move.THROW: &"throw", Move.RUNE: &"throw", Move.DIVE: &"down", Move.LEAP: &"jump"}
 
+## The hand's spots, its centre in shares of the screen, tried in turn (Tutorial._hand_spot).
+const HAND_SPOTS := [Vector2(0.7, 0.56), Vector2(0.7, 0.44), Vector2(0.84, 0.5), Vector2(0.56, 0.44), Vector2(0.84, 0.38)]
+
 ## True while a lesson holds the world still.
 var holding := false
 var lesson := 0  ## the Move being taught (0: none)
@@ -278,10 +281,37 @@ func _place() -> void:
 	_card.position = Vector2((v.x - _card.size.x) / 2, insets.y + 96.0 - _card.size.y * (1.0 - k) / 2)
 	_card.pivot_offset = _card.size / 2
 	_card.set_meta(&"fit", k)
-	_hand.size = _hand.custom_minimum_size
-	_hand.position = Vector2(v.x * 0.7 - _hand.size.x / 2, v.y * 0.56 - _hand.size.y / 2)
 	_skip.size = _skip.get_combined_minimum_size()
 	_skip.position = Vector2(v.x - insets.z - 24.0 - _skip.size.x, v.y - Device.bottom_with_banner() - 24.0 - _skip.size.y)
+	_hand.size = _hand.custom_minimum_size
+	_hand.position = _hand_spot(v)
+
+
+## Where the hand plays: on the right half where the thumb is, but never over him or a bandit
+## (polish round 55: at the first throw it sat on the bandit it teaches to hit, hiding it), nor over
+## the card or Skip. The first clear spot of HAND_SPOTS; with none clear, the one that hides least.
+func _hand_spot(v: Vector2) -> Vector2:
+	var avoid: Array[Rect2] = [Rect2(_card.position, _card.size), Rect2(_skip.position, _skip.size)]
+	var view = game.get(&"view")
+	if view is WorldView:
+		avoid.append((view as WorldView).hero_screen_rect())
+		avoid.append_array((view as WorldView).bandit_screen_rects())
+	var reach := _hand.reach()
+	var floor_y := v.y - Device.bottom_with_banner()
+	var best := Vector2.ZERO
+	var least := INF
+	for spot: Vector2 in HAND_SPOTS:
+		var at := Vector2(v.x * spot.x, v.y * spot.y) - _hand.size / 2
+		var r := Rect2(at + reach.position, reach.size)
+		var hidden := maxf(r.end.y - floor_y, 0.0) * r.size.x  # off the bottom: as bad as hiding that much
+		for a in avoid:
+			hidden += r.grow(10.0).intersection(a).get_area()
+		if hidden < least:
+			least = hidden
+			best = at
+		if hidden <= 0.0:
+			break
+	return best
 
 
 ## Ends every lesson (the Skip button).

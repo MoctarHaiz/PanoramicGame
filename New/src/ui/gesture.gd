@@ -77,6 +77,19 @@ func _draw() -> void:
 		_hand(o, s)
 
 
+## Where the playing hand and its arrow reach, in local pixels: the hand hangs from its fingertip, so it
+## reaches below the badge's square (Tutorial keeps this clear of the hero and the bandits).
+func reach() -> Rect2:
+	var s := minf(size.x, size.y)
+	var o := Vector2((size.x - s) / 2, (size.y - s) / 2)
+	var r := Rect2(0.14, 0.15, 0.72, 1.24)  # up, top, down: the hand slides along a column
+	if kind == Kind.TAP:
+		r = Rect2(0.13, 0.13, 0.74, 0.97)
+	elif kind == Kind.RIGHT:
+		r = Rect2(-0.06, 0.36, 1.22, 0.71)
+	return Rect2(o + r.position * s, r.size * s)
+
+
 ## The fat arrow along the path, its trail ghosted behind it.
 func _arrow(o: Vector2, s: float, line: float) -> void:
 	var p: Array = _path()

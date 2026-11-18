@@ -765,6 +765,16 @@ func hero_screen_rect() -> Rect2:
 	return _actors.get_global_transform() * r
 
 
+## The bandits drawn on screen, each its body in screen pixels, from its feet up (Tutorial keeps its hand off them).
+func bandit_screen_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var t := _actors.get_global_transform()
+	for v: BanditView in _bandits.values():
+		if is_instance_valid(v) and v.visible and v.modulate.a > 0.1:
+			out.append(t * Rect2(v.position.x - 62.0, v.position.y - 190.0, 124.0, 190.0))
+	return out
+
+
 func _place_bandits(scroll: float, delta: float) -> void:
 	for b in world.bandits:
 		var v: BanditView = _bandits.get(b.id)
