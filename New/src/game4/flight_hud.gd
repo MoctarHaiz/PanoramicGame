@@ -48,6 +48,7 @@ var _clock := 0.0
 var _shown_score := 0.0
 var _radio := ""
 var _radio_at := -10.0
+var _radio_key := ""  ## the string key of the line shown (a fixed fault sinks its own call: hush())
 var _radio_x := 0.0
 var _leave_at := -1.0  ## when leave() was called (-1: playing)
 var _warn_at := Vector2(-1.0, -1.0)  ## the warning plate's place on the screen, eased (y -1: none shown)
@@ -77,6 +78,10 @@ func setup(w: FlightWorld, v: FlightView) -> void:
 	_warn_box.border_color = INK
 	_warn_box.anti_aliasing = true
 	w.radio.connect(_on_radio)
+	# (the polish pass, round 68: "Gear stuck! Tap, tap, tap..." still typed itself out and stayed 5 s after his taps
+	# had shaken the gear down, "GEAR DOWN +30" under it: a fixed fault's call now sinks out at once)
+	w.gear_freed.connect(func(_p: int) -> void: hush("W4_RADIO_GEAR"))
+	w.fire_out.connect(func(_p: int) -> void: hush("W4_RADIO_FIRE"))
 	w.crashed.connect(func(_at: Vector2, _why: StringName) -> void:
 		var k := clampi(world.planes, 0, 2)
 		_lost_at[k] = _clock)
@@ -109,7 +114,14 @@ func to_screen(p: Vector2) -> Vector2:
 	return stage_at + p * stage_k
 
 
+## The radio line sinks out now (solid, as its end), if it is still the call `key`.
+func hush(key: String) -> void:
+	if _radio_key == key:
+		_radio_at = minf(_radio_at, _clock - (RADIO_LIFE - RADIO_OUT))
+
+
 func _on_radio(key: String, args: Array) -> void:
+	_radio_key = key
 	var words := tr(key)
 	var names: Array = []
 	for a: Variant in args:

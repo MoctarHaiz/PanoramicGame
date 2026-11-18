@@ -26,7 +26,7 @@ extends Node
 ## Not in the default list: share (the 1200 x 630 picture a player shares, ShareCard: the same on
 ## every device), controls (the pause with its Controls open: the five moves), credits (the settings' About).
 ## camp (a camp fire flaring up as he runs past it) and continue (caught past it: the panel's CONTINUE), 2026-11-15.
-## tour (worlds 3 and 4): a whole bot run, a frame every --every seconds (3), --frames at most (60).
+## tour (worlds 3 and 4): a whole bot run, a frame every --every seconds (3), --frames at most (60), --from seconds in.
 ## (world 3) --banner=0.05,2.5 takes frames that many seconds after each goal's banner shows, instead.
 ## (world 3) --coach=2,5 takes frames that many ticks after the new weaver's line at the bottom starts to come or go.
 ## (world 3) --leaving=0.3,0.1 (before a moment's line ends), --fuseout=0.2,0.5 (after the fuse burns out), --dive=0.3,0.7
@@ -871,6 +871,7 @@ func _tour(vp: SubViewport, device: String) -> void:
 					_save(vp.get_texture().get_image(), device, "tour_%02d" % k)
 			last = float(hud._pops[-1][3]) if not hud._pops.is_empty() else -1.0
 		return
+	await _wait(float(a.get("from", "0")))  # (--from=85: the first frame that many seconds later, then every --every)
 	for n in frames:
 		await _wait(every)
 		_draw_now()
