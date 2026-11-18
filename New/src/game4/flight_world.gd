@@ -336,10 +336,12 @@ func airport_at(x: float) -> int:
 	return -1
 
 
-## The next airport ahead of him (its runway's end not passed), or -1.
+## The next airport ahead of him (its runway's end not passed), or -1. In the air, never the one he last landed at:
+## he lifts off over its runway, its end still ahead (polish round 59: the tower said "Next stop:" the airport he was
+## leaving, and the HUD named it till he passed its end).
 func next_airport() -> int:
 	for i in airports.size():
-		if airports[i].x1 > pos.x + 1.0 and i > 0:
+		if airports[i].x1 > pos.x + 1.0 and i > 0 and not (i == landed_at and in_air()):
 			return i
 	return -1
 
