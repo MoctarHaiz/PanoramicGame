@@ -38,9 +38,10 @@ const PROMPT_LEAD := 0.2  ## the prompt fades in this long before a tap may skip
 const EDGE := Vector2(30.0, 18.0)  ## from the prompt to the safe area's right edge and foot
 const NEXT_SIZE := Vector2(236.0, 132.0)  ## the next world's card (the menu's card picture is 384 x 254)
 const NEXT_GAP := 30.0  ## from the card's foot to the prompt's top
-const NEXT_AT := 0.95  ## it comes in (World.end_time), sliding NEXT_SLIDE units from the right, in NEXT_TIME
-const NEXT_SLIDE := 70.0
+const NEXT_AT := 0.95  ## it pops up in its place (World.end_time), whole, in NEXT_TIME, with CONTINUE under it
 const NEXT_TIME := 0.22
+## (polish round 57) Nothing on the card fades in any more: the title, the plate with the tally and the stars, CONTINUE
+## and the next world's card each come whole and solid (stamped, popped, slid in), never a see-through ghost over him.
 
 var _world: World
 var _title: Control
@@ -142,18 +143,21 @@ func _process(_delta: float) -> void:
 		_shown += 1
 	if _step == 2 and t >= World.SKIP_AFTER - PROMPT_LEAD:
 		_step = 3
-		_prompt.create_tween().tween_property(_prompt, "modulate:a", 1.0, PROMPT_LEAD)
+		_prompt.modulate.a = 1.0  # popped in, whole
+		if Prefs.motion() and _prompt is JuicyButton:
+			var go := _prompt as JuicyButton
+			go.create_tween().tween_method(go._set_squash, 0.6, 1.0, PROMPT_LEAD).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if _next and t >= NEXT_AT:
 		_next_in = clampf((t - NEXT_AT) / NEXT_TIME, 0.0, 1.0)
 	_place()
 
 
-## The title stamps down onto the sky (it comes in large and settles; only fades in with reduced motion).
+## The title stamps down onto the sky: solid from its first frame, it comes in large and settles (only shown, with
+## reduced motion).
 func _stamp() -> void:
-	var t := _title.create_tween().set_parallel()
-	t.tween_property(_title, "modulate:a", 1.0, 0.1)
+	_title.modulate.a = 1.0
 	if Prefs.motion():
-		t.tween_property(_title, "scale", Vector2.ONE, 0.24).from(Vector2.ONE * 1.6) \
+		_title.create_tween().tween_property(_title, "scale", Vector2.ONE, 0.24).from(Vector2.ONE * 1.6) \
 				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
@@ -174,12 +178,14 @@ func _stamp_star(star: StarBadge) -> void:
 func _count_up() -> void:
 	var bobs := _world.bobs
 	var of := " / %d" % maxi(_world.bobs_reachable(), bobs)
-	var t := _tally.create_tween()
-	t.tween_property(_tally, "modulate:a", 1.0, 0.12)
-	t.parallel().tween_property(_stars, "modulate:a", 1.0, 0.12)
-	t.parallel().tween_property(_shade, "modulate:a", 1.0, 0.2)
+	var t := _tally.create_tween().set_parallel(true)
+	for c: Control in [_shade, _tally, _stars]:  # the plate pops up with what is on it, one piece (pivots: _place)
+		c.modulate.a = 1.0
+		if Prefs.motion():
+			c.scale = Vector2.ONE * 0.8
+			t.tween_property(c, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if Prefs.motion() and bobs > 0:
-		t.parallel().tween_method(func(v: float) -> void: _count.text = str(roundi(v)) + of, 0.0, float(bobs), COUNT_TIME) \
+		t.tween_method(func(v: float) -> void: _count.text = str(roundi(v)) + of, 0.0, float(bobs), COUNT_TIME) \
 				.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	else:
 		_count.text = str(bobs) + of
@@ -204,15 +210,23 @@ func _place() -> void:
 	var wide := maxf(maxf(need.x, row.x) + PLATE_PAD.x * 2.0, _title.size.x * 0.7)
 	_shade.position = Vector2(cx - wide / 2.0, top)
 	_shade.size = Vector2(wide, foot - top)
+	var mid := _shade.position + _shade.size / 2.0  # the plate, the tally and the stars pop about one centre
+	_shade.pivot_offset = _shade.size / 2.0
+	_tally.pivot_offset = mid - _tally.position
+	_stars.pivot_offset = mid - _stars.position
 	var pill := _prompt.get_combined_minimum_size()
 	_prompt.size = pill
 	_prompt.pivot_offset = pill / 2.0
 	_prompt.position = Vector2(size.x - insets.z - EDGE.x - pill.x, size.y - insets.w - EDGE.y - pill.y)
-	if _next:  # over the prompt, their right edges in line; in from the right, settling (only fading, reduced motion)
-		var e := 1.0 - pow(1.0 - _next_in, 3.0)
-		var slide := NEXT_SLIDE * (1.0 - e) if Prefs.motion() else 0.0
-		_next.position = Vector2(_prompt.position.x + pill.x - NEXT_SIZE.x + slide, _prompt.position.y - NEXT_GAP - NEXT_SIZE.y)
-		_next.modulate.a = minf(_next_in * 2.0, 1.0)
+	if _next:  # over the prompt, their right edges in line; it pops up in place, whole (only shown, with reduced
+		# motion). (polish round 57: it slid 70 units fading in, a see-through card over the sky; slid in solid from past
+		# the right edge it was "cut off at the screen edge": it pops as CONTINUE does, the two one stack)
+		var u := _next_in - 1.0
+		var back := 1.0 + 2.70158 * u * u * u + 1.70158 * u * u  # TRANS_BACK, EASE_OUT
+		_next.position = Vector2(_prompt.position.x + pill.x - NEXT_SIZE.x, _prompt.position.y - NEXT_GAP - NEXT_SIZE.y)
+		_next.pivot_offset = NEXT_SIZE / 2.0
+		_next.scale = Vector2.ONE * (0.6 + 0.4 * back if Prefs.motion() else 1.0)
+		_next.modulate.a = 1.0 if _next_in > 0.0 else 0.0
 
 
 ## The next world's card: the menu's world card (MenuScreen's _WorldCard: its picture in the plate's leaning face, its

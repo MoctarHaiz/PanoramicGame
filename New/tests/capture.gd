@@ -49,7 +49,7 @@ const SHOTS := ["boot", "menu", "first_menu", "start", "lesson", "lesson_pause",
 		"gameover", "fell", "win", "settings", "settings_end"]
 ## Shots that start from another one's moment.
 const MOMENT_OF := {"pause": "game", "controls": "game", "resume": "game", "throw": "game", "struck": "game", "stomp": "game", "hurt": "game", "gameover": "climb",
-		"fell": "climb", "win": "home", "continue": "camp"}
+		"fell": "climb", "win": "home", "arrival": "home", "continue": "camp"}
 ## Moments of the bot's run used by the level shots: name -> condition on the world.
 const MOMENTS := {
 	# (on the low ground, the camera close: at tick 250 the bot is hanging, as in "hang"; on a ledge under the vine the
@@ -362,6 +362,20 @@ func _capture(device: String, shot: String) -> void:
 		"screens" when not Worlds.is_stars() and not Worlds.is_sky():  # (worlds 1 and 2: --cardin=0.25 after the
 			await _capture_screens(vp, device)  # screen opens, --started= after the first touch, --resumed= after the
 			# pause closes, --ended= after the HUD leaves as he falls: <device>__card_NN, start_NN, resume_NN, end_NN)
+		"arrival" when not Worlds.is_stars() and not Worlds.is_sky():  # (worlds 1 and 2: his arrival home, frames at
+			# --arrived=0.5,1.0 on the ending's own clock, World.end_time: <device>__arrive_NN)
+			await _start_game("home")
+			await get_tree().process_frame
+			var g: Node = Nav.current
+			g.autopilot = null
+			await _wait_for(func() -> bool: return g.world.state != World.State.RUNNING, 8.0)
+			var n := 0
+			for s: String in String(_args().get("arrived", "")).split(",", false):
+				var at := float(s)
+				await _wait_for(func() -> bool: return g.world.end_time >= at, 5.0)
+				_draw_now()
+				n += 1
+				_save(vp.get_texture().get_image(), device, "arrive_%02d" % n)
 		"lessons" when not Worlds.is_stars() and not Worlds.is_sky():  # (worlds 1 and 2: the first run's first lesson,
 			await _capture_lessons(vp, device)  # --lessonin= after its card comes, --lessonout= after it is learned)
 		"pause", "controls":
