@@ -82,7 +82,7 @@ func enter(data: Dictionary) -> void:
 		Audio.play_tuned(&"bob", mini(chain, 7))
 		Haptics.pickup()
 		Fx.glow(view.fx, at, Color(1.0, 0.5, 0.4, 0.8), 0.15, 0.6, 0.25)
-		hud.pop("+%d" % FlightWorld.BOB_PAY, at + Vector2(0, -40), Color("ff8a6a"), 30))
+		hud.pop_bob(at + Vector2(0, -40), FlightWorld.BOB_PAY, Color("ff8a6a")))
 	world.near_miss.connect(func(at: Vector2, points: int) -> void:
 		Audio.play_sfx(&"ghost_push")
 		_shake = maxf(_shake, 0.35)

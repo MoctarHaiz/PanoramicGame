@@ -18,6 +18,7 @@ extends Control
 
 signal pause_pressed
 
+const BOB_TALLY := 0.6  ## (round 67) seconds between two Red Bobs taken that still add up in one "+N"
 const PLATE := Color("161a22")
 const BEZEL := Color("d9d2bf")
 const AMBER := Color("ffb02e")
@@ -51,6 +52,9 @@ var _radio_x := 0.0
 var _leave_at := -1.0  ## when leave() was called (-1: playing)
 var _warn_at := Vector2(-1.0, -1.0)  ## the warning plate's place on the screen, eased (y -1: none shown)
 var _pops: Array = []  # [text, at (screen), age, colour, size, big]
+var _bob_pop: Array = []  ## the Red Bobs' running "+N" while it shows (one of _pops), pop_bob()
+var _bob_run := 0  ## ... the points it says
+var _bob_punch := -10.0  ## ... when it last grew
 var _plates := StyleBoxFlat.new()
 var _warn_box := StyleBoxFlat.new()
 var _lost_at := [-10.0, -10.0, -10.0]
@@ -118,6 +122,24 @@ func _on_radio(key: String, args: Array) -> void:
 ## A pop over the play: text at a level point (or the screen's middle when big).
 func pop(text: String, at: Vector2, colour: Color, size := 40, big := false) -> void:
 	_pops.append([text, to_screen(at) if not big else Vector2.ZERO, 0.0, colour, size, big])
+
+
+## A Red Bob's "+10": bobs taken one after another add up in one pop, "+20", "+30" ..., stamped again over the last one
+## taken, punched and a little bigger as it grows (the polish pass, round 67: each its own "+10" born where he was,
+## they stacked on his nose, a clump of "+10+10+10" no one reads); a gap of BOB_TALLY s starts a new one.
+func pop_bob(at: Vector2, pay: int, colour: Color) -> void:
+	var going: bool = not _bob_pop.is_empty() and _bob_pop[2] < BOB_TALLY \
+			and _pops.any(func(p: Array) -> bool: return is_same(p, _bob_pop))
+	_bob_run = _bob_run + pay if going else pay
+	if not going:
+		_bob_pop = ["", Vector2.ZERO, 0.0, colour, 30, false]
+		_pops.append(_bob_pop)
+	var n: int = _bob_run / maxi(pay, 1)
+	_bob_pop[0] = "+%d" % _bob_run
+	_bob_pop[1] = to_screen(at)
+	_bob_pop[2] = 0.0
+	_bob_pop[4] = 30 + 2 * mini(n - 1, 6)
+	_bob_punch = _clock
 
 
 ## A pop of his (a near miss, a fire put out): over him, or under him when over him it would rise into the top plates
@@ -701,6 +723,8 @@ func _draw_pops(safe: Rect2) -> void:
 		else:
 			at = _pop_at(p)
 			a *= clampf((at.y - fs * 0.7 - _plates_end(safe)) / 24.0, 0.0, 1.0)  # (gone before its top meets the top plates)
+			if is_same(p, _bob_pop):  # (the bobs' tally: punched as it grows)
+				k = 1.0 + 0.45 * maxf(0.0, 1.0 - (_clock - _bob_punch) / 0.14)
 		draw_set_transform(at, -0.06 if big and p[1] == Vector2.ZERO else 0.0, Vector2(k, k))
 		draw_string_outline(f, Vector2(-tw * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(8, fs / 5), Color(INK, a))
 		draw_string(f, Vector2(-tw * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(p[3], a))
