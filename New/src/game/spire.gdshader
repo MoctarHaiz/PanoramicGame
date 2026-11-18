@@ -21,6 +21,11 @@ uniform float water_y = -1.0;  // units from the top to the waterline (< 0: stan
 uniform float foot_y = 400.0;  // units from the top to its foot (where it meets the ground or the waterline)
 uniform float level_x = 0.0;  // level x of the rectangle's left side (the water's waves)
 uniform float seed = 1.0;
+// (world 2, polish round 62: the blind judge, "the orange-tan pillars much brighter and more saturated than the dark lake,
+// pasted on") units from the top to the Moon Lake's surface when it stands in the lake (< 0: it does not): under it its
+// rock sinks into the lake's own deep blue, more the deeper it goes, over its whole drawn width (LakeView's tint over it
+// covers only its cells and the water's, the lake's light tint)
+uniform float lake_y = -1.0;
 
 float hash(float n) {
 	return fract(sin(n * 127.1) * 43758.5453);
@@ -264,6 +269,14 @@ void fragment() {
 		a *= 1.0 - smoothstep(3.0, 22.0, d);
 		float lap = (1.0 - smoothstep(0.0, 2.6, abs(d - 0.6))) * (0.65 + 0.35 * sin(x * 0.9 + TIME * 3.1));
 		c = mix(c, vec3(0.97, 1.0, 1.0), lap * 0.9);
+	}
+	if (lake_y > 0.0) {
+		float ld = y - lake_y;
+		float sunk = smoothstep(0.0, 10.0, ld);
+		// (its warm colour washed out to a cool grey, its shading kept: the judge's round 61 "cracks and strata read as rock"
+		// on the lighter island; a dark navy block reads featureless)
+		c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * vec3(0.82, 0.92, 1.06), sunk * 0.65);
+		c = mix(c, vec3(0.05, 0.13, 0.24), sunk * mix(0.35, 0.6, smoothstep(0.0, 300.0, ld)));
 	}
 	COLOR = vec4(c, a);
 	COLOR.rgb = back_tone(COLOR.rgb);

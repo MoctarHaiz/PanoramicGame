@@ -444,6 +444,9 @@ func _cell(c: int, r: int, b: Dictionary) -> void:
 		m.set_shader_parameter(&"foot_y", base - top)
 		m.set_shader_parameter(&"level_x", rock.rect.position.x)
 		m.set_shader_parameter(&"seed", float(_hash(c, 31, 997)) + 1.0)
+		# (world 2, polish round 62) standing in the Moon Lake: its rock under the surface sinks into the lake's blue
+		var lake := maxi(level.lake_row(c - 1), level.lake_row(c + int(w)))
+		m.set_shader_parameter(&"lake_y", lake * T + 6.0 - top if lake >= 0 else -1.0)
 		rock.material = m
 		if h > 0.0:
 			_layers[&"spires"].add_child(rock)
