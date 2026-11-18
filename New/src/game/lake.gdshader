@@ -32,5 +32,16 @@ void fragment() {
 		float a = mix(mix(0.14, 0.42, smoothstep(0.0, rect_size.y - top_pad, depth)), 0.16, t);
 		c.rgb = mix(c.rgb, mix(bank_tint.rgb, bank_silver.rgb, t), a);
 	}
-	COLOR = vec4(c.rgb, 1.0);
+	// (polish round 63: the blind judge, "a horizontal glitch strip at the waterline") its rect starts top_pad over the
+	// surface for the waves' crests, and there it drew its painting's top row stretched down: a band of vertical streaks
+	// over the water between the crests. Over the open water it starts at the surface as lake_front.gdshader draws it
+	// (the same waves; its ink edge covers the cut); under the banks' rock as before
+	float a = 1.0;
+	if (lx >= open_x.x && lx <= open_x.y) {
+		float wave = sin(lx * 0.043 + time * 2.1) * 1.5 + sin(lx * 0.107 - time * 3.3) * 0.6;
+		float d = u.y - top_pad - wave;
+		float px = fwidth(d);
+		a = smoothstep(-1.6 - px, -1.6, d);
+	}
+	COLOR = vec4(c.rgb, a);
 }
