@@ -412,13 +412,11 @@ static func _slam_star(tree: SceneTree, star: Control, i: int, delay: float, pan
 	await tree.create_timer(delay).timeout
 	if not is_instance_valid(panel):
 		return
-	star.visible = true
+	star.visible = true  # (polish round 58: solid from its first frame; it faded in 0.06 s, a see-through star at its largest)
 	star.scale = Vector2.ONE * 1.8
-	star.modulate.a = 0.0
 	star.rotation = -0.5
 	var t := star.create_tween()
 	t.set_parallel(true)
-	t.tween_property(star, "modulate:a", 1.0, 0.06)
 	var tilt: float = star.get_meta(&"tilt", 0.0)
 	t.tween_property(star, "rotation", tilt, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	t.tween_property(star, "scale", Vector2.ONE * 0.9, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
@@ -488,18 +486,16 @@ static func _stamp(tree: SceneTree, panel: GamePanel, slot: Control, delay: floa
 	var stamp := BurstBadge.new(TranslationServer.translate("NEW_BEST"), BADGE_CALM if calm else BADGE, calm)
 	slot.add_child(stamp)  # in the count's row, its place kept from the start
 	stamp.position = (slot.size - stamp.size) / 2
+	# (polish round 58: both are solid from their first frame; the calm one faded in over 0.35 s, a see-through ghost of
+	# the news on the band: it pops whole, gently, without the slam)
 	if calm:
-		stamp.modulate.a = 0.0
-		stamp.scale = Vector2.ONE * 0.85
-		var q := stamp.create_tween().set_parallel(true)
-		q.tween_property(stamp, "modulate:a", 1.0, 0.35)
-		q.tween_property(stamp, "scale", Vector2.ONE, 0.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		stamp.pivot_offset = stamp.size / 2
+		stamp.scale = Vector2.ONE * 0.7
+		stamp.create_tween().tween_property(stamp, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 		Audio.play_sfx(&"tick", 1.4, 0.7)
 		return
 	stamp.scale = Vector2.ONE * 1.8
-	stamp.modulate.a = 0.0
 	var t := stamp.create_tween().set_parallel(true)
-	t.tween_property(stamp, "modulate:a", 1.0, 0.06)
 	t.tween_property(stamp, "rotation", -0.06, 0.28).from(0.5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.tween_property(stamp, "scale", Vector2.ONE * 0.92, 0.14).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	t.chain().tween_property(stamp, "scale", Vector2.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

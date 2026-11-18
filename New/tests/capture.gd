@@ -376,6 +376,9 @@ func _capture(device: String, shot: String) -> void:
 				_draw_now()
 				n += 1
 				_save(vp.get_texture().get_image(), device, "arrive_%02d" % n)
+			if _args().has("panel"):  # then the results panel's reveal, --panel=0.37,1.01 after it opens: panel_NN
+				await _wait_for(func() -> bool: return g._results_shown, 8.0)
+				await _marks(vp, device, _args(), "panel", "panel")
 		"lessons" when not Worlds.is_stars() and not Worlds.is_sky():  # (worlds 1 and 2: the first run's first lesson,
 			await _capture_lessons(vp, device)  # --lessonin= after its card comes, --lessonout= after it is learned)
 		"pause", "controls":
@@ -620,6 +623,9 @@ func _capture_screens(vp: SubViewport, device: String) -> void:
 	g.world.lives = 1
 	g.world.mercy = 0
 	_bandit_ahead(g.world, 150.0)
+	await _wait_for(func() -> bool: return g.world.state != World.State.RUNNING, 5.0)
+	if g.world.state == World.State.RUNNING:  # (stopped by a pinnacle, the bandit behind it: end the run as a blow would)
+		g.world._die(&"bandit")
 	await _wait_for(func() -> bool: return g._results_shown, 8.0)
 	await _marks(vp, device, a, "ended", "end")
 
