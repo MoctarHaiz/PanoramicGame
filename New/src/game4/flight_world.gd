@@ -69,6 +69,13 @@ const MARKS_PAY := 25
 const MULT_MAX := 5
 const BOB_PAY := 10
 const NEAR_MISS := 300.0
+## (polish round 60) the radar's traffic line on the radio again only after this long: every jet said it over its own red
+## TRAFFIC banner, the same words twice, five lines in fifteen seconds, and the radio's news (the next stop, a leak)
+## drowned in it. The banner warns of every jet; the radio says it the first time and after a quiet spell.
+## While its line still shows (the HUD keeps a radio line 5.5 s), a jet the other way gets its own line at once: the
+## radio never says "Descend!" under a CLIMB banner.
+const TRAFFIC_QUIET := 40.0
+const TRAFFIC_SHOWN := 6.0
 const NEAR_PAY := 40
 const LOW_PASS := 180.0
 const LOW_PAY := 50
@@ -211,6 +218,8 @@ var bobs_got := 0
 var _chain := 0
 var _chain_at := -10.0
 var near_misses := 0
+var _traffic_said := -1000.0  ## when the radio last said the traffic line
+var _traffic_climb := true  ## and which way it said
 var crashes := 0
 var landed_at := 0  ## the airport he last landed at (where he flies again from)
 var rolling_on := 0  ## the airport whose runway he rolls on
@@ -1012,7 +1021,11 @@ func _tell(j: Jet) -> void:
 	var room := ground_y(pos.x) - pos.y
 	j.climb = pos.y < j.meet.y - 10.0 or room < 420.0
 	traffic.emit(j, j.climb)
-	radio.emit("W4_RADIO_TRAFFIC_UP" if j.climb else "W4_RADIO_TRAFFIC_DOWN", [])
+	var since := time - _traffic_said
+	if since >= TRAFFIC_QUIET or (since < TRAFFIC_SHOWN and j.climb != _traffic_climb):
+		_traffic_said = time
+		_traffic_climb = j.climb
+		radio.emit("W4_RADIO_TRAFFIC_UP" if j.climb else "W4_RADIO_TRAFFIC_DOWN", [])
 
 
 static func jet_radius(kind: StringName) -> float:
