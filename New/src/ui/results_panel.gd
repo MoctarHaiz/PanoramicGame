@@ -76,7 +76,10 @@ static func open(game: Control, world: World, news: Dictionary, home: Callable, 
 	# his count: a capture's "272 / 237" while the reach constant lagged a new level)
 	var total := " / %d" % maxi(world.bobs_reachable(), world.bobs)
 	var bobs := _ink_text("0" + total, 68)
-	bobs.custom_minimum_size.x = maxf(bobs.custom_minimum_size.x, 300.0)
+	# (polish round 77) as wide as the count it rolls up to, its " / 337" still at the right: the Red Bob beside it and
+	# the NEW BEST! stamp's place keep still while the count gains digits (the row was centred on the count's width)
+	bobs.hold(str(world.bobs) + total)
+	bobs.align = HORIZONTAL_ALIGNMENT_RIGHT
 	bobs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	big.add_child(bobs)
 	var slot := Control.new()  # a new best's stamp lands here, beside the count: its place is kept,

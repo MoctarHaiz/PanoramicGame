@@ -178,6 +178,8 @@ func _stamp_star(star: StarBadge) -> void:
 func _count_up() -> void:
 	var bobs := _world.bobs
 	var of := " / %d" % maxi(_world.bobs_reachable(), bobs)
+	_count.hold(str(bobs) + of)  # (polish round 77) the tally keeps its place while it rolls up, its " / 337" still
+	_count.align = HORIZONTAL_ALIGNMENT_RIGHT
 	var t := _tally.create_tween().set_parallel(true)
 	for c: Control in [_shade, _tally, _stars]:  # the plate pops up with what is on it, one piece (pivots: _place)
 		c.modulate.a = 1.0

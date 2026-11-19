@@ -33,6 +33,7 @@ var shadow := Color(0.1, 0.05, 0.3, 0.3)  ## soft drop shadow under everything (
 var arch := 0.0  ## how many px the middle of the line rises above its ends
 var tracking := 0.0  ## extra px between letters
 var align := HORIZONTAL_ALIGNMENT_CENTER
+var min_width := 0.0  ## (polish round 77) the box is never narrower than this (hold(): a count keeps its place)
 
 var _x: PackedFloat32Array = []  # left of each glyph on the straight line
 var _w: PackedFloat32Array = []  # advance of each glyph
@@ -66,12 +67,23 @@ func refresh() -> void:
 	_width = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x \
 			+ tracking * maxi(0, text.length() - 1)
 	var pad := _ow() + 2.0
-	custom_minimum_size = Vector2(ceilf(_width + pad * 2), ceilf(font_size * CAP + pad * 2 + _depth() + absf(arch)))
+	custom_minimum_size = Vector2(maxf(ceilf(_width + pad * 2), min_width),
+			ceilf(font_size * CAP + pad * 2 + _depth() + absf(arch)))
 	_material.set_shader_parameter(&"top_colour", fill_top)
 	_material.set_shader_parameter(&"bottom_colour", fill_bottom)
 	_material.set_shader_parameter(&"y_top", -font_size * CAP)
 	_material.set_shader_parameter(&"y_bottom", 0.0)
 	queue_redraw()
+
+
+## Keeps the box as wide as `widest` would make it (a count rolling up to it): a row that centres the box does not
+## shift as the count gains a digit (polish round 77: the results' Red Bob and "0 / 337" slid sideways at each digit).
+func hold(widest: String) -> void:
+	var keep := text
+	min_width = 0.0
+	text = widest
+	min_width = custom_minimum_size.x
+	text = keep
 
 
 ## Width of the text itself, without the outline.
