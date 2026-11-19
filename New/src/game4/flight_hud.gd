@@ -156,17 +156,17 @@ func pop_bob(at: Vector2, pay: int, colour: Color) -> void:
 
 
 ## A pop of his (a near miss, a fire put out): over him, or under him when over him it would rise into the top plates
-## and fade before it is read (the polish pass, round 8: "FRÔLÉ +40" rose over the route's plate)
+## and be cut short under them (the polish pass, round 8: "FRÔLÉ +40" rose over the route's plate)
 func pop_him(text: String, colour: Color, size := 40) -> void:
 	var s := to_screen(view.plane_at() + Vector2(0, -120))
 	var under := s.y - size * 0.7 - 60.0 * 0.75 < _plates_end(_safe_rect()) + 24.0
 	if under:  # (just under his belly, sinking slowly away from him)
 		s = to_screen(view.plane_at()) + Vector2(0, 62.0 * stage_k + 8.0 + size * 0.7)
 	# one of his at a time (a dodge and a gear freed the same moment read "TRESQUIVÉ", and stacked they crowd the
-	# warning): the last one says it, the one before fades at once
+	# warning): the last one says it, the one before shrinks away at once (POP_OUT)
 	for p: Array in _pops:
 		if p.size() > 6:
-			p[2] = maxf(p[2], 1.1 - 0.12)
+			p[2] = maxf(p[2], 1.1 - POP_OUT)
 	_pops.append([text, s, 0.0, colour, size, false, true, -0.5 if under else 1.0])
 
 
@@ -742,13 +742,20 @@ func _draw_warning(safe: Rect2) -> void:
 		draw_rect(Rect2(ax - 8, ay - s * 4.0 + bounce + (0.0 if s < 0 else -22.0), 16, 22), tone)
 
 
+const POP_IN := 0.12  ## s a small pop takes to pop up from half its size, a little past full
+const POP_OUT := 0.12  ## s a pop takes to shrink away whole at its end
+const POP_ROOM := 8.0  ## px a small pop's top keeps under the top plates: it stops rising there
+
+## The pops, solid from their first frame to their last (the polish pass, round 72: each faded out over its last 0.35 s,
+## and a small one faded again as it rose near the top plates: see-through "+10"s and "PERFECT!"s over the hills and
+## the sky, the faded ghost the judges mark down everywhere else). A small one pops up, rises, stops under the top
+## plates and shrinks away whole at its end; a big one is stamped down and shrinks away whole.
 func _draw_pops(safe: Rect2) -> void:
 	var v := get_rect().size
 	for p: Array in _pops:
 		var age: float = p[2]
 		var big: bool = p[5]
 		var life := 2.0 if big else 1.1
-		var a := clampf((life - age) / 0.35, 0.0, 1.0)
 		var f: Font = Ui.font_slant
 		var fs: int = p[4]
 		var text: String = p[0]
@@ -760,10 +767,17 @@ func _draw_pops(safe: Rect2) -> void:
 			at = Vector2(v.x * 0.5, v.y * 0.38) + p[1]
 		else:
 			at = _pop_at(p)
-			a *= clampf((at.y - fs * 0.7 - _plates_end(safe)) / 24.0, 0.0, 1.0)  # (gone before its top meets the top plates)
+			at.y = maxf(at.y, _plates_end(safe) + POP_ROOM + fs * 0.7)
 			if is_same(p, _bob_pop):  # (the bobs' tally: punched as it grows)
 				k = 1.0 + 0.45 * maxf(0.0, 1.0 - (_clock - _bob_punch) / 0.14)
+			else:
+				var u := clampf(age / POP_IN, 0.0, 1.0)
+				k = lerpf(0.5, 1.0, u) + 0.12 * sin(u * PI)
+		var out := 1.0 - clampf((life - age) / POP_OUT, 0.0, 1.0)
+		k *= 1.0 - out * out
+		if k < 0.02:
+			continue
 		draw_set_transform(at, -0.06 if big and p[1] == Vector2.ZERO else 0.0, Vector2(k, k))
-		draw_string_outline(f, Vector2(-tw * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(8, fs / 5), Color(INK, a))
-		draw_string(f, Vector2(-tw * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(p[3], a))
+		draw_string_outline(f, Vector2(-tw * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, maxi(8, fs / 5), INK)
+		draw_string(f, Vector2(-tw * 0.5, fs * 0.35), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, p[3])
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
