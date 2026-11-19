@@ -243,6 +243,7 @@ var _throw_left := 0.0
 var _hurt_time := -1.0  # seconds since a blow (-1: none)
 var _hurt_left := 0.0
 var _knock := 0.0  # 1 -> 0: the knock back of a blow
+var _back := 0.0  # (for the camera) the play x of his picture's back edge (its frame, as drawn now)
 var _flash := 0.0  # seconds left of the blow's white flash (real time: it ends inside the hit-stop, as a bandit's)
 var _crouch_time := 0.0
 var _climb_time := 0.0
@@ -470,6 +471,11 @@ func hurt() -> void:
 	_hurt_time = 0.0
 	_knock = 1.0
 	_flash = Fx.FLASH_TIME
+
+
+## For the camera: the play x of his picture's back edge as drawn now (his frame's box, thrown back by a blow, tilted).
+func back_edge() -> float:
+	return _back
 
 
 func pose() -> StringName:
@@ -868,6 +874,12 @@ func show_state(w: World, p: Vector2, delta: float) -> void:
 	_material.set_shader_parameter(&"back_rim", 0.0)
 	# (round 14: round 13's darker front "merged with the dark doorway": his front light kept at home)
 	_material.set_shader_parameter(&"bounce_scale", 2.0 / maxf(float(region[2]), 1.0))
+	# (the polish pass, round 84: the fight's push-in about the middle of the fight cut his back off the screen's left
+	# edge as he was struck; GameScreen keeps this edge on screen)
+	var box := Rect2(_sprite.offset, _sprite.region_rect.size)  # (bent, his quad's margin: the bend draws him past his frame)
+	_back = INF
+	for c: Vector2 in [box.position, Vector2(box.position.x, box.end.y), Vector2(box.end.x, box.position.y), box.end]:
+		_back = minf(_back, (transform * c).x)
 	_update_shadow(w, p)
 	if is_instance_valid(_under):
 		_under.queue_redraw()

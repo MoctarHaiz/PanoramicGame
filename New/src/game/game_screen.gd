@@ -67,6 +67,7 @@ const FIGHT_PUSH := 1.32
 ## in until the pair fills about 45% of the height"): a blow punches the camera in over the fight's push, at once, holds
 ## a beat and eases back (not with reduced motion or the shake off: Prefs.shake)
 const HIT_PUNCH := 0.17  ## this much closer (the pair about 46% of the frame's height on a phone; round 23: 0.24 over a push of 1.2)
+const BACK_ROOM := 14.0  ## screen px the fight's push-in keeps clear behind his picture (his back on screen)
 const HIT_PUNCH_FEET := 6.0  ## units over the ground they stand on: the height it closes in about
 const HIT_PUNCH_IN := 0.05  ## seconds in,
 const HIT_PUNCH_HOLD := 0.2  ## ... held,
@@ -457,13 +458,20 @@ func _place_camera(delta: float) -> void:
 		# is high in the air, so the ground they stand on stays in the shot too
 		var about := at + Vector2(fought, _support - FIGHT_CHEST) * zoom_k
 		var cap := _push_under(FIGHT_PUSH, about.y, at.y + hair * zoom_k, under_hud)
+		# (the polish pass, round 84) closing in about the fight's middle, ahead of him, the push and the punch drove him
+		# left: struck at his leftmost, his raised arm, back boot and hair went past the screen's left edge, cut. Each
+		# now closes in about a point no further ahead than keeps his back on screen (the bandit goes further right)
+		var back := view.hero_back_edge()
+		var left := Device.insets().x + BACK_ROOM
 		_fight_cap = cap if cap < _fight_cap else lerpf(_fight_cap, cap, 1.0 - exp(-delta * FIGHT_OUT))
 		var f := minf(1.0 + (FIGHT_PUSH - 1.0) * _fight, _fight_cap)
+		about.x = _about_behind(about.x, at.x + back * zoom_k, left, f)
 		at = about + (at - about) * f
 		zoom_k *= f
 		# the blow's punch-in closes in about the ground under them: their feet and the turf stay in the shot
 		about = at + Vector2(fought, _support - HIT_PUNCH_FEET) * zoom_k
 		punch = _push_under(punch, about.y, at.y + hair * zoom_k, under_hud)
+		about.x = _about_behind(about.x, at.x + back * zoom_k, left, punch)
 		at = about + (at - about) * punch
 		zoom_k *= punch
 	else:
@@ -492,6 +500,14 @@ func _punch(delta: float) -> float:
 		return 0.0
 	var back := smoothstep(0.0, 1.0, (_punch_time - HIT_PUNCH_IN - HIT_PUNCH_HOLD) / HIT_PUNCH_OUT)
 	return smoothstep(0.0, 1.0, _punch_time / HIT_PUNCH_IN) * (1.0 - back)
+
+
+## (the polish pass, round 84) The screen x to close in about by `s`, at most `about`: no further ahead than keeps `back`
+## (his picture's back edge) at `left` or right of it, never behind his back (it never pans him in).
+static func _about_behind(about: float, back: float, left: float, s: float) -> float:
+	if s <= 1.0001 or back >= about:
+		return about
+	return minf(about, maxf((back * s - left) / (s - 1.0), back))
 
 
 ## How far a push about the screen y `about` closes in (`s` at most, 1 at least) and keeps `head` (a screen y over

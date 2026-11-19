@@ -756,6 +756,11 @@ func _on_hung() -> void:
 
 
 ## His drawn body in screen pixels (hanging, the pose reaches down from the vine).
+## For the camera: the play x of his picture's back edge as drawn now (HeroView.back_edge()).
+func hero_back_edge() -> float:
+	return _hero.back_edge() if is_instance_valid(_hero) else -INF
+
+
 func hero_screen_rect() -> Rect2:
 	var p := world.draw_hero()
 	var k := HeroView.DRAW_SCALE
