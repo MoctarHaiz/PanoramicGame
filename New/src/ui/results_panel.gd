@@ -2,11 +2,12 @@ class_name ResultsPanel
 extends RefCounted
 ## The end of a run, over the game (GamePanel), on the ink (the user, 2026-11-13, of three panel styles shown: "C", no
 ## box, ink brush), told in order so the eye can follow it:
-## - Home: the title in gold brush lettering; the three stars, flat gold in an ink line, slam into their places one
-##   after the other, each with a burst and its note (the third shakes the band); a star not earned stays a thin gold
-##   outline (StarBadge); the party (UI r23, the judges of j19: r22's "sparse flat rectangles at the edges, plus one thin
-##   firework"): ONE dense burst of lit, tumbling confetti thrown high from behind the stars over the whole scene; then
-##   the Red Bobs roll up with ticks, cream numbers beside the Red Bob, no plate under them; a red NEW BEST! stamp slams
+## - Home: the title in gold brush lettering; the first star (he got home), flat gold in an ink line, slams into its
+##   place, then the Red Bobs roll up with ticks, cream numbers beside the Red Bob, no plate under them, the other
+##   stars slamming in as the count earns them (polish round 76), each with a burst and its note (the third shakes the
+##   band); a star not earned stays a thin gold outline (StarBadge); as the count punches, the party (UI r23, the judges
+##   of j19: r22's "sparse flat rectangles at the edges, plus one thin firework"): ONE dense burst of lit, tumbling
+##   confetti thrown high from behind the stars over the whole scene; a red NEW BEST! stamp slams
 ##   in last beside the count (its place kept in the count's row from the start: nothing moves, nothing is covered).
 ##   Panoramic stands at the left with his fist up on a drawn patch of lit ground, his contact shade under each boot,
 ##   close to the band, the scene behind flooded with warm light, soft rays turning behind him.
@@ -37,6 +38,12 @@ const WIN_POOL := Vector3(0.46, 0.935, 0.9)  ## its middle (x, y) and width
 const WIN_BOOTS: Array[Vector3] = [Vector3(0.13, 0.936, 0.2), Vector3(0.735, 0.907, 0.22)]  ## each boot's: x, y, width
 const STAR_STEP := 0.32  ## seconds between two stars
 const COUNT_TIME := 0.7  ## seconds the Red Bobs take to roll up
+## (polish round 76) after a win they roll up slower, the stars slamming in as the count earns them: the first as
+## the count starts (he got home), the second as it passes half the Red Bobs, the third as it passes four fifths
+## (World.stars). They all slammed in first over "0 / 337", three stars beside a count of nothing.
+const WON_COUNT_TIME := 1.15
+const STAR_SHARES: Array[float] = [0.0, 0.5, 0.8]  ## the count's share (of the Red Bobs he can reach) each star needs
+const STAR_LANDS := 0.14  ## seconds from a star's slam to its landing (its burst and its note)
 const BADGE := 66.0  ## the NEW BEST! stamp's radius
 const BADGE_CALM := 56.0  ## ... after a defeat (blind round 12: "the loudest object on a game-over screen: it outweighs the title")
 const STAR := 132.0  ## a star of the three
@@ -347,12 +354,26 @@ static func _reveal(game: Control, panel: GamePanel, world: World, stars: Array[
 		Audio.set_mood(&"results")
 	go.idle(0.05)
 	var t := 0.35  # the panel has landed
+	var count_time := COUNT_TIME
 	if won:
-		for i in world.stars():
-			_slam_star(tree, stars[i], i, t + i * STAR_STEP, panel)
-		t += maxi(world.stars(), 1) * STAR_STEP + 0.05
+		# the first star slams in for getting home and the count starts as it lands; each other star earned lands
+		# on the count's step that earns it (never closer than STAR_STEP after the one before)
+		count_time = WON_COUNT_TIME
+		_slam_star(tree, stars[0], 0, t, panel)
+		t += STAR_LANDS
+		var steps := mini(world.bobs, 20)
+		var reach := float(maxi(world.bobs_reachable(), 1))
+		var last := t - STAR_LANDS
+		for i in range(1, world.stars()):
+			var k := steps
+			for j in range(1, steps + 1):
+				if roundi(float(world.bobs) * j / steps) / reach >= STAR_SHARES[i]:
+					k = j
+					break
+			last = maxf(t + (k - 1) * count_time / maxi(steps, 1) - STAR_LANDS, last + STAR_STEP)
+			_slam_star(tree, stars[i], i, last, panel)
 		var party := panel.create_tween()  # owned by the panel: it never outlives it
-		party.tween_interval(t - 0.1)
+		party.tween_interval(maxf(t + count_time, last + STAR_LANDS) - 0.05)  # as the count punches
 		party.tween_callback(func() -> void:
 			var back := Node2D.new()  # behind him and the card
 			back.scale = Vector2.ONE * 0.5
@@ -360,8 +381,8 @@ static func _reveal(game: Control, panel: GamePanel, world: World, stars: Array[
 			panel.move_child(back, panel.card.get_parent().get_index())
 			var star := stars[1].get_global_rect().get_center()
 			_party(back, back.get_global_transform().affine_inverse() * star))
-	_count_up(tree, bobs, world.bobs, total, t, panel)
-	t += COUNT_TIME + 0.1
+	_count_up(tree, bobs, world.bobs, total, t, panel, count_time)
+	t += count_time + 0.1
 	if bar:
 		bar.fill_from(t - 0.1)
 		t += 0.6
@@ -455,9 +476,9 @@ static func _slam_star(tree: SceneTree, star: Control, i: int, delay: float, pan
 		shine.tween_property(star, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_SINE)
 
 
-## The Red Bobs roll up from 0 to `target` in COUNT_TIME, ticking, then punch.
+## The Red Bobs roll up from 0 to `target` in `time`, ticking, then punch.
 static func _count_up(tree: SceneTree, value: DisplayText, target: int, suffix: String, delay: float,
-		panel: Control) -> void:
+		panel: Control, time := COUNT_TIME) -> void:
 	await tree.create_timer(delay).timeout
 	var steps := mini(target, 20)
 	for k in range(1, steps + 1):
@@ -466,7 +487,7 @@ static func _count_up(tree: SceneTree, value: DisplayText, target: int, suffix: 
 		value.text = str(roundi(float(target) * k / steps)) + suffix
 		if k % 2 == 0:
 			Audio.play_sfx(&"tick", 1.0 + 0.3 * k / steps, 0.6)
-		await tree.create_timer(COUNT_TIME / maxi(steps, 1)).timeout
+		await tree.create_timer(time / maxi(steps, 1)).timeout
 	if not is_instance_valid(panel):
 		return
 	value.text = str(target) + suffix
