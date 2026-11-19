@@ -18,6 +18,11 @@ const CREAM := Color("fff1d6")
 const STAR_STEP := 0.35
 const GOALS_AT := 0.4 + STAR_STEP * 3.0 + 0.5  ## when the goals met this run start to tick
 const GOAL_STEP := 0.4
+const RANK_PUNCH := 0.32  ## the rank's line swells this much more as it goes up, settling
+const RANK_RIPPLE := 0.06  ## seconds between its three beads' (and ticks') swells
+const BURST_TIME := 0.55  ## RANK UP's burst of beads, in seconds
+const BURST_BEADS := 16
+const BURST_SPREAD := 26.0  ## units its fans open over and under its words' middle
 const WIDE := 1150.0  ## a screen this wide (units) has the goals beside the result
 const HERO_REACH := 124.0  ## (wide) units his ring reaches right of his feet: the middle column's lines keep off it
 const STATS_MIN := 20  ## the run's tally shrinks to this size on one line before it takes two
@@ -41,6 +46,7 @@ var _new_goals: Array[int] = []  ## the goals this run met, in order
 var _goal_sounds := 0
 var _thread_at := 0.0  ## when the long thread starts to fill
 var _thread_sound := false
+var _rank_sound := false
 var _hero: Sprite2D
 var _hero_base := 1.0
 var world_hero: CanvasItem  ## the world's figure of him (the screen sets it): hidden while he stands here
@@ -114,6 +120,9 @@ func _process(delta: float) -> void:
 	if _goal_sounds < _new_goals.size() and _clock > GOALS_AT + GOAL_STEP * _goal_sounds:
 		Audio.play_tuned(&"star", 2 + _goal_sounds)
 		_goal_sounds += 1
+	if not _rank_sound and _rank_up_since() >= 0.0:
+		_rank_sound = true
+		Audio.play_sfx(&"new_best")
 	if not _thread_sound and news.has("string_after") \
 			and WeaverThreads.count(_strung()) > WeaverThreads.count(int(news.string_before)):
 		_thread_sound = true
@@ -312,11 +321,20 @@ func _draw_goals(top: Vector2, w: float) -> float:
 	var h := 280.0 if news.get("rank_up", false) else 222.0
 	draw_style_box(_panel, Rect2(top.x - w * 0.5, top.y, w, h))
 	var f: Font = Ui.font_slant
-	var head := TranslationServer.translate("W3_RANK").format([rank + 1]).to_upper()
+	# (the polish pass, round 89: "Rank up! lacks punch ... the three ticks and the three rank dots do not light up in
+	# step with it ... plain text rather than a reward") as it comes, the rank's number turns to the next one with a
+	# punch, lit, the three beads by it and the three ticks swell together, left to right, and beads burst round it
+	var up := _rank_up_since()
+	var head := TranslationServer.translate("W3_RANK").format([rank + (2 if up >= 0.0 else 1)]).to_upper()
 	var hw := f.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x
 	var hx := top.x - (hw + 90.0) * 0.5
+	var lit := exp(-up * 4.0) if up >= 0.0 else 0.0
+	var punch := 1.0 + RANK_PUNCH * exp(-up * 7.0) if up >= 0.0 else 1.0
+	var hmid := Vector2(hx + hw * 0.5, top.y + 45.0)
+	draw_set_transform(Vector2(0.0, _rise()) + hmid * (1.0 - punch), 0.0, Vector2(punch, punch))
 	draw_string_outline(f, Vector2(hx, top.y + 56.0), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, 12, INK)
-	draw_string(f, Vector2(hx, top.y + 56.0), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, GOLD)
+	draw_string(f, Vector2(hx, top.y + 56.0), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, GOLD.lerp(CREAM, 0.75 * lit))
+	draw_set_transform(Vector2(0.0, _rise()))
 	var size := 26
 	for g: Array in goals:
 		while size > 16 and Ui.font_strong.get_string_size(WeaverGoals.text(g), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > w - 90.0:
@@ -330,27 +348,71 @@ func _draw_goals(top: Vector2, w: float) -> float:
 			if since >= 0.0:
 				shown |= 1 << k
 				pop = 1.0 + 0.8 * exp(-since * 8.0)
-		var bead := Vector2(hx + hw + 26.0 + k * 28.0, top.y + 45.0)
+		# (riding out with its line's punch, clear of its last word)
+		var bead := Vector2(hmid.x + hw * 0.5 * punch + 26.0 + k * 28.0 + (punch - 1.0) * 40.0, top.y + 45.0)
+		var swell := _swell(up, k)  # (the rank up: all three together, left to right)
+		pop = maxf(pop, swell)
 		if shown & (1 << k):
 			BeadArt.shiny(self, bead, 11.0 * pop, WeaverGoals.MET)
 		else:
 			BeadArt.bead(self, bead, 11.0, Color(0.32, 0.28, 0.5))
 		var at := Vector2(top.x - w * 0.5 + 34.0, top.y + 104.0 + k * 44.0)
-		if order >= 0 and shown & (1 << k):
-			# met this run: a bright band behind its line as it ticks
+		if (order >= 0 or swell > 1.0) and shown & (1 << k):
+			# met this run: a bright band behind its line as it ticks (and all three as the rank goes up)
 			var glow := clampf(pop - 1.0, 0.0, 0.8) / 0.8
 			BeadArt.glow(self, at + Vector2(w * 0.4, -9.0), w * 0.45, Color(WeaverGoals.MET, 0.18 + 0.3 * glow))
 		WeaverGoals.draw_row(self, at, WeaverGoals.text(goals[k]), shown & (1 << k) != 0, size, pop)
-	if news.get("rank_up", false):
-		var since := _clock - (GOALS_AT + GOAL_STEP * _new_goals.size() + 0.2)
-		if since > 0.0:
-			# (the polish pass, round 86) it pops up solid from half its size about its middle: it came in at 1.6 times its
-			# size, fading in, its first frames a see-through brown smear over the last goal's line
-			var k := _pop_in(since)
-			var s := int(44.0 * k)
-			_text(f, TranslationServer.translate("W3_RANK_UP"), s, Vector2(top.x, top.y + h - 30.0 - 15.0 * (1.0 - k)),
-					Color("ffb347"))
+	if up >= 0.0:
+		# (the polish pass, round 86) it pops up solid from half its size about its middle: it came in at 1.6 times its
+		# size, fading in, its first frames a see-through brown smear over the last goal's line
+		var k := _pop_in(up)
+		var s := int(44.0 * k)
+		var words := TranslationServer.translate("W3_RANK_UP")
+		_burst(Vector2(top.x, top.y + h - 45.0), f.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x * 0.5,
+				minf(w * 0.5 - 14.0, 250.0), up)
+		_text(f, words, s, Vector2(top.x, top.y + h - 30.0 - 15.0 * (1.0 - k)), Color("ffb347").lerp(CREAM, 0.5 * lit))
 	return top.y + h
+
+
+## Seconds since RANK UP came (-1: not yet, or none this run).
+func _rank_up_since() -> float:
+	if not news.get("rank_up", false):
+		return -1.0
+	var since := _clock - (GOALS_AT + GOAL_STEP * _new_goals.size() + 0.2)
+	return since if since >= 0.0 else -1.0
+
+
+## The rank up's swell of its `k`th bead and tick (`up` seconds after it came): together, a beat apart left to right.
+func _swell(up: float, k: int) -> float:
+	var t := up - RANK_RIPPLE * k
+	return 1.0 + 0.5 * exp(-t * 8.0) if up >= 0.0 and t >= 0.0 else 1.0
+
+
+## RANK UP's burst, `t` seconds in, round `at` (its words' middle, `half` their half width): beads in the threads'
+## tones thrown out of its two ends in flat fans to `reach` either side, slowing, shrinking away solid (no fade on this
+## page), and short gold rays out round its words drawn in and gone; all of it between the last goal's line over it
+## and the panel's foot under it (the polish pass, round 89: a round burst threw beads over that line).
+func _burst(at: Vector2, half: float, reach: float, t: float) -> void:
+	if t >= BURST_TIME:
+		return
+	var u := t / BURST_TIME
+	var out := 1.0 - pow(1.0 - u, 3.0)
+	var per := BURST_BEADS / 2
+	for j in BURST_BEADS:
+		var side := 1.0 if j < per else -1.0
+		var f := ((j % per) + 0.5) / per * 2.0 - 1.0  # its place in the fan, -1 (up) to 1 (down)
+		var x := lerpf(half * 0.85, reach, out * (0.55 + 0.45 * (1.0 - absf(f))))
+		var d := Vector2(side * x, f * BURST_SPREAD * out + 8.0 * u * u)
+		var r := 9.0 * (1.0 - u * u * u) * (1.0 if j % 2 == 0 else 0.75)
+		if r > 1.0:
+			BeadArt.shiny(self, at + d, r, OrbitView.BEAD_TONES[j % OrbitView.BEAD_TONES.size()])
+	if u < 0.55:
+		var v := u / 0.55
+		for j in 12:
+			var a := TAU * (j + 0.5) / 12.0
+			var dir := Vector2(cos(a), sin(a) * 0.4).normalized()
+			var near := at + Vector2(cos(a) * (half + 6.0 + 26.0 * v), sin(a) * (20.0 + 6.0 * v))
+			draw_line(near, near + dir * 30.0 * (1.0 - v), GOLD, 5.0 * (1.0 - v) + 1.0, true)
 
 
 ## The beads on the long thread as shown now: this run's strung on, one by one, from `_thread_at`.
