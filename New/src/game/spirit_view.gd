@@ -220,6 +220,30 @@ func _make(sp: World.Spirit) -> Node2D:
 	return node
 
 
+## (polish round 96) A spirit a ring ended (WorldView, World.spirit_hit): knocked on the ring's way, it squashes under
+## the blow, then shrinks away solid, turning, as its flame drops fly (Fx.spirit_pop). It swelled and faded where it
+## was, as one that bursts on him still does: a pale ghost of itself over the burst, "a small, faint burst".
+const STRUCK_SQUASH := 0.05
+const STRUCK_SHRINK := 0.2
+const STRUCK_KNOCK := Vector2(22.0, -10.0)
+func struck(sp: World.Spirit) -> void:
+	var node: Node2D = _nodes.get(sp.id)
+	if node == null or node.has_meta(&"fading"):
+		return
+	node.set_meta(&"fading", true)
+	if not node.visible:
+		return
+	var face := signf(node.scale.x)
+	var t := node.create_tween()
+	t.tween_property(node, ^"scale", Vector2(face * 1.3, 0.72) * SIZE, STRUCK_SQUASH).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(node, ^"position", node.position + STRUCK_KNOCK * 0.3, STRUCK_SQUASH)
+	t.tween_property(node, ^"scale", Vector2(face, 1.0) * SIZE * 0.1, STRUCK_SHRINK).set_trans(Tween.TRANS_BACK) \
+			.set_ease(Tween.EASE_IN)
+	t.parallel().tween_property(node, ^"position", node.position + STRUCK_KNOCK, STRUCK_SHRINK).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(node, ^"rotation", 0.8, STRUCK_SHRINK)
+	t.tween_callback(node.hide)
+
+
 ## An ended spirit: it swells and fades where it was.
 func _fade(node: Node2D) -> void:
 	node.set_meta(&"fading", true)

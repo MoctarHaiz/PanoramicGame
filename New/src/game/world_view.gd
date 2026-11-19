@@ -555,7 +555,10 @@ func _on_spirit_hit(sp: World.Spirit) -> void:
 	var big := 1.5 if sp.kind == Level.PIKE else 1.0
 	Fx.hit_spark(_blows, at, Vector2.RIGHT, 50.0 * big)
 	Fx.ring(_blows, at, 20.0, 160.0 * big, 0.34, Color(1.0, 0.6, 1.0, 0.85), 11.0)
-	Fx.lines(_blows, at, Color(1.0, 0.82, 1.0, 0.95), 10, 40.0, 200.0 * big, 0.28)  # (sparks, not confetti)
+	# (polish round 96) it bursts into its own inked flame drops (they were thin needles of light: "a small, faint
+	# burst"), and its picture is knocked on the ring's way, squashed, and shrinks away solid (SpiritView.struck)
+	Fx.spirit_pop(_blows, at, Vector2.RIGHT, 76.0 * big)
+	_spirits.struck(sp)
 	var body := world.spirit_rect(sp).grow(8.0)
 	_struck = -1
 	for id: int in _ring_of:  # (the ring that struck it flies back to his hand)

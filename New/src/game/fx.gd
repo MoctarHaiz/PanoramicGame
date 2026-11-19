@@ -1063,6 +1063,59 @@ static func lines(parent: Node, at: Vector2, colour: Color, count: int, from_rad
 	t.tween_callback(node.queue_free)
 
 
+## (world 2, polish round 96) A spirit a ring ends breaks into its own flame drops (_flame_drop: inked, in the wisp
+## picture's colours, spirit_wisp.png: its ink, its magenta, its pale core), thrown out in a fan over where it was,
+## those on the ring's way (`along`) further, curling up, their tails trailing back; they shrink away solid in `time`.
+## `size`: the burst's size in effects units (the drops reach about twice as far). (The round 95 judge: "the wisp
+## dies in a small, faint burst ... you can barely tell your chakram saved you": the thin additive needles it threw,
+## Fx.lines, are gone; round 26's lesson: needles of light read as clip-art sparks, a burst in the pictures' ink reads.)
+const POP_INK := Color(0.18, 0.02, 0.2)
+const POP_BODY := Color(0.76, 0.32, 0.82)
+const POP_CORE := Color(0.91, 0.94, 0.97)
+const POP_DROPS := 9
+static func spirit_pop(parent: Node, at: Vector2, along: Vector2, size: float, time := 0.5) -> void:
+	var node := Node2D.new()
+	node.position = at
+	parent.add_child(node)
+	var drops: Array[Vector4] = []  # its angle, its curl, its reach, its head's radius
+	for i in POP_DROPS:  # (in a fan over it, as a flame's: none thrown down onto the Red Bobs' line under a wisp)
+		var a := lerpf(-PI - 0.2, 0.2, (i + randf_range(0.15, 0.85)) / POP_DROPS)
+		var ahead := maxf(Vector2.from_angle(a).dot(along), 0.0)
+		var curl := (-PI / 2.0 - a) * randf_range(0.15, 0.4)  # (it curls up, as a flame rises)
+		drops.append(Vector4(a, curl, size * randf_range(1.3, 2.1) * (1.0 + 0.5 * ahead),
+				size * randf_range(0.14, 0.3)))
+	var state := [0.0]
+	node.draw.connect(func() -> void:
+		var k: float = state[0]
+		var go := 1.0 - pow(1.0 - k, 3.0)
+		var shrink := 1.0 - k * k
+		for dr in drops:  # (each curls up a little on its way, a tongue of flame, its tail behind it)
+			var c := Vector2.from_angle(dr.x + dr.y * go) * lerpf(size * 0.4, dr.z, go)
+			var d := Vector2.from_angle(dr.x + dr.y * go * 1.8)
+			var r := dr.w * shrink
+			if r < 0.8:
+				continue
+			_flame_drop(node, c, d, r + 2.6, POP_INK)
+			_flame_drop(node, c, d, r, POP_BODY)
+			_flame_drop(node, c + d * r * 0.25, d, r * 0.48, POP_CORE))
+	var t := node.create_tween()
+	t.tween_method(func(k: float) -> void:
+		state[0] = k
+		node.queue_redraw(), 0.0, 1.0, time)
+	t.tween_callback(node.queue_free)
+
+
+## A drop of flame, as the wisp picture's: an oval head at `c` a third longer than wide, facing `d`, drawn out to a
+## point twice its radius behind.
+static func _flame_drop(node: Node2D, c: Vector2, d: Vector2, r: float, colour: Color) -> void:
+	var side := d.orthogonal()
+	var pts := PackedVector2Array([c - d * r * 2.1])
+	for i in 11:
+		var a := lerpf(-2.3, 2.3, i / 10.0)
+		pts.append(c + d * cos(a) * r * 1.2 + side * sin(a) * r * 0.85)
+	node.draw_colored_polygon(pts, colour)
+
+
 ## An expanding ring of light.
 static func ring(parent: Node, at: Vector2, from_radius: float, to_radius: float, time: float, colour: Color,
 		width := 10.0) -> void:
