@@ -977,7 +977,11 @@ func _update_bandits() -> void:
 				continue
 		if b.blinker and not b.blinked:
 			_blink(b)
-		if b.dodges > 0 and _ring_coming(b):  # New: a jumper leaps over the ring (on this move)
+		# New: a jumper leaps over the ring (on this move). Not while a ring's blow still staggers it (the polish pass,
+		# round 81: the first of two rings struck the level's first jumper and, on that very tick, it leapt the second,
+		# the stagger spent in the air, and came on at once with a pip left while he was in the leap its arc of Red Bobs
+		# showed: a heart lost at col 247 in 8 of 24 novice runs. A blow stops it a moment, as it knocks it out of a leap.)
+		if b.dodges > 0 and b.stagger <= 0 and _ring_coming(b):
 			b.dodges -= 1
 			b.leap = true
 		if not _move_bandit(b):
