@@ -586,16 +586,16 @@ func _draw() -> void:
 
 ## (round 24) Its shadow cast on the ground under it, of its own shape (HeroView.lay_cast): its picture as drawn,
 ## `lift` units over its feet's line; in a leap, on the first top under it.
-func _lay_cast(lift: float, seen: float) -> void:
+func _lay_cast(lift: float, seen: float, at_x: float = NAN) -> void:
 	var feet := position.y - GameArt.FEET_SINK
-	var col := floori(bandit.x / Level.TILE)
+	var col := floori((bandit.x if is_nan(at_x) else at_x) / Level.TILE)
 	_cast.visible = false
 	for r in range(maxi(floori((feet - 8.0) / Level.TILE), 0), Level.ROWS):
 		if world.level.kind_at(col, r) == Level.Kind.TOP:
 			var drop := maxf(r * Level.TILE - feet, 0.0)
 			_cast.visible = true
 			HeroView.lay_cast(_cast, _sprite, transform * _sprite.transform, position.y + drop, lift + drop,
-					HeroView.cast_room(world.level, bandit.x, r), seen * clampf(1.0 - drop / 420.0, 0.35, 1.0))
+					HeroView.cast_room(world.level, bandit.x if is_nan(at_x) else at_x, r), seen * clampf(1.0 - drop / 420.0, 0.35, 1.0))
 			_cast.transform = transform.affine_inverse() * _cast.transform
 			return
 
@@ -604,7 +604,7 @@ func _lay_cast(lift: float, seen: float) -> void:
 ## lighter the higher he is): the hero's (HeroView.contact_shadow), so all of them stand on the same ground.
 func _draw_shadow() -> void:
 	_draw_danger()
-	if not _grounded:
+	if not _grounded and not _ko:  # (polish round 71: struck in a leap or a drop, its knock-out's shadow is below)
 		# (blind round 19, of its leap over a ring: "he has no cast shadow": in the air its shadow lies on the grass
 		# under it, smaller and lighter the higher it is, as his does)
 		var feet := position.y - GameArt.FEET_SINK
@@ -618,10 +618,16 @@ func _draw_shadow() -> void:
 		return
 	var k := 1.0 - clampf(_lift / VAULT_HEIGHT, 0.0, 1.0) * 0.7
 	var seen := 1.0
+	var drop := 0.0
 	if _ko:  # (blind round 13: "ground both characters": thrown, its shadow stays on the ground under it, to its puff)
-		k = 1.0 - clampf(_ko_rise / 120.0, 0.0, 1.0) * 0.5
+		# (polish round 71: thrown back off a step's edge, its shadow lay on in the air at the step's height, over
+		# the tree and the yard below: it falls on the ground under it, the step below past the edge)
+		drop = _ground_drop(_ko_x())
+		if drop < 0.0:
+			return
+		k = 1.0 - clampf((_ko_rise + drop) / 120.0, 0.0, 1.0) * 0.5
 		seen = 1.0 - _ko_out
-	HeroView.contact_shadow(_ground_shadow, Vector2(_jolt * 0.5 + SHADOW_SHIFT, -1.0), SHADOW_WIDTH * (1.15 if bandit.strong else 1.0), k,
+	HeroView.contact_shadow(_ground_shadow, Vector2(_jolt * 0.5 + SHADOW_SHIFT, drop - 1.0), SHADOW_WIDTH * (1.15 if bandit.strong else 1.0), k,
 			seen * HeroView.CAST_PLAY, HeroView.SHADOW_LONG)  # (round 24: its cast shadow is its shadow now)
 	_draw_soles(seen * (1.0 - clampf(_lift / 30.0, 0.0, 1.0)))
 
@@ -851,6 +857,8 @@ func _disappear(delta: float) -> void:
 	# then a longer fall (it was a symmetric 4t(1 - t): its feet still on the ground as the burst showed)
 	if _ko_lift < 0.0:  # set once, as it leaves its feet: the whole arc lower, its shape kept
 		_ko_lift = _lift_room()
+	# (polish round 71: its arc brought down onto a lower step past an edge lost its blind check: it dropped into the
+	# step's row of Red Bobs, its legs through them, "muddy"; it vanishes in the air, its shadow on the step below)
 	var rise := (KO_UP * sin(PI * pow(t, KO_POP)) + 10.0 * t) * _ko_lift
 	# turning about its middle (its node is at its feet): its head goes back, the way it is thrown
 	var middle := Vector2(0.0, -_middle())
@@ -866,13 +874,31 @@ func _disappear(delta: float) -> void:
 	_ko_out = out
 	_ground_shadow.queue_redraw()
 	_sprite.scale = Vector2(size * stretch * side, size * (2.0 - stretch))
-	_lay_cast(rise, 1.0 - out)
+	_lay_cast(rise, 1.0 - out, _ko_x())
 	if out > 0.0 and not _poofed:
 		_poofed = true
 		var at := position + _sprite.position + middle.rotated(turn)
 		var parent := get_parent()
 		Fx.dust(parent, at, 14, 230.0, 0.0, 1.5)
 		Confetti.make(parent, at).sparkle(7, KO_SPARKS, Vector2(150, 400), 0.9, Vector2(0.3, 0.55))
+
+
+## Its level x as it is thrown (its node is pushed back off the bandit's last place, KO_BACK).
+func _ko_x() -> float:
+	return bandit.x + KO_BACK * _pushed
+
+
+## How far under its feet the ground at level x `at_x` lies (0: level with them), or -1 with no ground within
+## KO_DROP_MAX under them (water, a gap, or a rock face higher than its feet).
+const KO_DROP_MAX := 200.0
+func _ground_drop(at_x: float) -> float:
+	var feet := position.y - GameArt.FEET_SINK
+	var col := floori(at_x / Level.TILE)
+	for r in range(maxi(floori((feet - 8.0) / Level.TILE), 0), Level.ROWS):
+		if world.level.kind_at(col, r) == Level.Kind.TOP:
+			var drop := maxf(r * Level.TILE - feet, 0.0)
+			return drop if drop <= KO_DROP_MAX else -1.0
+	return -1.0
 
 
 ## How much of its arc's height (KO_UP) a knock-out may rise, so its head stays KO_HEADROOM under the HUD's band.

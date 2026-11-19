@@ -24,7 +24,7 @@ extends Node
 ## --moment finds the first tick of the bot's recorded run (BotReplay, as tests/capture.gd) where the
 ## condition holds; --crop is in design units (the 640-tall screen); --act gives actions at frame numbers
 ## (throw, jump, down, right, hurt, win, die, fall, menu, pause, resume); --bandit puts a bandit that many units ahead of
-## Panoramic; --hurt=1 makes it already hit once; --warm runs that many frames before the strip;
+## Panoramic; --hurt=1 makes it already hit once; --plain=1 keeps it from dodging the ring; --warm runs that many frames before the strip;
 ## --at puts him at that level x (his centre; the bandits near it are sent away), --y at that height
 ## (above the ground he falls), --lives leaves him that many, --falls=1 turns on falls_cost_life.
 
@@ -98,6 +98,9 @@ func _ready() -> void:
 		b.active = not a.has("idle")  # (--idle=1: it waits for him to come into its sight, then wakes)
 		b.health = World.BANDIT_HEALTH - int(a.get("hurt", "0"))
 		b.hurt = b.health < World.BANDIT_HEALTH
+		if a.has("plain"):  # (--plain=1: it neither leaps over nor blinks away from his ring: the throw lands)
+			b.dodges = 0
+			b.blinker = false
 		b.x = w.scroll + w.x + float(a.bandit)
 		b.y = w.ground_y + 10.0
 		b.prev_x = b.x
