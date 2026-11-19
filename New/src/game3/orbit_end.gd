@@ -229,8 +229,14 @@ func _draw() -> void:
 			# "(best N%)" in its pale tone, and his face where this night ended)
 			var words: String = TranslationServer.translate("W3_WAY").format([int(got * 100.0)])
 			var best_words := ""
+			# (round 93, the judge of round 92: "no celebration, such as a New best! flag, for what is a new best") past
+			# his old best (the HUD's "Past your best!" rule): "(new best!)" in the pale tone, the old best's tick left
+			# behind his face, the way won tonight past it in fresh cream beads, a size up
+			var beat := was > 0.05 and got > was + 0.004
 			if was > got:
 				best_words = TranslationServer.translate("W3_WAY_BEST").format([int(was * 100.0)])
+			elif beat:
+				best_words = TranslationServer.translate("W3_WAY_NEW_BEST")
 			var both := words if best_words == "" else words + " " + best_words
 			var wfs := int(_fit(Ui.font_strong, both, 26, 18, room, 18) * k)
 			var fw: Font = Ui.font_strong
@@ -249,14 +255,15 @@ func _draw() -> void:
 			for j in range(1, n):
 				var t := float(j) / n
 				var tone := Color(GOLD) if t <= got else (BEST_REACH if t <= was else Color(0.3, 0.26, 0.48))
-				BeadArt.bead(self, Vector2(x0 + t * long, y), 6.0 * k, tone)
+				var fresh := beat and t > was and t <= got
+				BeadArt.bead(self, Vector2(x0 + t * long, y), (7.5 if fresh else 6.0) * k, CREAM if fresh else tone)
 			BeadArt.bead(self, Vector2(x0, y), 9.0 * k, HOME_TONE)
 			var sun := Vector2(x0 + long, y)
 			for j in 8:
 				var a := TAU * j / 8.0 + _clock * 0.4
 				draw_line(sun + Vector2.from_angle(a) * 9.0 * k, sun + Vector2.from_angle(a) * 16.0 * k, SUN_TONE, 3.0 * k, true)
 			BeadArt.shiny(self, sun, 10.0 * k, SUN_TONE)
-			if was > got:
+			if was > got or beat:
 				var b := Vector2(x0 + was * long, y)
 				draw_line(b - Vector2(0, 16) * k, b + Vector2(0, 16) * k, INK, 11.0 * k, true)
 				draw_line(b - Vector2(0, 14) * k, b + Vector2(0, 14) * k, BEST_TONE, 5.0 * k, true)

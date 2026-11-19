@@ -2334,7 +2334,7 @@ func _test_ux() -> void:
 	var header := f.get_csv_line()
 	var keys := {}
 	var bad := []
-	var mark := RegEx.create_from_string("[^\u00a0][!?:;]|[!?:;]\\S|'")
+	var mark := RegEx.create_from_string("[^\u00a0][!?:;]|[!?:;][^\\s)]|'")  # (a closing bracket may follow: "(nouveau record\u00a0!)")
 	while not f.eof_reached():
 		var row := f.get_csv_line()
 		if row.size() < header.size() or row[0].is_empty():
