@@ -37,6 +37,8 @@ const RADIO_LIFE := 5.5  ## seconds a radio line stays
 const RADIO_IN := 0.16  ## it rises in from under the screen's bottom edge
 const RADIO_OUT := 0.22  ## and sinks back out under it, solid all the while (round 46)
 const LEAVE := 0.24  ## seconds the plates take to slide off at the end
+const SCORE_PUNCH := 0.3  ## (round 88) seconds a gain's punch of the score's digits takes to settle
+const SCORE_KICK := 0.22  ## (round 88) the most it grows them by (so they stay inside the plate: tw < 200 px)
 
 var world: FlightWorld
 var view: FlightView
@@ -46,6 +48,9 @@ var _hull_foot := 0.0  # (where the hull's plate ended when last drawn: top_foot
 var _left_rects: Array[Rect2] = []  # (the left column's gauge, plates and radar when last drawn: left_rects())
 var _clock := 0.0
 var _shown_score := 0.0
+var _seen_score := 0  ## (the polish pass, round 88) the score when last seen: a gain punches its digits
+var _score_punch := -10.0  ## ... when it last grew
+var _score_kick := 0.0  ## ... how hard (a landing's hundreds harder than a Red Bob's ten)
 var _radio := ""
 var _radio_at := -10.0
 var _radio_key := ""  ## the string key of the line shown (a fixed fault sinks its own call: hush())
@@ -149,7 +154,7 @@ func pop_bob(at: Vector2, pay: int, colour: Color) -> void:
 			and _pops.any(func(p: Array) -> bool: return is_same(p, _bob_pop))
 	_bob_run = _bob_run + pay if going else pay
 	if not going:
-		_bob_pop = ["", Vector2.ZERO, 0.0, colour, 30, false]
+		_bob_pop = ["", Vector2.ZERO, 0.0, colour, TALLY_FS, false]
 		_pops.append(_bob_pop)
 		_tally_off = Vector2.ZERO
 		_tally_back = -1.0
@@ -157,7 +162,7 @@ func pop_bob(at: Vector2, pay: int, colour: Color) -> void:
 	_bob_pop[0] = "+%d" % _bob_run
 	_bob_pop[1] = to_screen(at)
 	_bob_pop[2] = 0.0
-	_bob_pop[4] = 30 + 2 * mini(n - 1, 6)
+	_bob_pop[4] = TALLY_FS + 2 * mini(n - 1, 6)
 	_bob_punch = _clock
 
 
@@ -281,6 +286,10 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_flash = maxf(0.0, _flash - delta * 4.0)
 	_shown_score = move_toward(_shown_score, float(world.score), maxf(60.0, absf(world.score - _shown_score) * 6.0) * delta)
+	if world.score > _seen_score:
+		_score_punch = _clock
+		_score_kick = clampf(0.15 + (world.score - _seen_score) / 2500.0, 0.15, SCORE_KICK)
+	_seen_score = world.score
 	var keep: Array = []
 	for p: Array in _pops:
 		p[2] += delta
@@ -462,7 +471,15 @@ func _draw_score(safe: Rect2) -> void:
 	var tw := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var box := Rect2(pr.position.x - 22.0 - maxf(150.0, tw + 44.0), pr.position.y, maxf(150.0, tw + 44.0), PAUSE)
 	draw_style_box(_plates, box)
-	draw_string(f, Vector2(box.end.x - 22.0 - tw, box.position.y + 58.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, AMBER)
+	# (the polish pass, round 88: it counted up and nothing else, "the score doesn't react" to a run of Red Bobs) a gain
+	# punches its digits about their middle, harder for more, and lights them toward cream as it lands: inside the
+	# plate at SCORE_KICK
+	var u := maxf(0.0, 1.0 - (_clock - _score_punch) / SCORE_PUNCH)
+	var k := 1.0 + _score_kick * u * u
+	var mid := Vector2(box.end.x - 22.0 - tw * 0.5, box.position.y + 42.0)
+	draw_set_transform(mid, 0.0, Vector2(k, k))
+	draw_string(f, Vector2(-tw * 0.5, 16.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, AMBER.lerp(CREAM, 0.7 * u))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	if world.mult > 1:
 		var m := "x%d" % world.mult
 		var mw := f.get_string_size(m, HORIZONTAL_ALIGNMENT_LEFT, -1, 34).x
@@ -833,6 +850,7 @@ const POP_OUT := 0.12  ## s a pop takes to shrink away whole at its end
 const POP_ROOM := 8.0  ## px a small pop's top keeps under the top plates: it stops rising there
 const POP_GAP := 0.9  ## (round 73) the gap, in the tally's own font sizes, the Red Bobs' "+N" keeps from his pop
 const TALLY_SLIDE := 1400.0  ## px/s it slides aside at (no jump as his pop pops in or it rises against it)
+const TALLY_FS := 34  ## (round 88) the Red Bobs' "+N" font size at its first bob (was 30: "+10" easy to miss)
 const TALLY_LIFT := 12.0  ## (round 87) px the Red Bobs' "+N" keeps off his plane's drawing (its ink outline takes 4)
 const TALLY_HALF := 34.0  ## (round 87) px each side of its place whose drawing it keeps over (or under)
 const TALLY_BACK := 114.0  ## (round 87) level units back from his middle it may ride over him, to his fin
