@@ -206,7 +206,10 @@ isle(229, 238)
 # that brushes the ghost's path, instead of one coin arc that the ghost simply cuts through") the shin line runs on under
 # the arc to the islet's end: ring the wisp and run on low, or leap it high (its bush moved off the line)
 bobs(230, 238, 11)
-wisp(243, 8)
+# (polish round 95: was row 8. A ring flies at his chest, its box 4 units over his centre to 32 under; a wisp at row 8
+# waves between 246 and 298, its box never under 316: no ring from the ground reached it, yet its wave brought it down
+# onto his head. Coming off the spring tapping rings, 11 of 37 runs were stung; at row 10, on his ring's line, none)
+wisp(243, 10)
 curve([(234, 7), (237, 4), (240, 7)])
 deco(229, BUSH)
 # (the polish pass, 2026-11-16: a shoal at 244 swam under the islet's rock to meet him; kept to its water it waited at
@@ -227,9 +230,9 @@ curve([(321, 14), (323, 13), (328, 13)])  # ... and up over its body to the floa
 isle(331, 380)
 bobs(333, 340, 10)
 bandit(352, PLAIN)
-wisp(360, 8)
+wisp(360, 10)  # (polish round 95: was 8, over his ring's line and down onto his head: 18 of 33 tapping runs stung)
 bandit(372, LEAPER)
-bobs(358, 366, 10)
+bobs(358, 366, 11)  # ... at his shins, his ring's line clear to the wisp (round 27's rule)
 deco(344, TREE)
 deco(368, ROCK)
 
@@ -266,8 +269,11 @@ isle(471, 540)
 bobs(473, 477, 10)
 wisp(488, 10)  # head height: ring it, or jump it
 curve([(478, 10), (481, 5), (484, 10)])  # ... the jump's arc, where it meets him
-wisp(498, 7)  # over a jump: don't jump into it
-bobs(489, 493, 10)  # ... the line runs under it
+# (polish round 95: was row 7, "over a jump: don't jump into it", the line running under it at row 10; but its wave
+# came down onto his head as he ran under it, 29 of 33 runs stung tapping rings or not, and no ring reached it. Higher
+# up, at row 5, its wave went behind the HUD plates: now on his ring's line, the line at his shins)
+wisp(498, 10)
+bobs(489, 493, 11)
 wisp(506, 10)
 curve([(496, 10), (499, 5), (502, 10)])
 bandit(516, PLAIN)
