@@ -193,3 +193,7 @@ W4_FUEL,FUEL,CARBU
 W4_RADAR,RADAR,RADAR
 W4_SINK,SINK,CHUTE
 W4_AGAIN,Fly again,Redécoller
+STAR2_NEED,Second star: {0} Red Bobs,Deuxième étoile : {0} Red Bobs
+STAR3_BOBS,Third star: {0} Red Bobs,Troisième étoile : {0} Red Bobs
+STAR3_BOBS_HEARTS,"Third star: {0} Red Bobs, no heart lost","Troisième étoile : {0} Red Bobs, sans perdre de cœur"
+STAR3_HEARTS,Third star: get home without losing a heart,Troisième étoile : rentre sans perdre de cœur

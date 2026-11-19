@@ -90,6 +90,11 @@ static func open(game: Control, world: World, news: Dictionary, home: Callable, 
 	slot.visible = news.get("best_bobs", false)
 	big.add_child(slot)
 	body.add_child(big)
+	var hint: Label = null
+	if won and world.stars() < 3:  # (polish round 78) what the next star needs: a run's next goal, said once it is told
+		hint = Ui.label(_next_star(world), 38, Ui.GOLD, Ui.font_title)
+		hint.modulate.a = 0.0  # its place kept from the start (nothing moves when it comes); it pops in solid
+		body.add_child(hint)
 	var bar: WayBar = null
 	if not won:
 		bar = WayBar.new(world.progress())
@@ -141,7 +146,7 @@ static func open(game: Control, world: World, news: Dictionary, home: Callable, 
 	if won:  # (UI r22, the judges of j18: "a blurred HOME sign right behind his head") the signpost's letters
 		# framed his head in the picture behind: left out of it (the home stays: its huts, fence and fire)
 		panel.leave_out_of_picture(_home_sign(game))
-	_reveal(game, panel, world, stars, bobs, total, bar, slot, news.get("best_bobs", false), buttons, go)
+	_reveal(game, panel, world, stars, bobs, total, bar, slot, news.get("best_bobs", false), buttons, go, hint)
 	return panel
 
 
@@ -348,7 +353,8 @@ static func _dizzy(head: Vector2) -> Control:
 
 ## The choreography, one beat after the other (each step is skipped if the panel is gone).
 static func _reveal(game: Control, panel: GamePanel, world: World, stars: Array[Control], bobs: DisplayText,
-		total: String, bar: WayBar, slot: Control, best: bool, _buttons: Control, go: JuicyButton) -> void:
+		total: String, bar: WayBar, slot: Control, best: bool, _buttons: Control, go: JuicyButton,
+		hint: Label = null) -> void:
 	var tree := game.get_tree()
 	var won := world.state == World.State.WON
 	if not won:
@@ -391,6 +397,36 @@ static func _reveal(game: Control, panel: GamePanel, world: World, stars: Array[
 		t += 0.6
 	if best:
 		_stamp(tree, panel, slot, t + 0.1, not won)
+	if hint:
+		_pop_hint(tree, panel, hint, t + (0.45 if best else 0.1))
+
+
+## (polish round 78) After a win short of three stars, what the next one needs, from World.stars' own rule: the
+## second, half the Red Bobs he could reach; the third, four fifths of them and home without losing a heart (a camp
+## fire's CONTINUE came after a lost heart). A 2-star run, the most common (the novice bot: a heart lost on the
+## vine or to a bandit), said nothing of why its third star stayed an outline.
+static func _next_star(world: World) -> String:
+	var reach := float(maxi(world.bobs_reachable(), 1))
+	if world.stars() < 2:
+		return TranslationServer.translate("STAR2_NEED").format([ceili(reach * 0.5 - 0.001)])
+	var need := ceili(reach * 0.8 - 0.001)
+	var hurt := world.lives < World.LIVES or world.continues > 0
+	if world.bobs >= need:
+		return TranslationServer.translate("STAR3_HEARTS")
+	return TranslationServer.translate("STAR3_BOBS_HEARTS" if hurt else "STAR3_BOBS").format([need])
+
+
+## The next star's line pops in solid, from a little small to its size (no fade).
+static func _pop_hint(tree: SceneTree, panel: Control, hint: Label, delay: float) -> void:
+	await tree.create_timer(delay).timeout
+	if not is_instance_valid(panel):
+		return
+	hint.pivot_offset = hint.size / 2.0
+	hint.modulate.a = 1.0
+	if Prefs.motion():
+		hint.scale = Vector2.ONE * 0.6
+		hint.create_tween().tween_property(hint, "scale", Vector2.ONE, 0.24) \
+				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 ## The win's party (UI r23, the judges of j19: r22's "sparse flat rectangles at the edges, plus one thin firework":

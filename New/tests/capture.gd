@@ -368,6 +368,10 @@ func _capture(device: String, shot: String) -> void:
 			await get_tree().process_frame
 			var g: Node = Nav.current
 			g.autopilot = null
+			if _args().has("lives"):  # (--lives=2 --bobs=200: a run home short of three stars, for the panel's stars)
+				g.world.lives = int(_args().lives)
+			if _args().has("bobs"):
+				g.world.bobs = int(_args().bobs)
 			await _wait_for(func() -> bool: return g.world.state != World.State.RUNNING, 8.0)
 			var n := 0
 			for s: String in String(_args().get("arrived", "")).split(",", false):
