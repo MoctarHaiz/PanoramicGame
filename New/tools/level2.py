@@ -119,10 +119,10 @@ def fish(c, row):
     put(c, row, FISH)
 
 
-def shoal(c, row, n=3, gap=2):
-    """A shoal: `n` moon-fish in a slanting line."""
+def shoal(c, row, n=3, gap=2, slant=1):
+    """A shoal: `n` moon-fish in a slanting line (`slant` 0: all at `row`)."""
     for i in range(n):
-        fish(c + i * gap, row + (i % 2))
+        fish(c + i * gap, row + (i % 2) * slant)
 
 
 def pike(c, row):
@@ -311,8 +311,10 @@ deco(662, TREE)
 # --- 716-760 the Last Water -------------------------------------------------------------------------------------------
 lake(716, 744)
 curve([(718, 14), (721, 17), (724, 17)])  # (was a line at row 14, into the shoal: 4 of 6 novices hit at 714-719)
-shoal(730, 13, 4)  # (round 15: was 724, it met him at the splash)
-wisp(732, 11)
+shoal(730, 13, 3, slant=0)  # (round 15: was 724, it met him at the splash. Polish round 91: was 4 fish slanting to
+# row 14: the lower ones reached a row over the Red Bob line at 17 and the fourth met him at 730 as he floated up after
+# his second dive: 3 of 4 swims following the Red Bobs with two swipes down were stung; now 3 fish level at row 13)
+wisp(732, 10)  # (polish round 91: was 11, its flame over the shoal's fish: a purple smear; now clear over the water)
 bobs(728, 740, 17, 2)
 arc(738, [15, 13, 11, 10, 10, 11])
 isle(745, 760)
