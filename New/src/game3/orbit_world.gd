@@ -16,7 +16,8 @@ extends RefCounted
 ## the streak is gone.
 ## While he stands on a stone it fades (HOLD seconds: a ring of beads round it going out); faded, it shrugs him off.
 ## Star-eaters crawl round the stones: touching one costs a light (of LIGHTS); a tap throws the chakram, which skims
-## round his stone (or flies on ahead of him in the air) and knocks them off. Drifting in the void costs a light too,
+## round his stone (or flies on ahead of him in the air) and knocks them off; landing on one (STOMP) knocks it off too,
+## and a tap throws again at once when the chakram is still skimming a stone he has left. Drifting in the void costs a light too,
 ## a swipe down in the air DIVES him back to the nearest stone. The run is won on the Sun Gate's stone.
 ##
 ## Units as the other worlds' (Panoramic stands 150 tall); y down; an angle 0 is right of a stone's middle and
@@ -63,6 +64,9 @@ const BEAD_REACH := 52.0
 const START_ANG := -PI / 2.0 + 0.62  ## where he stands at first: on the grass right of the hut (not on its roof)
 const BEAST_REACH := 46.0  ## units along the stone between his feet and a star-eater's
 const BEAST_W := 0.62  ## radians a second a star-eater crawls
+## units along the stone: his landing knocks off a star-eater this near his feet. (The polish pass, round 80: landing
+## beside one cost a light on that very tick, before any thumb could throw: 11 of a novice's 17 lights lost in 24 runs.)
+const STOMP := 80.0
 const POUNCE := 2.3  ## ... this much faster when he is ahead of it, near
 const POUNCE_NEAR := 230.0  ## units along the stone
 const BOUNCE := 650.0  ## a blow throws him up off his stone (back onto it)
@@ -264,8 +268,15 @@ func turn(way: Vector2) -> void:
 		dir = 1 if k > 0.0 else -1
 
 
+## A tap throws: no chakram out, or the one out skims a stone he has left. (The polish pass, round 80: a chakram still
+## skimming the stone he leapt from, its lap 1-2 s, left the tap dead on the next stone while a star-eater came at
+## him: a new throw now takes its place.)
+func can_throw() -> bool:
+	return state == State.RUNNING and (not chakram_on or chakram_stone != stone)
+
+
 func throw() -> bool:
-	if state != State.RUNNING or chakram_on:
+	if not can_throw():
 		return false
 	chakram_on = true
 	chakram_time = 0.0
@@ -368,7 +379,10 @@ func _land(i: int) -> void:
 		return
 	_thread(i)
 	landed.emit(i, again)
-	# landing on a star-eater
+	# landing on a star-eater, or a step from it: knocked off
+	for b in beasts:
+		if b.alive and b.stone == i and absf(wrapf(ang - b.ang, -PI, PI)) * s.r < STOMP:
+			_knock(b)
 	_touch_beasts()
 
 

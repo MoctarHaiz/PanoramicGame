@@ -38,7 +38,7 @@ func act(w: OrbitWorld, _screen: Object = null) -> void:
 	while next < ROUTE.size() and w.stone == ROUTE[next]:
 		next += 1
 	for b in w.beasts:
-		if b.alive and b.stone == w.stone and not w.chakram_on:
+		if b.alive and b.stone == w.stone and w.can_throw():
 			var ahead := wrapf(b.ang - w.ang, -PI, PI) * w.dir
 			if ahead < 0.0 and -ahead * w.stones[w.stone].r < 300.0:
 				w.turn(Vector2.ZERO)  # one coming up behind him: turn to face it (a swipe its way)
