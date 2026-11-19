@@ -59,6 +59,8 @@ var _bob_run := 0  ## ... the points it says
 var _bob_punch := -10.0  ## ... when it last grew
 var _tally_off := Vector2.ZERO  ## ... how far it has slid aside, clear of his pop (_tally_clear)
 var _tally_eased := 0.0  ## ... the clock when that last eased
+var _tally_back := -1.0  ## ... how far back over him it rides (level units; -1 a new run, -2 under his belly)
+var _tally_slid := 0.0  ## ... the clock when that last slid
 var _plates := StyleBoxFlat.new()
 var _warn_box := StyleBoxFlat.new()
 var _lost_at := [-10.0, -10.0, -10.0]
@@ -150,6 +152,7 @@ func pop_bob(at: Vector2, pay: int, colour: Color) -> void:
 		_bob_pop = ["", Vector2.ZERO, 0.0, colour, 30, false]
 		_pops.append(_bob_pop)
 		_tally_off = Vector2.ZERO
+		_tally_back = -1.0
 	var n: int = _bob_run / maxi(pay, 1)
 	_bob_pop[0] = "+%d" % _bob_run
 	_bob_pop[1] = to_screen(at)
@@ -175,7 +178,67 @@ func pop_him(text: String, colour: Color, size := 40) -> void:
 
 ## Where a small pop is now: rising (or, his under him, sinking) from where it was born.
 func _pop_at(p: Array) -> Vector2:
-	return p[1] + Vector2(0, -60.0 * p[2] * (p[7] if p.size() > 7 else 1.0))
+	var rise: float = p[7] if p.size() > 7 else (-0.5 if is_same(p, _bob_pop) and _tally_back < -1.5 else 1.0)
+	return p[1] + Vector2(0, -60.0 * p[2] * rise)
+
+
+## His plane's outline on the screen: its drawing's ink (FlightView's "fly" art, in level units about where he is, x
+## ahead, y down) turned with his pitch; the wheels hang lower with the gear down.
+func _him_shape() -> PackedVector2Array:
+	var p := view.plane_at()
+	var turn := -view.plane_pitch()
+	var drop := 30.0 if world.gear_down else 0.0
+	var out := PackedVector2Array()
+	for k in HIM_SHAPE.size():
+		var v: Vector2 = HIM_SHAPE[k]
+		if k >= HIM_TOP:
+			v.y += drop
+		out.append(to_screen(p + v.rotated(turn)))
+	return out
+
+
+## How far his outline reaches down a strip of the screen (x from lo to hi): its least and greatest y there.
+func _him_in(shape: PackedVector2Array, lo: float, hi: float) -> Vector2:
+	var strip := PackedVector2Array([Vector2(lo, -9999.0), Vector2(hi, -9999.0), Vector2(hi, 9999.0), Vector2(lo, 9999.0)])
+	var span := Vector2(INF, -INF)
+	for part: PackedVector2Array in Geometry2D.intersect_polygons(shape, strip):
+		for q in part:
+			span = Vector2(minf(span.x, q.y), maxf(span.y, q.y))
+	return span
+
+
+## Where the Red Bobs' "+N" shows: over him (the polish pass, round 87: born on the Red Bob he had just taken, at his
+## nose, it sat over his propeller and cowling, "+50" across them, in every run of bobs; pushed off his nose to the
+## side it needed the least move to, it went ahead of him or under his nose, onto the row of bobs still to take: a
+## judge marked that down more). It rides over him, its foot TALLY_LIFT over his drawing, rising off once the run is
+## over: over his head, or as far back over his body as the top plates need (climbing, his tail is lower), sliding
+## there and back; only when a run starts with no room over him at all, under his belly's middle, sinking. Never
+## ahead of him: the bobs still to take are there.
+func _tally_place(fs: float, k: float, safe: Rect2) -> Vector2:
+	var shape := _him_shape()
+	var turn := -view.plane_pitch()
+	var w := TALLY_HALF * k
+	var up := fs * 0.65 * k
+	var ceiling := _plates_end(safe) + POP_ROOM
+	var step := (_clock - _tally_slid) * TALLY_SLIP
+	_tally_slid = _clock
+	var want := -1.0  # (how far back the first place over him with room for it is: -1 none)
+	var b := 0.0
+	while b <= TALLY_BACK:
+		var x := to_screen(view.plane_at() + Vector2(-b, 0.0).rotated(turn)).x
+		if _him_in(shape, x - w, x + w).x - TALLY_LIFT - fs >= ceiling:
+			want = b
+			break
+		b += 6.0
+	if _tally_back < 0.0 and _tally_back > -2.0:  # (a new run)
+		_tally_back = want if want >= 0.0 else -2.0
+	if _tally_back >= 0.0:
+		_tally_back = move_toward(_tally_back, want if want >= 0.0 else TALLY_BACK, step)
+		var x := to_screen(view.plane_at() + Vector2(-_tally_back, 0.0).rotated(turn)).x
+		var over := _him_in(shape, x - w, x + w).x - TALLY_LIFT - fs * 0.35 * k
+		return Vector2(x, maxf(over - 60.0 * _bob_pop[2], ceiling + up))
+	var cx := to_screen(view.plane_at()).x
+	return Vector2(cx, _him_in(shape, cx - w, cx + w).y + TALLY_LIFT + up + 30.0 * _bob_pop[2])
 
 
 ## The foot of the top plates (the route's: the deepest across the middle).
@@ -770,6 +833,17 @@ const POP_OUT := 0.12  ## s a pop takes to shrink away whole at its end
 const POP_ROOM := 8.0  ## px a small pop's top keeps under the top plates: it stops rising there
 const POP_GAP := 0.9  ## (round 73) the gap, in the tally's own font sizes, the Red Bobs' "+N" keeps from his pop
 const TALLY_SLIDE := 1400.0  ## px/s it slides aside at (no jump as his pop pops in or it rises against it)
+const TALLY_LIFT := 12.0  ## (round 87) px the Red Bobs' "+N" keeps off his plane's drawing (its ink outline takes 4)
+const TALLY_HALF := 34.0  ## (round 87) px each side of its place whose drawing it keeps over (or under)
+const TALLY_BACK := 114.0  ## (round 87) level units back from his middle it may ride over him, to his fin
+const TALLY_SLIP := 260.0  ## (round 87) level units a second it slides along him
+## (round 87) his plane's ink in its "fly" art (level units about FlightWorld.pos, x ahead, y down), measured from the
+## art: over the tail, the fin, the cockpit, his head, the cowling and the propeller's disc; then under them
+const HIM_SHAPE := [Vector2(-140, -30), Vector2(-112, -47), Vector2(-82, -22), Vector2(-52, -46), Vector2(-22, -58),
+		Vector2(15, -63), Vector2(32, -33), Vector2(96, -27), Vector2(110, -51), Vector2(134, -51),
+		Vector2(134, 49), Vector2(110, 49), Vector2(60, 40), Vector2(10, 41), Vector2(-60, 32), Vector2(-112, 23),
+		Vector2(-140, 12)]
+const HIM_TOP := 10  ## the first of HIM_SHAPE's points under him (they drop with the gear)
 
 ## The pops, solid from their first frame to their last (the polish pass, round 72: each faded out over its last 0.35 s,
 ## and a small one faded again as it rose near the top plates: see-through "+10"s and "PERFECT!"s over the hills and
@@ -793,8 +867,9 @@ func _draw_pops(safe: Rect2) -> void:
 		else:
 			at = _pop_at(p)
 			at.y = maxf(at.y, _plates_end(safe) + POP_ROOM + fs * 0.7)
-			if is_same(p, _bob_pop):  # (the bobs' tally: punched as it grows)
+			if is_same(p, _bob_pop):  # (the bobs' tally: punched as it grows, off his plane)
 				k = 1.0 + 0.45 * maxf(0.0, 1.0 - (_clock - _bob_punch) / 0.14)
+				at = _tally_place(fs, k, safe)
 			else:
 				var u := clampf(age / POP_IN, 0.0, 1.0)
 				k = lerpf(0.5, 1.0, u) + 0.12 * sin(u * PI)
