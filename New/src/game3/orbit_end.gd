@@ -204,39 +204,40 @@ func _draw() -> void:
 		foot.y += fs + 4.0
 	# how near he came: the way to the Sun Gate (a lost night), or the ancestors left asleep
 	if _clock > 0.4 + STAR_STEP * 3.0:
-		var k := clampf((_clock - (0.4 + STAR_STEP * 3.0)) / 0.3, 0.0, 1.0)
+		var k := _pop_in(_clock - (0.4 + STAR_STEP * 3.0))  # (round 86: popped solid, no fade)
 		if not _won:
 			var got := world.progress()
 			var was := float(news.get("was_progress", 0.0))
 			var words: String = TranslationServer.translate("W3_WAY").format([int(got * 100.0)])
 			if was > got:
 				words = TranslationServer.translate("W3_WAY_BEST").format([int(got * 100.0), int(was * 100.0)])
-			_text(Ui.font_strong, words, _fit(Ui.font_strong, words, 26, 18, room, 18), foot + Vector2(0, 130), Color(GOLD, k))
+			_text(Ui.font_strong, words, int(_fit(Ui.font_strong, words, 26, 18, room, 18) * k), foot + Vector2(0, 130), GOLD)
 			var long := 460.0 if wide else 600.0
 			var x0 := cx - long * 0.5
 			var n := 32 if wide else 40
 			for j in n + 1:
 				var t := float(j) / n
 				var at := Vector2(x0 + t * long, foot.y + 152.0)
-				BeadArt.bead(self, at, 6.0, Color(Color(GOLD) if t <= got else Color(0.3, 0.26, 0.48), k))
+				BeadArt.bead(self, at, 6.0 * k, Color(GOLD) if t <= got else Color(0.3, 0.26, 0.48))
 			if was > got:
 				var b := Vector2(x0 + was * long, foot.y + 152.0)
-				OrbitView._star(self, b, 15.0, 5.5, 4, Color(INK, k), 4.0)
-				OrbitView._star(self, b, 15.0, 5.5, 4, Color(CREAM, k), 0.0)
+				OrbitView._star(self, b, 15.0 * k, 5.5 * k, 4, INK, 4.0)
+				OrbitView._star(self, b, 15.0 * k, 5.5 * k, 4, CREAM, 0.0)
 		elif world.stars() < 3:
 			var left := 3 - world.stars()
 			var words: String = TranslationServer.translate("W3_ASLEEP_1") if left == 1 \
 					else TranslationServer.translate("W3_ASLEEP_N").format([left])
-			_text(Ui.font_strong, words, _fit(Ui.font_strong, words, 26, 18, room, 18), foot + Vector2(0, 130),
-					Color(Color("3fd0c9"), k))
+			_text(Ui.font_strong, words, int(_fit(Ui.font_strong, words, 26, 18, room, 18) * k), foot + Vector2(0, 130),
+					Color("3fd0c9"))
 	if news.get("best", false) and _clock > 0.4 + STAR_STEP * 3.0 + 0.8:
-		# a gold-beaded seal stamped down beside it
+		# a gold-beaded seal stamped down beside it (the polish pass, round 86: it came down from twice its size, fading in,
+		# a see-through ring over the score; now solid from its first frame, popping up from half its size)
 		var at := disc + Vector2(180, -6)
-		var k := clampf((_clock - (0.4 + STAR_STEP * 3.0 + 0.8)) / 0.15, 0.0, 1.0)
-		var r := 54.0 * (2.0 - k)
-		BeadArt.dot(self, at, r, Color(INK, k))
+		var k := _pop_in(_clock - (0.4 + STAR_STEP * 3.0 + 0.8))
+		var r := 54.0 * k
+		BeadArt.dot(self, at, r, INK)
 		for j in 22:
-			BeadArt.shiny(self, at + Vector2.from_angle(TAU * j / 22.0 - _clock * 0.4) * r, 5.4 * (2.0 - k), Color(GOLD, k), 0.6 * k)
+			BeadArt.shiny(self, at + Vector2.from_angle(TAU * j / 22.0 - _clock * 0.4) * r, 5.4 * k, GOLD, 0.6)
 		# (the polish pass, 2026-11-16: "Nouveau record !" ran out past its ring of beads) on two lines when too wide
 		var words: String = TranslationServer.translate("NEW_BEST")
 		var cut := -1
@@ -244,12 +245,20 @@ func _draw() -> void:
 			for i in words.length():
 				if words[i] == " " and (cut < 0 or absi(i - words.length() / 2) < absi(cut - words.length() / 2)):
 					cut = i
+		var seal_fs := int(22.0 * k)
 		if cut < 0:
-			_text(f, words, 22, at + Vector2(0, 8), Color(GOLD, k))
+			_text(f, words, seal_fs, at + Vector2(0, 8) * k, GOLD)
 		else:
-			_text(f, words.substr(0, cut), 22, at + Vector2(0, -4), Color(GOLD, k))
-			_text(f, words.substr(cut + 1), 22, at + Vector2(0, 20), Color(GOLD, k))
+			_text(f, words.substr(0, cut), seal_fs, at + Vector2(0, -4) * k, GOLD)
+			_text(f, words.substr(cut + 1), seal_fs, at + Vector2(0, 20) * k, GOLD)
 	draw_set_transform(Vector2.ZERO)
+
+
+## (the polish pass, round 86) A stamp's scale `since` seconds after it comes: solid from its first frame, half its size,
+## a little past it, then its size (a back ease over 0.22 s; no fade on this page).
+static func _pop_in(since: float) -> float:
+	var u := clampf(since / 0.22, 0.0, 1.0) - 1.0
+	return 0.5 + 0.5 * (1.0 + 2.70158 * u * u * u + 1.70158 * u * u)
 
 
 ## How far under its place the page still is (it rises in PAGE_RISE, eased out).
@@ -335,9 +344,12 @@ func _draw_goals(top: Vector2, w: float) -> float:
 	if news.get("rank_up", false):
 		var since := _clock - (GOALS_AT + GOAL_STEP * _new_goals.size() + 0.2)
 		if since > 0.0:
-			var k := clampf(since / 0.2, 0.0, 1.0)
-			var s := int(44.0 * (1.0 + 0.6 * exp(-since * 7.0)))
-			_text(f, TranslationServer.translate("W3_RANK_UP"), s, Vector2(top.x, top.y + h - 30.0), Color(Color("ffb347"), k))
+			# (the polish pass, round 86) it pops up solid from half its size about its middle: it came in at 1.6 times its
+			# size, fading in, its first frames a see-through brown smear over the last goal's line
+			var k := _pop_in(since)
+			var s := int(44.0 * k)
+			_text(f, TranslationServer.translate("W3_RANK_UP"), s, Vector2(top.x, top.y + h - 30.0 - 15.0 * (1.0 - k)),
+					Color("ffb347"))
 	return top.y + h
 
 
