@@ -130,6 +130,7 @@ var _flash: TextureRect  # a red glow at the screen's edges when he is hurt
 var _fliers: Node2D  # Red Bobs flying to the counter, over the HUD
 var _combo := 0  # Red Bobs taken in a quick run: each one a note higher
 var _last_bob := -10.0
+var _hush_until := -10.0  # (_clock) a blow broke the run of Red Bobs: till then each one taken is a run's first
 var _k := 1.0  # the world's scale on screen (_layout)
 var _countdown := 0.0  # after Resume: seconds before the world moves again
 var _count_id := 0  # which Resume the countdown's numbers belong to
@@ -247,13 +248,16 @@ func enter(data: Dictionary) -> void:
 		world.spirit_hit.connect(func(_s: World.Spirit) -> void: Audio.play_sfx(&"wisp"))
 		world.pike_flared.connect(func(_s: World.Spirit) -> void: Audio.play_sfx(&"pike"))
 		world.stung.connect(func(s: World.Spirit, _l: int) -> void:
+			_break_streak()
 			if s.kind == Level.WISP:
 				Audio.play_sfx(&"wisp", 0.8))
 		world.ghost_woke.connect(func() -> void:
 			Audio.play_sfx(&"ghost_moan")
 			Haptics.hurt()
 			_ghost_callout())
-		world.haunted.connect(func(_l: int) -> void: Audio.play_sfx(&"ghost_strike"))
+		world.haunted.connect(func(_l: int) -> void:
+			_break_streak()
+			Audio.play_sfx(&"ghost_strike"))
 		world.ghost_pushed.connect(func(amount: float) -> void:
 			if amount >= 15.0:
 				Audio.play_sfx(&"ghost_push"))
@@ -815,6 +819,9 @@ func swipe_min() -> float:
 # ------------------------------------------------------------------ events
 
 const COMBO_WINDOW := 0.6  ## seconds between two Red Bobs that keep a combo going
+## (the polish pass, round 85) seconds after a blow, a sting or a fall when Red Bobs taken pop no streak light and no xN:
+## the run is broken (his blow and its lost heart read alone)
+const STREAK_HUSH := 0.7
 
 
 ## A blow felt by the camera: a shake (`trauma`, 0..1, decays) and a kick (design units, springs
@@ -860,7 +867,19 @@ func _on_bob(_c: int, _r: int) -> void:
 
 ## The streak a Red Bob taken now belongs to (0: the first of a run).
 func _streak() -> int:
-	return _combo + 1 if _clock - _last_bob < COMBO_WINDOW else 0
+	return _combo + 1 if _clock - _last_bob < COMBO_WINDOW and _clock >= _hush_until else 0
+
+
+## (the polish pass, round 85) A blow, a sting or a fall breaks the run of Red Bobs: its xN folds away at once, no
+## chord, and those he takes in the blow's beat count from one again. The Red Bobs he ran into as a bandit struck him
+## (the low route under a fight, taken by the rules as his drawing is knocked back) each burst in a widening gold ring of
+## the run, x3, x4, x5, piled on his feet over the blow and the lost heart: a reward's light at the moment of a loss.
+func _break_streak() -> void:
+	_combo = 0
+	_last_bob = -10.0
+	_hush_until = _clock + STREAK_HUSH
+	_bob_serial += 1  # (a run's end chord waiting: it won't sound)
+	hud.end_streak()
 
 
 ## No Red Bob since the one numbered `serial`: a run of 3 or more ends on a chord.
@@ -945,6 +964,7 @@ func _on_splashed(_x: float, hero: bool) -> void:
 ## heart cracking; down to the last one, a heartbeat warning. The last blow is the fatal impact
 ## (its sound in _on_died; the death animation knocks him down).
 func _on_hurt(_b: World.Bandit, lives: int) -> void:
+	_break_streak()
 	Audio.play_sfx(&"heart_break")
 	if lives > 0:
 		Audio.play_sfx(&"hurt")
@@ -976,6 +996,7 @@ func _on_bumped() -> void:
 
 ## A fall that cost a life: the heart goes, the world holds a beat, then he springs back up.
 func _on_fell(lives: int) -> void:
+	_break_streak()
 	Audio.play_sfx(&"fell")
 	Audio.play_sfx(&"heart_break")
 	if lives == 1:

@@ -443,6 +443,18 @@ func streak(n: int) -> void:
 	_streak_tween.tween_callback(func() -> void: _streak_plate.modulate.a = 0.0)
 
 
+## (the polish pass, round 85) A blow broke the run: the xN folds away into the counter's side now, solid.
+func end_streak() -> void:
+	if not is_instance_valid(_streak_plate) or _streak_plate.modulate.a <= 0.0:
+		return
+	if _streak_tween:
+		_streak_tween.kill()
+	_streak_tween = _streak_plate.create_tween()
+	# shrunk away whole into the counter's side (folded flat, a judge read its half-folded frame as "the x3 cut off")
+	_streak_tween.tween_property(_streak_plate, "scale", Vector2.ZERO, STREAK_OUT).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+	_streak_tween.tween_callback(func() -> void: _streak_plate.modulate.a = 0.0)
+
+
 ## A burst of added light over `r` (screen units): a flash on the counter, a lost heart; `behind`: under
 ## the plates.
 func _glow_at(r: Rect2, colour: Color, grow: float, behind := false) -> void:
