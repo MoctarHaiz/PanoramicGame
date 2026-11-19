@@ -559,6 +559,7 @@ func _on_spirit_hit(sp: World.Spirit) -> void:
 	# burst"), and its picture is knocked on the ring's way, squashed, and shrinks away solid (SpiritView.struck)
 	Fx.spirit_pop(_blows, at, Vector2.RIGHT, 76.0 * big)
 	_spirits.struck(sp)
+	bobs_burst.emit(Vector2(sp.x - world.scroll, sp.y), World.spirit_drop(sp))  # (polish round 97: its Red Bobs)
 	var body := world.spirit_rect(sp).grow(8.0)
 	_struck = -1
 	for id: int in _ring_of:  # (the ring that struck it flies back to his hand)

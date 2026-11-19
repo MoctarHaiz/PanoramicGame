@@ -1605,6 +1605,7 @@ func _strike_spirit(r: Ring) -> void:
 		rings.erase(r)
 		sp.gone = true
 		popped += 1
+		bobs += spirit_drop(sp)
 		spirit_hit.emit(sp)
 		_push_ghost(GHOST_FOE)
 		return
@@ -2309,6 +2310,17 @@ const STRONG_DROP := 5
 
 static func drop_of(b: Bandit) -> int:
 	return STRONG_DROP if b.strong else BANDIT_DROP
+
+
+## (world 2, polish round 97; the round 96 judge of a wisp's end: "the kill has no payoff beyond the petals: ... no score
+## or "pop" number") a spirit a ring ends gives Red Bobs as a knocked-out bandit does: a wisp WISP_DROP, a moon-fish
+## FISH_DROP, a ghost pike PIKE_DROP; they burst from it and fly to the counter (WorldView.bobs_burst), counted at once.
+## A bonus: not in bobs_reachable (the stars' "/ N"), so ending spirits helps toward a star and never raises the bar.
+const WISP_DROP := 2
+const FISH_DROP := 1
+const PIKE_DROP := 3
+static func spirit_drop(sp: Spirit) -> int:
+	return WISP_DROP if sp.kind == Level.WISP else (PIKE_DROP if sp.kind == Level.PIKE else FISH_DROP)
 
 
 ## The Red Bobs of this level a run can take alive (the results' "/ N"): its own and every bandit's.
