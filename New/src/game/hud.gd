@@ -260,6 +260,9 @@ func refresh() -> void:
 		_track.ghost = world.ghost_gap / World.GHOST_MAX if world.ghost_awake and world.state != World.State.WON else -1.0
 
 
+const HALF_FALL := 0.42  ## seconds a lost heart's halves fall, spinning
+const HALF_SHRINK := 0.16  ## the end of that fall: they shrink away whole (no fade)
+
 ## A heart lost: it swells in a flash of white light, cracks in two, and the halves fall away
 ## spinning while a red light flashes over the lives; its place stays, a dark heart in a gold line.
 func _lose_heart(h: Control) -> void:
@@ -282,10 +285,12 @@ func _lose_heart(h: Control) -> void:
 			copy.position = Vector2(0.0 if side < 0 else -h.size.x / 2, 0)
 			half.add_child(copy)
 			slot.add_child(half)
+			# (the polish pass, round 83) the halves stay solid and red as they fall, then shrink away whole: they darkened
+			# and faded out together, two see-through maroon smudges hanging under the plate over the sky for half a second
 			var f := half.create_tween().set_parallel(true)
-			f.tween_property(half, "rotation", side * 0.9, 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-			f.tween_property(half, "position", half.position + Vector2(side * 14.0, 46.0), 0.5).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-			f.tween_property(half, "modulate", Color(0.4, 0.1, 0.1, 0.0), 0.5)
+			f.tween_property(half, "rotation", side * 1.1, HALF_FALL).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			f.tween_property(half, "position", half.position + Vector2(side * 18.0, 70.0), HALF_FALL).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			f.tween_property(half, "scale", Vector2.ZERO, HALF_SHRINK).set_delay(HALF_FALL - HALF_SHRINK).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 			f.chain().tween_callback(half.queue_free))
 
 
