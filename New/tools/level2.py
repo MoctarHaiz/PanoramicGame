@@ -158,11 +158,12 @@ lake(83, 132)
 # (the polish pass, 2026-11-16: a line at row 14 here, the shoal's own depth, led the novice into it: 4 of 6 lost a heart
 # at 86-87. It now dives with him under the shoal's reach, onto the deep pearls)
 curve([(85, 14), (88, 16), (90, 17)])
-shoal(96, 13, 4)
-shoal(108, 14, 3)
+# (round 15: each first fish meets him 14 columns or more into the water; the middle shoal removed, the last moved to
+# meet him at 107-111 while the Red Bob line keeps him deep)
+shoal(105, 13, 4)
+shoal(115, 13, 3)
 curve([(95, 17), (99, 18), (109, 18), (113, 17)], 2)  # pearls deep, under the shoals (they meet him at 87-103, rows 13-15)
 arc(118, [16, 15, 13, 11, 9, 8, 8, 9, 10])  # up from the deep and out: a leap onto the isle
-shoal(124, 13, 3)
 
 # --- 133-160 the Rune Isle -------------------------------------------------------------------------------------------
 isle(133, 160)
@@ -215,7 +216,9 @@ curve([(251, 15), (254, 13), (260, 13)])  # over the pike, out of its sight (it 
 bobs(266, 280, 16, 2)
 shoal(272, 13, 3)
 arc(286, [15, 13, 11, 10, 10, 11, 13, 15])  # a leap in open water
-shoal(298, 14, 4)
+# (round 79: at 298, row 14, its fish met him at 290-296, where the leap's arc brings him back into the water at row 15:
+# the Red Bobs led him into it. Now it meets him at 302-306, once the line has taken him down to rows 17-18)
+shoal(310, 13, 3)
 pike(318, 15)
 curve([(300, 16), (304, 18), (314, 18), (317, 17)], 2)  # under the pike's reach: it lunges along row 15
 curve([(321, 14), (323, 13), (328, 13)])  # ... and up over its body to the float line (blind A/B: not through it)
@@ -277,7 +280,7 @@ deco(526, ROCK)
 # --- 541-650 the Grand Lake ------------------------------------------------------------------------------------------
 lake(541, 650)
 curve([(543, 14), (547, 17), (550, 18)])  # (was a line at row 14, into the shoal: the novice lost hearts at 549-550)
-shoal(556, 13, 4)
+shoal(563, 13, 4)  # (round 15: was 556, it met him at the splash)
 curve([(552, 18), (556, 18), (564, 18), (568, 15)], 2)  # a dive under the shoal, then the leap
 pike(576, 16)
 arc(570, [15, 13, 11, 9, 8, 8, 9, 11, 13, 15])
@@ -308,7 +311,7 @@ deco(662, TREE)
 # --- 716-760 the Last Water -------------------------------------------------------------------------------------------
 lake(716, 744)
 curve([(718, 14), (721, 17), (724, 17)])  # (was a line at row 14, into the shoal: 4 of 6 novices hit at 714-719)
-shoal(724, 13, 4)
+shoal(730, 13, 4)  # (round 15: was 724, it met him at the splash)
 wisp(732, 11)
 bobs(728, 740, 17, 2)
 arc(738, [15, 13, 11, 10, 10, 11])
