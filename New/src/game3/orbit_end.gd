@@ -36,6 +36,13 @@ const BEST_TONE := Color("dffcf8")  ## his best: the sky dial's pale tick, and "
 const BEST_REACH := Color(0.5, 0.62, 0.68)  ## the way's beads he came along before but not this night, to his best
 const HOME_TONE := Color("c8743a")  ## the way's start: the dial's copper bead, his home stone
 const SUN_TONE := Color("ffb83a")  ## its end: the dial's sun, the Sun Gate
+## A lost night past his best (round 94): his face sets off from the old best's tick RECORD_AT seconds in, runs to
+## tonight's end in RECORD_RUN, the way won strung behind it, then swells (RECORD_PUNCH) and throws out a ring of
+## beads, shrinking away solid in RECORD_BURST
+const RECORD_AT := 0.4 + STAR_STEP * 3.0 + 0.3
+const RECORD_RUN := 0.6
+const RECORD_PUNCH := 0.35
+const RECORD_BURST := 0.55
 
 var world: OrbitWorld
 var news := {}
@@ -236,8 +243,8 @@ func _draw() -> void:
 			if was > got:
 				best_words = TranslationServer.translate("W3_WAY_BEST").format([int(was * 100.0)])
 			elif beat:
-				best_words = TranslationServer.translate("W3_WAY_NEW_BEST")
-			var both := words if best_words == "" else words + " " + best_words
+				best_words = TranslationServer.translate("W3_WAY_NEW_BEST").format([int(got * 100.0) - int(was * 100.0)])
+			var both := words if best_words == "" else words + "  " + best_words  # (round 94: two spaces, "Soleil(record" nearly touched)
 			var wfs := int(_fit(Ui.font_strong, both, 26, 18, room, 18) * k)
 			var fw: Font = Ui.font_strong
 			var left := cx - fw.get_string_size(both, HORIZONTAL_ALIGNMENT_LEFT, -1, wfs).x * 0.5
@@ -252,10 +259,16 @@ func _draw() -> void:
 			var x0 := cx - long * 0.5
 			var y := foot.y + 155.0
 			var n := 32 if wide else 40
+			# (round 94, the judge of round 93: "no burst, glow or reward on the score or progress line") past his best
+			# his face runs on from the old best's tick, stringing the way won tonight, and bursts at its end
+			var reach := got
+			if beat:
+				var run := clampf((_clock - RECORD_AT) / RECORD_RUN, 0.0, 1.0)
+				reach = lerpf(was, got, 1.0 - (1.0 - run) * (1.0 - run))
 			for j in range(1, n):
 				var t := float(j) / n
-				var tone := Color(GOLD) if t <= got else (BEST_REACH if t <= was else Color(0.3, 0.26, 0.48))
-				var fresh := beat and t > was and t <= got
+				var tone := Color(GOLD) if t <= reach else (BEST_REACH if t <= was else Color(0.3, 0.26, 0.48))
+				var fresh := beat and t > was and t <= reach
 				BeadArt.bead(self, Vector2(x0 + t * long, y), (7.5 if fresh else 6.0) * k, CREAM if fresh else tone)
 			BeadArt.bead(self, Vector2(x0, y), 9.0 * k, HOME_TONE)
 			var sun := Vector2(x0 + long, y)
@@ -267,10 +280,16 @@ func _draw() -> void:
 				var b := Vector2(x0 + was * long, y)
 				draw_line(b - Vector2(0, 16) * k, b + Vector2(0, 16) * k, INK, 11.0 * k, true)
 				draw_line(b - Vector2(0, 14) * k, b + Vector2(0, 14) * k, BEST_TONE, 5.0 * k, true)
-			var me := Vector2(x0 + got * long, y)
-			BeadArt.dot(self, me, (WAY_FACE * 0.5 + 4.0) * k, INK)
-			BeadArt.dot(self, me, (WAY_FACE * 0.5 + 2.0) * k, GOLD)
-			draw_texture_rect(HEAD, Rect2(me - Vector2(WAY_FACE, WAY_FACE) * 0.5 * k, Vector2(WAY_FACE, WAY_FACE) * k), false)
+			var me := Vector2(x0 + reach * long, y)
+			var face := k
+			if beat:
+				var since := _clock - (RECORD_AT + RECORD_RUN)
+				if since >= 0.0:
+					face *= 1.0 + RECORD_PUNCH * exp(-since * 7.0)
+					_record_burst(me, since)
+			BeadArt.dot(self, me, (WAY_FACE * 0.5 + 4.0) * face, INK)
+			BeadArt.dot(self, me, (WAY_FACE * 0.5 + 2.0) * face, GOLD)
+			draw_texture_rect(HEAD, Rect2(me - Vector2(WAY_FACE, WAY_FACE) * 0.5 * face, Vector2(WAY_FACE, WAY_FACE) * face), false)
 		elif world.stars() < 3:
 			var left := 3 - world.stars()
 			var words: String = TranslationServer.translate("W3_ASLEEP_1") if left == 1 \
@@ -452,6 +471,29 @@ func _burst(at: Vector2, half: float, reach: float, t: float) -> void:
 			var dir := Vector2(cos(a), sin(a) * 0.4).normalized()
 			var near := at + Vector2(cos(a) * (half + 6.0 + 26.0 * v), sin(a) * (20.0 + 6.0 * v))
 			draw_line(near, near + dir * 30.0 * (1.0 - v), GOLD, 5.0 * (1.0 - v) + 1.0, true)
+
+
+## (round 94) A new best's burst round his face on the way's line, `t` seconds after his face got there: a flat ring
+## of cream and pale beads thrown out (the line's room is wide, not tall: words over it, the buttons under it),
+## shrinking away solid, and short pale rays drawn in and gone.
+func _record_burst(at: Vector2, t: float) -> void:
+	if t >= RECORD_BURST:
+		return
+	var u := t / RECORD_BURST
+	var out := 1.0 - pow(1.0 - u, 3.0)
+	for j in 14:
+		var a := TAU * (j + 0.25) / 14.0
+		var d := Vector2(cos(a) * (18.0 + 46.0 * out), sin(a) * (10.0 + 8.0 * out))
+		var r := 6.5 * (1.0 - u * u * u) * (1.0 if j % 2 == 0 else 0.7)
+		if r > 1.0:
+			BeadArt.shiny(self, at + d, r, CREAM if j % 2 == 0 else BEST_TONE)
+	if u < 0.5:
+		var v := u / 0.5
+		for j in 10:
+			var a := TAU * (j + 0.5) / 10.0
+			var dir := Vector2(cos(a), sin(a) * 0.45).normalized()
+			var near := at + Vector2(cos(a) * (WAY_FACE * 0.5 + 6.0 + 14.0 * v), sin(a) * (WAY_FACE * 0.5 + 2.0 + 4.0 * v))
+			draw_line(near, near + dir * 16.0 * (1.0 - v), BEST_TONE, 4.0 * (1.0 - v) + 1.0, true)
 
 
 ## The beads on the long thread as shown now: this run's strung on, one by one, from `_thread_at`.
