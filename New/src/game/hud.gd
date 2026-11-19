@@ -40,6 +40,12 @@ var _pause: JuicyButton
 var _shown_bobs := -1
 var _shown_lives := -1
 var _in_flight := 0  # Red Bobs on their way to the counter (counted when they land)
+## (polish round 98, the round 97 judge: "the counter and ×N badge barely react") a knock-out's or a spirit's Red Bobs
+## are counted by the world at the blow, but the counter shows each as it lands: it ticks up with every one, a bump and
+## a light at each, where it jumped at the blow, before they flew (a single Red Bob taken still counts at once)
+var _owed := 0  # burst Red Bobs the world counted, still flying to the counter
+var _owed_until := 0.0
+const OWED_LAST := 2.5  # (one that never lands, the screen left with it in the air, is shown after this)
 ## The counter lights up at most once in LIGHT_GAP seconds, taking or landing (polish round 33: a string of Red Bobs
 ## lit it once each and the added lights stacked: a white disc over the gem, a halo over the sky)
 const LIGHT_GAP := 0.14
@@ -236,7 +242,9 @@ func hero_at(r: Rect2) -> void:
 
 
 func refresh() -> void:
-	var bobs := world.bobs  # New: counted the moment it is taken (the flier is decoration)
+	if _owed > 0 and _clock > _owed_until:
+		_owed = 0
+	var bobs := world.bobs - _owed  # New: counted the moment it is taken (the flier is decoration), a burst's as it lands
 	if bobs != _shown_bobs:
 		var bumped := _shown_bobs >= 0 and bobs > _shown_bobs
 		_shown_bobs = bobs
@@ -479,7 +487,11 @@ func _glow_at(r: Rect2, colour: Color, grow: float, behind := false) -> void:
 
 func _bump(c: Control, amount: float) -> void:
 	c.pivot_offset = c.size / 2
+	var last: Tween = c.get_meta(&"bump") if c.has_meta(&"bump") else null
+	if last and last.is_valid():  # (polish round 98: a burst's Red Bobs land a tenth of a second apart) one bump at a time
+		last.kill()
 	var t := c.create_tween()
+	c.set_meta(&"bump", t)
 	t.tween_property(c, "scale", Vector2.ONE * amount, 0.06)
 	t.tween_property(c, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
@@ -494,6 +506,18 @@ func bob_arrived() -> void:
 	if _clock - _landed_lit >= LIGHT_GAP:
 		_landed_lit = _clock
 		Fx.counter_land(_fx, bob_target() * 2.0, _bob_icon.size.x)  # its radius at Fx's half size
+
+
+## (polish round 98) `n` Red Bobs burst from a blow, already counted by the world: shown as they land (owed_arrived).
+func bobs_owed(n: int) -> void:
+	_owed += n
+	_owed_until = _clock + OWED_LAST
+
+
+func owed_arrived() -> void:
+	_owed = maxi(_owed - 1, 0)
+	_owed_until = _clock + OWED_LAST
+	bob_arrived()
 
 
 ## The Red Bob counter's rect on screen (the combo badge pins itself to its corner).

@@ -911,6 +911,8 @@ func _on_bob_popped(at: Vector2) -> void:
 ## judge of j9_8: "delay the gem spawn about 0.2 s or emit it behind the enemy": after the knock-out's own beat, up and
 ## back, away from its face; they burst at once, up-left to up-right over it.)
 const BURST_DELAY := 0.18
+const BURST_TURN := 0.07  # (polish round 98) each flies a little after the one before: the counter ticks up one by one
+const BURST_TALLY := 0.35  # (the last of a big drop flies at most this long after the first)
 
 
 func _on_bobs_burst(at: Vector2, n: int) -> void:
@@ -919,12 +921,14 @@ func _on_bobs_burst(at: Vector2, n: int) -> void:
 	# (the polish pass, round 12: from a knock-out high on the screen the fan rose into the HUD's band and hung there
 	# over the progress bar) the fan stays under the band: flatter where the ground is high
 	var floor_y := minf(hud_band() + size * 0.6, from.y)
+	hud.bobs_owed(n)  # (polish round 98) counted by the world now, shown as each lands
+	var turn := minf(BURST_TURN, BURST_TALLY / maxf(n - 1.0, 1.0))  # (a big drop ticks in faster: the last waits no longer)
 	for i in n:
 		var a := lerpf(-1.85, -0.6, (i + 0.5) / n) + randf_range(-0.1, 0.1)  # up to up and ahead (the way it is thrown)
 		var to := from + Vector2.from_angle(a) * size * randf_range(3.4, 4.2)
 		to.y = maxf(to.y, floor_y)
 		Fx.bob_burst(_fliers, from, to, size, BURST_DELAY + i * 0.03, func(p: Vector2) -> void:
-			Fx.bob_flight(_fliers, p, hud.bob_target(), size, hud.BOB_ICON, hud.bob_arrived))
+			Fx.bob_flight(_fliers, p, hud.bob_target(), size, hud.BOB_ICON, hud.owed_arrived), i * turn)
 
 
 ## A ring on a bandit: the small impact (3 frames held, a light shake, the bandit knocked back the

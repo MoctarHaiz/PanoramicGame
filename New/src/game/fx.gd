@@ -605,7 +605,8 @@ static func bob_flight(parent: Node, from: Vector2, to: Vector2, start_size: flo
 
 ## (round 11) a Red Bob bursting out of a knocked-out bandit (screen units): after `delay` it springs from `from` to `to`,
 ## growing to its size, turning a little, hangs there a moment, and `then` is called with where it is (it flies on).
-static func bob_burst(parent: Node, from: Vector2, to: Vector2, size: float, delay: float, then: Callable) -> void:
+static func bob_burst(parent: Node, from: Vector2, to: Vector2, size: float, delay: float, then: Callable,
+		hang := 0.0) -> void:
 	var s := Sprite2D.new()
 	s.texture = BobView.texture(BobView.Face.JOY)
 	var k := BobView.scale_for(size)
@@ -623,6 +624,8 @@ static func bob_burst(parent: Node, from: Vector2, to: Vector2, size: float, del
 		s.scale = Vector2.ONE * k * lerpf(0.4, 1.12, e)
 		s.rotation = 0.5 * (1.0 - e), 0.0, 1.0, 0.2)
 	t.tween_property(s, "scale", Vector2.ONE * k, 0.08)
+	if hang > 0.0:  # (polish round 98) it waits its turn: they land on the counter one by one
+		t.tween_interval(hang)
 	t.tween_callback(func() -> void:
 		then.call(s.position)
 		s.queue_free())
