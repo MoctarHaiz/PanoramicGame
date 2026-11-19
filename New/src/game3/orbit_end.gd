@@ -30,6 +30,12 @@ const FILL := 1.0  ## seconds the run's beads take to be strung on the long thre
 const HERO_H := 255.0  ## his height on a wide screen's left
 const HERO_FPS := 14.0
 const PLINTH := 130.0  ## the radius of the stone he stands on
+const HEAD := preload("res://assets/art/ui/head.png")  ## his face where a lost night ended, on the way's line
+const WAY_FACE := 28.0  ## its side (in a gold ring, an ink one round it)
+const BEST_TONE := Color("dffcf8")  ## his best: the sky dial's pale tick, and "(best N%)" in the same tone
+const BEST_REACH := Color(0.5, 0.62, 0.68)  ## the way's beads he came along before but not this night, to his best
+const HOME_TONE := Color("c8743a")  ## the way's start: the dial's copper bead, his home stone
+const SUN_TONE := Color("ffb83a")  ## its end: the dial's sun, the Sun Gate
 
 var world: OrbitWorld
 var news := {}
@@ -217,21 +223,47 @@ func _draw() -> void:
 		if not _won:
 			var got := world.progress()
 			var was := float(news.get("was_progress", 0.0))
+			# (the polish pass, round 92: a blind judge of round 90, "the marker doesn't obviously match either number": a
+			# line of beads gold to his end, then dim, and a cream star at his best. Now it reads as the sky dial he
+			# played with: the copper home bead at its start, the sun at its end, his best the dial's pale tick with
+			# "(best N%)" in its pale tone, and his face where this night ended)
 			var words: String = TranslationServer.translate("W3_WAY").format([int(got * 100.0)])
+			var best_words := ""
 			if was > got:
-				words = TranslationServer.translate("W3_WAY_BEST").format([int(got * 100.0), int(was * 100.0)])
-			_text(Ui.font_strong, words, int(_fit(Ui.font_strong, words, 26, 18, room, 18) * k), foot + Vector2(0, 130), GOLD)
+				best_words = TranslationServer.translate("W3_WAY_BEST").format([int(was * 100.0)])
+			var both := words if best_words == "" else words + " " + best_words
+			var wfs := int(_fit(Ui.font_strong, both, 26, 18, room, 18) * k)
+			var fw: Font = Ui.font_strong
+			var left := cx - fw.get_string_size(both, HORIZONTAL_ALIGNMENT_LEFT, -1, wfs).x * 0.5
+			var base := foot.y + 130.0
+			var best_x := left + fw.get_string_size(both, HORIZONTAL_ALIGNMENT_LEFT, -1, wfs).x \
+					- fw.get_string_size(best_words, HORIZONTAL_ALIGNMENT_LEFT, -1, wfs).x
+			draw_string_outline(fw, Vector2(left, base), both, HORIZONTAL_ALIGNMENT_LEFT, -1, wfs, 14, INK)
+			draw_string(fw, Vector2(left, base), words, HORIZONTAL_ALIGNMENT_LEFT, -1, wfs, GOLD)
+			if best_words != "":
+				draw_string(fw, Vector2(best_x, base), best_words, HORIZONTAL_ALIGNMENT_LEFT, -1, wfs, BEST_TONE)
 			var long := 460.0 if wide else 600.0
 			var x0 := cx - long * 0.5
+			var y := foot.y + 155.0
 			var n := 32 if wide else 40
-			for j in n + 1:
+			for j in range(1, n):
 				var t := float(j) / n
-				var at := Vector2(x0 + t * long, foot.y + 152.0)
-				BeadArt.bead(self, at, 6.0 * k, Color(GOLD) if t <= got else Color(0.3, 0.26, 0.48))
+				var tone := Color(GOLD) if t <= got else (BEST_REACH if t <= was else Color(0.3, 0.26, 0.48))
+				BeadArt.bead(self, Vector2(x0 + t * long, y), 6.0 * k, tone)
+			BeadArt.bead(self, Vector2(x0, y), 9.0 * k, HOME_TONE)
+			var sun := Vector2(x0 + long, y)
+			for j in 8:
+				var a := TAU * j / 8.0 + _clock * 0.4
+				draw_line(sun + Vector2.from_angle(a) * 9.0 * k, sun + Vector2.from_angle(a) * 16.0 * k, SUN_TONE, 3.0 * k, true)
+			BeadArt.shiny(self, sun, 10.0 * k, SUN_TONE)
 			if was > got:
-				var b := Vector2(x0 + was * long, foot.y + 152.0)
-				OrbitView._star(self, b, 15.0 * k, 5.5 * k, 4, INK, 4.0)
-				OrbitView._star(self, b, 15.0 * k, 5.5 * k, 4, CREAM, 0.0)
+				var b := Vector2(x0 + was * long, y)
+				draw_line(b - Vector2(0, 16) * k, b + Vector2(0, 16) * k, INK, 11.0 * k, true)
+				draw_line(b - Vector2(0, 14) * k, b + Vector2(0, 14) * k, BEST_TONE, 5.0 * k, true)
+			var me := Vector2(x0 + got * long, y)
+			BeadArt.dot(self, me, (WAY_FACE * 0.5 + 4.0) * k, INK)
+			BeadArt.dot(self, me, (WAY_FACE * 0.5 + 2.0) * k, GOLD)
+			draw_texture_rect(HEAD, Rect2(me - Vector2(WAY_FACE, WAY_FACE) * 0.5 * k, Vector2(WAY_FACE, WAY_FACE) * k), false)
 		elif world.stars() < 3:
 			var left := 3 - world.stars()
 			var words: String = TranslationServer.translate("W3_ASLEEP_1") if left == 1 \

@@ -118,7 +118,7 @@ W3_BANISHED,star-eaters banished,mangeurs d’étoiles chassés
 W3_BANISHED_1,star-eater banished,mangeur d’étoiles chassé
 W3_CONTROLS,Swipe up: leap    Tap: chakram    Swipe down: dive    Swipe left or right: run that way,Glisse en haut : saute    Touche : chakram    Glisse en bas : plonge    Glisse à gauche ou à droite : change de sens
 W3_WAY,{0}% of the way to the Sun Gate,{0} % du chemin vers la Porte du Soleil
-W3_WAY_BEST,{0}% of the way to the Sun Gate (best {1}%),{0} % du chemin vers la Porte du Soleil (record {1} %)
+W3_WAY_BEST,(best {0}%),(record {0} %)
 W3_ASLEEP_1,1 ancestor still asleep: weave a loop round it,1 ancêtre dort encore : tisse une boucle autour
 W3_ASLEEP_N,{0} ancestors still asleep: weave loops round them,{0} ancêtres dorment encore : tisse des boucles autour
 W3_BITTEN,Bitten! A star lost,Mordu ! Une étoile perdue
