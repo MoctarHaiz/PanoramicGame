@@ -195,7 +195,7 @@ func _draw() -> void:
 	# smaller first, then on two lines, the rest under it a line lower
 	var gap := "    " if wide else "     "
 	var stats: Array[String] = ["%d / %d %s" % [world.beads_got, world.beads.size(), TranslationServer.translate("W3_BEADS")],
-			"%d %s" % [world.knocked, TranslationServer.translate("W3_BANISHED")]]
+			"%d %s" % [world.knocked, TranslationServer.translate("W3_BANISHED_1" if world.knocked == 1 else "W3_BANISHED")]]
 	if world.best_streak >= 2:
 		stats.append(TranslationServer.translate("W3_BEST_STREAK").format([world.best_streak]))
 	var room := _room(cx, wide)
@@ -468,8 +468,13 @@ func _draw_thread(top: Vector2, w: float) -> void:
 				BeadArt.shiny(self, p, 7.0, tones[j % 3], 0.7)
 			else:
 				BeadArt.bead(self, p, 6.5, Color(0.3, 0.26, 0.48))
-		var words := TranslationServer.translate("W3_TO_GO").format([hi - now])
+		var words := _to_go(hi - now)
 		_text(Ui.font_strong, words, 22, Vector2(top.x, top.y + 156.0), Color(CREAM, 0.9))
+
+
+## "n star-beads to go" (the polish pass, round 90: a judge read "1 star-beads to go" under a won rank).
+static func _to_go(n: int) -> String:
+	return TranslationServer.translate("W3_TO_GO_1") if n == 1 else TranslationServer.translate("W3_TO_GO").format([n])
 
 
 ## On a narrow screen: the beads still to go to the next pattern, right-aligned at `at` (its baseline's right end).
@@ -478,7 +483,7 @@ func _draw_thread_line(at: Vector2) -> void:
 	var won := WeaverThreads.count(now)
 	var words := TranslationServer.translate("W3_ALL_THREADS")
 	if won < WeaverThreads.TONES.size():
-		words = TranslationServer.translate("W3_TO_GO").format([WeaverThreads.at(won) - now])
+		words = _to_go(WeaverThreads.at(won) - now)
 	var f: Font = Ui.font_strong
 	var tw := f.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
 	draw_string_outline(f, Vector2(at.x - tw, at.y), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 10, INK)
@@ -497,7 +502,7 @@ func _draw_rank_row(centre: Vector2, room: float) -> void:
 		var won := WeaverThreads.count(now)
 		var words := TranslationServer.translate("W3_ALL_THREADS")
 		if won < WeaverThreads.TONES.size():
-			words = TranslationServer.translate("W3_TO_GO").format([WeaverThreads.at(won) - now])
+			words = _to_go(WeaverThreads.at(won) - now)
 		total += 40.0 + Ui.font_strong.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 157.0
 	var k := minf(1.0, room / total)
 	draw_set_transform(centre * (1.0 - k) + Vector2(0.0, _rise()), 0.0, Vector2(k, k))  # (rising with the page)

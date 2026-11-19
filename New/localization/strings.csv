@@ -98,6 +98,7 @@ W3_THREAD_4,Rose quartz,Quartz rose
 W3_THREAD_5,Night sky,Ciel de nuit
 W3_NEXT_THREAD,Next thread: {0},Prochain fil : {0}
 W3_TO_GO,{0} star-beads to go,Encore {0} perles d’étoile
+W3_TO_GO_1,1 star-bead to go,Encore 1 perle d’étoile
 W3_NEW_THREAD,New thread: {0}!,Nouveau fil : {0} !
 W3_ALL_THREADS,Every thread is yours,Tous les fils sont à toi
 W3_BEST_MARK,BEST,RECORD
@@ -114,6 +115,7 @@ W3_GATE_REACHED,The Sun Gate!,La Porte du Soleil !
 W3_NIGHT_TOOK,The night took you,La nuit t’a pris
 W3_BEADS,beads,perles
 W3_BANISHED,star-eaters banished,mangeurs d’étoiles chassés
+W3_BANISHED_1,star-eater banished,mangeur d’étoiles chassé
 W3_CONTROLS,Swipe up: leap    Tap: chakram    Swipe down: dive    Swipe left or right: run that way,Glisse en haut : saute    Touche : chakram    Glisse en bas : plonge    Glisse à gauche ou à droite : change de sens
 W3_WAY,{0}% of the way to the Sun Gate,{0} % du chemin vers la Porte du Soleil
 W3_WAY_BEST,{0}% of the way to the Sun Gate (best {1}%),{0} % du chemin vers la Porte du Soleil (record {1} %)
