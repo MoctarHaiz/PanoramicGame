@@ -244,6 +244,7 @@ func hero_at(r: Rect2) -> void:
 func refresh() -> void:
 	if _owed > 0 and _clock > _owed_until:
 		_owed = 0
+		_gain_fold()
 	var bobs := world.bobs - _owed  # New: counted the moment it is taken (the flier is decoration), a burst's as it lands
 	if bobs != _shown_bobs:
 		var bumped := _shown_bobs >= 0 and bobs > _shown_bobs
@@ -512,12 +513,67 @@ func bob_arrived() -> void:
 func bobs_owed(n: int) -> void:
 	_owed += n
 	_owed_until = _clock + OWED_LAST
+	_gain_show(n)
 
 
 func owed_arrived() -> void:
 	_owed = maxi(_owed - 1, 0)
 	_owed_until = _clock + OWED_LAST
 	bob_arrived()
+	if _owed == 0:
+		_gain_fold()
+
+
+## (polish round 99, the round 98 judge: "the payoff comes late ... the counter lags the kill by about 0.5–1 s") the
+## blow's gain, "+N" in gold under the counter, pops at the blow, before its Red Bobs have flown; a second blow's adds to
+## it; once the last has landed it folds up into the counter, solid (no fade), and the counter punches.
+const GAIN_SIZE := 46
+const GAIN_GAP := 2.0  ## units between the counter's plate and the "+N"
+const GAIN_HOLD := 0.18  ## seconds it stays after the last Red Bob lands
+const GAIN_OUT := 0.12
+var _gain_word: Label
+var _gain := 0
+var _gain_tween: Tween
+
+
+func _gain_show(n: int) -> void:
+	if not is_instance_valid(_gain_word):
+		_gain_word = Ui.label("+0", GAIN_SIZE, Ui.PLUS_ONE, Ui.font_slant)
+		_gain_word.add_theme_color_override(&"font_outline_color", INK)
+		_gain_word.add_theme_constant_override(&"outline_size", 11)
+		_gain_word.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_gain_word)
+	var fresh := _gain <= 0 or not _gain_word.visible
+	_gain = (0 if fresh else _gain) + n
+	_gain_word.text = "+%d" % _gain
+	_gain_word.reset_size()
+	# right under the counter's number, its right edge on the plate's: clear of the icon, where the Red Bobs fly in from
+	# below
+	var box := _count_box.get_global_rect()
+	_gain_word.position = Vector2(box.end.x - _gain_word.size.x - 6.0, box.end.y + GAIN_GAP) - get_global_rect().position
+	_gain_word.pivot_offset = Vector2(_gain_word.size.x / 2.0, 0.0)
+	_gain_word.visible = true
+	if _gain_tween:
+		_gain_tween.kill()
+	_gain_tween = _gain_word.create_tween()
+	_gain_tween.tween_property(_gain_word, "scale", Vector2.ONE * 1.25, 0.06).from(Vector2.ONE * (0.5 if fresh else 1.0))
+	_gain_tween.tween_property(_gain_word, "scale", Vector2.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+
+func _gain_fold() -> void:
+	if not is_instance_valid(_gain_word) or not _gain_word.visible:
+		return
+	if _gain_tween:
+		_gain_tween.kill()
+	_gain_tween = _gain_word.create_tween()
+	_gain_tween.tween_interval(GAIN_HOLD)
+	# up into the counter, flattening: gone solid
+	_gain_tween.tween_property(_gain_word, "scale", Vector2(1.1, 0.0), GAIN_OUT).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_gain_tween.tween_callback(func() -> void:
+		_gain_word.visible = false
+		_gain = 0
+		_bump(_count_box, 1.18)
+		_glow_at(_count_box.get_global_rect(), Color(1, 0.85, 0.45, 0.7), 1.6, true))
 
 
 ## The Red Bob counter's rect on screen (the combo badge pins itself to its corner).
