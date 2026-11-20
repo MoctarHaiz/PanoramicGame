@@ -49,6 +49,7 @@ var _goal_check := 0.0
 var _dive_shown := 0.0
 var _leaving := false  ## the run is over: only the top plates, sliding away (leave())
 var _dive_in := false  ## the dive's prompt popping up (or shown), not shrinking away
+var _dive_side := 1.0  ## (recording review, pass 8) the side of him it sits on (1: his right), chosen as it pops up
 var string_base := 0  ## the star-beads on his long thread before this run (Save.string_3)
 var _threads := 1  ## the long thread's patterns won so far (WeaverThreads)
 var _banners: Array = []  # goals met, waiting their turn: [text, the time it showed (-1 while waiting)]
@@ -233,6 +234,8 @@ func _process(delta: float) -> void:
 		pop(tr("W3_PAST_BEST"), Color("dffcf8"), 40)
 	# out of every stone's pull, falling into the night: the dive, his way back, said beside him
 	var drifting := world.in_air() and not world.diving and world.void_time > 0.2 and world.state == OrbitWorld.State.RUNNING
+	if drifting and not _dive_in and _dive_shown < 0.05:
+		_dive_side = _dive_side_free()
 	_dive_in = drifting
 	_dive_shown = move_toward(_dive_shown, 1.0 if drifting else 0.0, delta * (1.0 / COACH_IN if drifting else 1.0 / COACH_OUT))
 	# the streak's fuse: its last three seconds tick
@@ -384,7 +387,7 @@ func _draw() -> void:
 		# (polish round 49: it faded in and out, see-through words over the night: now it pops up from half its size,
 		# a little past full, and shrinks away whole, as the coach line)
 		var a := 1.0
-		var at := hero_at + Vector2(150.0, -40.0)
+		var at := hero_at + Vector2(150.0 * _dive_side, -40.0)
 		var sc := lerpf(0.5, 1.0, _dive_shown) + 0.1 * sin(_dive_shown * PI) if _dive_in else lerpf(0.3, 1.0, _dive_shown)
 		var mid := at + Vector2(0.0, 60.0)
 		draw_set_transform(mid * (1.0 - sc), 0.0, Vector2(sc, sc))
@@ -399,7 +402,8 @@ func _draw() -> void:
 		var f3: Font = Ui.font_slant
 		var tw := f3.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
 		var tp := at + Vector2(-tw * 0.5, 110.0)
-		tp.x = clampf(tp.x, 20.0, get_rect().size.x - tw - 20.0)
+		# (inside the phone's safe area, as every label: 20 from the screen's edge is under the camera island)
+		tp.x = clampf(tp.x, safe.position.x + 4.0, safe.end.x - tw - 4.0)
 		draw_string_outline(f3, tp, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, 14, Color(INK, a))
 		draw_string(f3, tp, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color(CREAM, a))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
@@ -594,6 +598,7 @@ var _dart_at := {}  ## ... and where it was drawn, eased
 var _dart_eased := 0.0  ## ... the clock when that last eased
 const DART_PAD := 64.0  ## (recording review, pass 7) a dart's middle keeps this far from the top's plates ...
 const DART_APART := 140.0  ## ... and two darts' middles this far apart (their ringed discs swell to 59: night between)
+const DIVE_REACH := 160.0  ## (recording review, pass 8) the dive's prompt looks this far beyond its box for a dart
 
 
 ## Each star-eater near him but out of the frame: a red arrowhead in a hot glow at the frame's edge, pointing at it
@@ -693,6 +698,36 @@ func _off_him(at: Vector2, inner: Rect2, on_side: bool, q: Vector2, keep: float)
 		if cost < best_cost:
 			best = [p, way]
 			best_cost = cost
+	return best
+
+
+## Where the dive's prompt sits beside him on `side` (1: his right, -1: his left): its chevrons, its words under them.
+func _dive_box(side: float) -> Rect2:
+	var tw := Ui.font_slant.get_string_size(tr("W3_DIVE_NOW"), HORIZONTAL_ALIGNMENT_LEFT, -1, 40).x
+	var at := hero_at + Vector2(150.0 * side, -40.0)
+	return Rect2(at.x - tw * 0.5, at.y - 60.0, tw, 190.0)
+
+
+## The side of him for the dive's prompt: his right, unless it would leave the safe area there or sit on a star-eater's
+## dart (recording review, pass 8: on a tablet, he drifting near the right edge, its chevrons slid down a dart's disc
+## and its words ran to the screen's edge) and his left would not.
+func _dive_side_free() -> float:
+	var room := _safe_rect()
+	var best := 1.0
+	var least := 99
+	for side: float in [1.0, -1.0]:
+		var box := _dive_box(side)
+		var cost := 2 if box.position.x < room.position.x or box.end.x > room.end.x else 0
+		# (he drifts on across the screen while it shows, toward the darts at that edge: the test reaches further out)
+		var reach := box.grow_individual(64.0 + (DIVE_REACH if side < 0.0 else 0.0), 64.0,
+				64.0 + (DIVE_REACH if side > 0.0 else 0.0), 64.0)
+		for at: Vector2 in _dart_at.values():
+			if reach.has_point(at):
+				cost += 1
+				break
+		if cost < least:
+			least = cost
+			best = side
 	return best
 
 
