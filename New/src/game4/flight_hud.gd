@@ -39,6 +39,7 @@ const RADIO_OUT := 0.22  ## and sinks back out under it, solid all the while (ro
 const LEAVE := 0.24  ## seconds the plates take to slide off at the end
 const SCORE_PUNCH := 0.3  ## (round 88) seconds a gain's punch of the score's digits takes to settle
 const EDGE_GAP := 86.0  ## (round 103) px between two jets' arrows on the right edge (each 75 tall at its throb's peak)
+const BANG_SIZE := 50  ## (round 104) the edge arrows' "!" font size (was 44, bare: now inked)
 const EDGE_SLIDE := 1600.0  ## (round 103) px/s an edge arrow slides to its place as a bunch spreads or closes (no jump)
 const SCORE_KICK := 0.22  ## (round 88) the most it grows them by (so they stay inside the plate: tw < 200 px)
 
@@ -669,7 +670,11 @@ func _draw_traffic_edge(safe: Rect2) -> void:
 		for p in pts:
 			small.append(Vector2(x, y) + (p - Vector2(x, y)) * throb)
 		draw_colored_polygon(small, RED if kind != &"cargo" else AMBER)
-		draw_string(Ui.font_slant, Vector2(x - 60.0, y + 14.0), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 44, RED if kind != &"cargo" else AMBER)
+		# its "!" inked as the arrow is (round 104, the round 103 judge: "the "!" marks are tiny and thin, with weak
+		# contrast, especially the amber one on the light green slope": a bare coloured stroke on the hills)
+		var bang := Vector2(x - 62.0, y + 17.0)
+		draw_string_outline(Ui.font_slant, bang, "!", HORIZONTAL_ALIGNMENT_LEFT, -1, BANG_SIZE, 10, INK)
+		draw_string(Ui.font_slant, bang, "!", HORIZONTAL_ALIGNMENT_LEFT, -1, BANG_SIZE, RED if kind != &"cargo" else AMBER)
 
 
 ## `ys` (sorted) moved apart the least, so that each is EDGE_GAP below the one above it: a bunch too close is spread
