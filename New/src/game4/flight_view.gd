@@ -721,10 +721,13 @@ func _draw_airport(ci: CanvasItem, i: int, a: FlightWorld.Airport) -> void:
 			_piece(ci, &"dish", Vector2(a.x0 + len * 0.46, by), 0.55)
 			_windsock(ci, Vector2(a.x0 + len * 0.34, by))
 		&"base":
+			# (the polish pass, round 100: two hangars alike, each with the same fighter parked the same way at its door,
+			# read as one picture pasted twice) the second a size smaller, the base's helicopter on the apron before it,
+			# nose the other way
 			_piece(ci, &"hangar", Vector2(a.x0 + len * 0.2, by), 0.75)
-			_piece(ci, &"hangar", Vector2(a.x0 + len * 0.42, by), 0.75)
-			_parked_jet(ci, a.x0 + len * 0.2 + 30.0, by, 0.46)  # each in front of its hangar's door
-			_parked_jet(ci, a.x0 + len * 0.42 + 30.0, by, 0.46)
+			_piece(ci, &"hangar", Vector2(a.x0 + len * 0.42, by), 0.64)
+			_parked_jet(ci, a.x0 + len * 0.2 + 30.0, by, 0.46)  # in front of its hangar's door
+			_piece(ci, &"heli", Vector2(a.x0 + len * 0.42 + 40.0, by + 2.0), 0.5)
 			_piece(ci, &"tower", Vector2(a.x0 + len * 0.84, by), 0.8)
 		&"field":
 			_piece(ci, &"hangar", Vector2(a.x0 + len * 0.6, by), 0.65)
