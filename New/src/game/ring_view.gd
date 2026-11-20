@@ -50,6 +50,8 @@ const FLIGHT_GROW := 1.7
 const LIFT := 15.0
 const WAKE_LEN := 250.0
 const WAKE_SHORT := 190.0  ## (round 18: 130 left a far ring with a stub, "could be an incoming hazard")
+const WAKE_CLEAR := 8.0  ## units its point stays clear of the ring thrown after it
+const WAKE_LEAST := 30.0  ## shorter than this (the next ring right behind it), no wake
 const WAKE_HOLD := 0.34  ## seconds of flight it keeps its full length
 const WAKE_STEPS := 16
 const WAKE_TUCK := 14.5  ## units short of the ring's middle it ends: under its rim (its hole stays open)
@@ -102,6 +104,7 @@ signal caught(at: Vector2)  ## back in his hand (it is gone)
 var from_hand := FROM_HAND
 var hand_time := HAND_TIME
 var hand: Callable  ## where his throwing hand is now (the parent's units): its wake starts there (WorldView)
+var room := INF  ## units from its middle back to the middle of the ring thrown after it (WorldView): its wake ends short of that one
 
 var _clock := 0.0
 var _glow: Node2D
@@ -232,6 +235,10 @@ func _wake_path() -> PackedVector2Array:
 		return path
 	var flight := _clock - WIND_UP
 	var keep := lerpf(WAKE_LEN, WAKE_SHORT, smoothstep(WAKE_HOLD, WAKE_HOLD + 0.25, flight))
+	# (2026-11-20) never into the ring thrown after it: thrown fast, each has the stretch behind it to itself
+	keep = minf(keep, room - (WAKE_TUCK + DRAW_RADIUS) * _grow() - WAKE_CLEAR)
+	if keep < WAKE_LEAST:
+		return path
 	var k := minf(1.0 - WAKE_FREE, keep / gap.length())
 	# (it leaves his hand downward and levels on its lane: far from him, what is left of it is level; a thrown arc,
 	# its middle bowed over the straight line)

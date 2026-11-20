@@ -68,6 +68,9 @@ const FIGHT_PUSH := 1.32
 ## a beat and eases back (not with reduced motion or the shake off: Prefs.shake)
 const HIT_PUNCH := 0.17  ## this much closer (the pair about 46% of the frame's height on a phone; round 23: 0.24 over a push of 1.2)
 const BACK_ROOM := 14.0  ## screen px the fight's push-in keeps clear behind his picture (his back on screen)
+const FRONT_ROOM := 24.0  ## screen px it keeps clear past who he fights (the bandit and its blow on screen)
+const FIGHT_BODY := 80.0  ## units past the bandit's middle that count as it: its back, the burst of the blow on it
+const FIGHT_FALL := 90.0  ## ... and this many more once it is knocked out: the stretch it is thrown back over
 const HIT_PUNCH_FEET := 6.0  ## units over the ground they stand on: the height it closes in about
 const HIT_PUNCH_IN := 0.05  ## seconds in,
 const HIT_PUNCH_HOLD := 0.2  ## ... held,
@@ -82,7 +85,8 @@ const FIGHT_OUT := 2.6
 const FIGHT_CHEST := 52.0  ## units over the ground he stands on: the height the push closes in about
 const START_PUSH := 1.3  ## (round 19) on the start card the camera opens pushed in this much on him, about his feet,
 const START_HOLD := 1.6  ## ... holds it this many seconds,
-const START_REVEAL := 1.0  ## ... then draws back to the run's framing over this many (the first touch: at once)
+const START_REVEAL := 1.0  ## ... then draws back to the run's framing over this many
+const START_LEAVE := 20.0  ## 1/s: how fast it draws back at the first touch (about a sixth of a second, never a cut)
 ## (the polish pass, 2026-11-16: in world 2 his isle's grass is mid-screen, and the push about the screen's bottom put his
 ## head under the hearts and filled the screen with the isle's rock) the push never lifts the top of his hair above this
 ## many units under the HUD band: it closes in about a higher point instead
@@ -146,6 +150,8 @@ var _fight := 0.0  # 0..1: how far the camera has closed in on a fight (FIGHT_PU
 var _fight_x := 0.0  # the play x it closes in about (between him and the bandit)
 var _fight_hold := 0.0  # seconds left of the push after a blow
 var _fight_cap := FIGHT_PUSH  # the most the push closes in now: what keeps his head under the HUD (_push_under), eased back
+var _fight_far := 0.0  # the play x of the far side of the bandit he fights (FIGHT_BODY past its middle; kept after its fall)
+var _fight_room := FIGHT_PUSH  # the most the push closes in and keeps that on screen (_push_inside), eased
 var _punch_time := -1.0  # seconds since the blow that punched the camera in (< 0: none)
 var _zoom_placed_ready := false  # the camera was first placed on the start card
 var _start_clock := 0.0  # seconds the start card has shown
@@ -433,7 +439,9 @@ func _place_camera(delta: float) -> void:
 	at = fair[1]
 	# (round 19, the judges: "the hero small on the start card") on his marks the camera opens pushed in on him, about
 	# his feet (the ground stays on the bottom of the screen), then draws back to reveal the run's framing while the
-	# card waits; the first touch ends it at once (while he runs the whole play window shows: _keep_fair's rules)
+	# card waits; the first touch ends it (while he runs the whole play window shows: _keep_fair's rules).
+	# (the owner's recording, 2026-11-20: ended in one frame, the picture jumped from 1.3 to 1, a cut as the run
+	# began; it draws back fast now, START_LEAVE)
 	if _zoom_placed_ready:
 		_start_push = START_PUSH
 		_start_clock = 0.0
@@ -442,7 +450,7 @@ func _place_camera(delta: float) -> void:
 		_start_clock += delta
 		_start_push = lerpf(START_PUSH, 1.0, smoothstep(START_HOLD, START_HOLD + START_REVEAL, _start_clock))
 	else:
-		_start_push = 1.0
+		_start_push = maxf(lerpf(_start_push, 1.0, 1.0 - exp(-delta * START_LEAVE)) - delta * 0.25, 1.0)
 	var hair := p.y - World.HERO_SIZE.y / 2 - HAIR  # (play y: the top of his hair)
 	var under_hud := hud_band() + START_HEAD_GAP
 	if _start_push > 1.0005:
@@ -451,7 +459,11 @@ func _place_camera(delta: float) -> void:
 		var mark_y := _clip.size.y
 		if mark_y + (head - mark_y) * s < under_hud:  # (s - 1 > 0.0005 here)
 			mark_y = (head * s - under_hud) / (s - 1.0) if head > under_hud else head
-		var mark := Vector2(at.x + p.x * zoom_k, mark_y)
+		# (the owner's recording, 2026-11-20: on a screen with no notch the push about his middle put his scarf's tail,
+		# the ring in his hand and his back boot past the left edge, cut) about a point no further ahead than keeps his
+		# back on screen, as the fight's push
+		var mark_x := _about_behind(at.x + p.x * zoom_k, at.x + view.hero_back_edge() * zoom_k, Device.insets().x + BACK_ROOM, s)
+		var mark := Vector2(mark_x, mark_y)
 		at = mark + (at - mark) * _start_push
 		zoom_k *= _start_push
 	var fought := _fight_at(p, delta)
@@ -468,7 +480,15 @@ func _place_camera(delta: float) -> void:
 		var back := view.hero_back_edge()
 		var left := Device.insets().x + BACK_ROOM
 		_fight_cap = cap if cap < _fight_cap else lerpf(_fight_cap, cap, 1.0 - exp(-delta * FIGHT_OUT))
-		var f := minf(1.0 + (FIGHT_PUSH - 1.0) * _fight, _fight_cap)
+		# (the owner's recording, 2026-11-20: a ring met a bandit far ahead of him and the push, then the blow's punch,
+		# threw it past the right edge: knocked out half off the screen, its burst cut in the corner) each closes in
+		# only as far as keeps the bandit and the blow on it on screen: little on one far ahead, more as they close
+		var right := _clip.size.x - Device.insets().z - FRONT_ROOM
+		var inside := _push_inside(FIGHT_PUSH, _about_behind(about.x, at.x + back * zoom_k, left, FIGHT_PUSH),
+				at.x + _fight_far * zoom_k, right)
+		_fight_room = inside if _fight < 0.05 else lerpf(_fight_room, inside,
+				1.0 - exp(-delta * (FIGHT_IN if inside < _fight_room else FIGHT_OUT)))
+		var f := minf(1.0 + (FIGHT_PUSH - 1.0) * _fight, minf(_fight_cap, _fight_room))
 		about.x = _about_behind(about.x, at.x + back * zoom_k, left, f)
 		at = about + (at - about) * f
 		zoom_k *= f
@@ -476,10 +496,12 @@ func _place_camera(delta: float) -> void:
 		about = at + Vector2(fought, _support - HIT_PUNCH_FEET) * zoom_k
 		punch = _push_under(punch, about.y, at.y + hair * zoom_k, under_hud)
 		about.x = _about_behind(about.x, at.x + back * zoom_k, left, punch)
+		punch = _push_inside(punch, about.x, at.x + _fight_far * zoom_k, right)
 		at = about + (at - about) * punch
 		zoom_k *= punch
 	else:
 		_fight_cap = FIGHT_PUSH
+		_fight_room = FIGHT_PUSH
 	var z := 1.0 + 2.0 * shake / (World.VIEW_H * _k)
 	zoom_k *= z
 	at = at * z + _clip.size / 2.0 * (1.0 - z)
@@ -522,6 +544,14 @@ static func _push_under(s: float, about: float, head: float, top: float) -> floa
 	return clampf((about - top) / (about - head), 1.0, s)
 
 
+## How far a push about the screen x `about` closes in (`s` at most, 1 at least) and keeps `far` (a screen x ahead of
+## it: the far side of who he fights) at or left of `right`.
+static func _push_inside(s: float, about: float, far: float, right: float) -> float:
+	if far <= about or about + (far - about) * s <= right:
+		return s
+	return clampf((right - about) / (far - about), 1.0, s)
+
+
 ## The fight's framing (FIGHT_PUSH): eases _fight in or out and returns the play x the push closes in about.
 func _fight_at(p: Vector2, delta: float) -> float:
 	var on := 0.0
@@ -534,6 +564,7 @@ func _fight_at(p: Vector2, delta: float) -> float:
 				continue
 			on = 1.0
 			goal = p.x + clampf(dx, 0.0, FIGHT_REACH) * 0.5
+			_fight_far = p.x + dx + FIGHT_BODY
 			break
 		_fight_hold = maxf(_fight_hold - delta, 0.0)
 		if _fight_hold > 0.0:
@@ -802,7 +833,7 @@ func _start() -> void:
 
 ## Before the first touch: TAP TO START (and, after the first run, the five moves): StartCard.
 func _make_start_card() -> StartCard:
-	return StartCard.new(Tutorial.pending())
+	return StartCard.new(Tutorial.pending(), hud_band())
 
 
 ## True while the run is being played (not waiting for the first touch, paused, counting down
@@ -898,7 +929,7 @@ func _on_bob_popped(at: Vector2) -> void:
 	# counted as it is taken (the HUD reads world.bobs): the flier is the show, landing with a pop
 	Fx.bob_flight(_fliers, from, hud.bob_target(), BobView.SIZE * _stage.scale.x, hud.BOB_ICON, hud.bob_arrived)
 	var streak := _streak()  # (this runs before _on_bob counts it)
-	Fx.bob_pop(view.fx, at * 2.0, streak)
+	Fx.bob_pop(view.fx, view.fx_under, at * 2.0, streak)  # (its ring over him, its light under him: WorldView.fx_under)
 	# "×2", "×3"... (blind rounds j9_1 to j9_4, in every fight: "the ×6 floats in empty sky far from the hit point", "a
 	# pickup counter upstages the fight: shrink it and fly it to the gem counter": at the pickup it read as a blow's combo)
 	# under the HUD's counter, where the Red Bobs land
@@ -935,6 +966,9 @@ func _on_bobs_burst(at: Vector2, n: int) -> void:
 ## way the ring flew and springing back); a knock-out is the medium one (it tumbles away: BanditView).
 func _on_bandit_hit(b: World.Bandit, knocked_out: bool) -> void:
 	_fight_hold = FIGHT_HOLD
+	# (2026-11-20) the camera keeps where it was struck on screen (a ring reaches further than FIGHT_RING), and the
+	# stretch its knock-out throws it back over: _place_camera
+	_fight_far = b.x - world.draw_scroll() + FIGHT_BODY + (FIGHT_FALL if knocked_out else 0.0)
 	if Prefs.shake() > 0.0:
 		_punch_time = 0.0
 	Audio.play_sfx(&"knock_out" if knocked_out else &"ring_hit")
@@ -1081,7 +1115,7 @@ func pause_game() -> void:
 	Audio.duck_music(true)
 	Audio.play_sfx(&"panel_open")
 	Services.ads.show_banner(true)
-	_overlay = PausePanel.open(self, resume_game, _go_home, [hud, _fliers, view.fx, _tutorial, _start_card])  # New: a clean picture behind
+	_overlay = PausePanel.open(self, resume_game, _go_home, [hud, _fliers, view.fx, view.fx_under, _tutorial, _start_card])  # New: a clean picture behind
 	_overlay.z_index = OVERLAY_Z
 	(_overlay as GamePanel).hide_when_covered([_clip, _below])  # New (UX): the world is not drawn under its picture
 
@@ -1169,7 +1203,7 @@ func _show_results(news: Dictionary) -> void:
 	hud.leave()
 	Services.ads.show_banner(true)
 	_overlay = ResultsPanel.open(self, world, news, _go_home, _play_again,
-			func() -> void: Services.share.share_run(world.bobs, world.stars()), [hud, _fliers, view.fx, _tutorial, _start_card, _arrival],
+			func() -> void: Services.share.share_run(world.bobs, world.stars()), [hud, _fliers, view.fx, view.fx_under, _tutorial, _start_card, _arrival],
 			_go_on if world.camp_world != null else Callable())
 	_overlay.z_index = OVERLAY_Z
 	(_overlay as GamePanel).hide_when_covered([_clip, _below])  # New (UX): the world is not drawn under its picture

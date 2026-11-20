@@ -58,6 +58,8 @@ var _struck := -1  # the id of the ring that just struck a bandit (_ring_contact
 var _hero: HeroView
 ## Effects layer: the Fx kit is sized for a 1280-tall design, so it draws at half scale here.
 var fx: Node2D
+## Effects laid under him, over the level and the bandits (WorldFx's units): the light of a Red Bob he takes.
+var fx_under: Node2D
 var _blows: Node2D  # the bursts of the rings' blows (the effects' units), under the rings
 var _dust_clock := 0.0
 ## units behind his feet where the sand sprays off his shield's tail as he rides it (HeroView &"ride")
@@ -137,6 +139,12 @@ func setup(w: World) -> void:
 	if w.level.moon:
 		_spirits = SpiritView.new(w)
 		_actors.add_child(_spirits)
+	# (the owner's recording, 2026-11-20: taking a row of Red Bobs, each one's glow and ring were drawn over him, in
+	# WorldFx: his face and chest a white disc for as long as the row lasted) their light is laid under him
+	fx_under = Node2D.new()
+	fx_under.name = &"FxUnder"
+	fx_under.scale = Vector2.ONE * 0.5
+	_actors.add_child(fx_under)
 	_hero = HeroView.new()
 	_actors.add_child(_hero)
 	# a ring's blow, over him and the bandits and under the rings, which are added after it (blind round 24: "a flat
@@ -906,6 +914,7 @@ func _on_blinked(b: World.Bandit, from_x: float) -> void:
 
 func _place_rings() -> void:
 	var seen := {}
+	var ahead: RingView  # the ring thrown before this one (world.rings: oldest first)
 	for r in world.rings:
 		seen[r.id] = true
 		_ring_of[r.id] = [r, world.ticks]
@@ -920,6 +929,12 @@ func _place_rings() -> void:
 				s.hand_time = RingView.HAND_ARC
 			s.hand = _throw_point
 		s.position = Vector2(lerpf(r.prev_x, r.x, world.alpha), r.y) + World.RING_CENTRE
+		# (the owner's recording, 2026-11-20: thrown one on another, eight rings' wakes lay over each other, one thick
+		# striped band from his hand to the bandit) a ring's wake ends short of the ring thrown after it
+		s.room = INF
+		if ahead and ahead.position.x > s.position.x:
+			ahead.room = ahead.position.x - s.position.x
+		ahead = s
 		if world.state == World.State.WON:  # home: rings still flying fade away (none lies about the yard)
 			s.modulate.a = move_toward(s.modulate.a, 0.0, 0.08)
 	for id: int in _rings.keys():
@@ -951,7 +966,8 @@ func _on_bob(col: int, row: int) -> void:
 	var p := _fx(at)
 	# (j9_3: a run of them "hides his pose"; j9_7: "pickup flashes sit right on the hero's torso ... collect gems with a
 	# fast fade-out") a light, quick flash: the Red Bob itself flies off ahead of him (Fx.bob_flight)
-	Fx.glow(fx, p, Color(1, 0.55, 0.35, 0.45), 0.25, 1.0, 0.16)
+	# (2026-11-20: its light under him, fx_under; its thin ring and its few sparks stay over him)
+	Fx.glow(fx_under, p, Color(1, 0.55, 0.35, 0.45), 0.25, 1.0, 0.16)
 	Fx.ring(fx, p, 8.0, 30.0, 0.14, Color(1, 0.86, 0.6, 0.6), 4.0)
 	Confetti.make(fx, p).sparkle(4, Fx.BOB_BITS, Vector2(120, 320), 0.7, Vector2(0.3, 0.5))
 	bob.queue_free()

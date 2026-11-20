@@ -44,6 +44,7 @@ const DEVICES := {
 	"iphone15_2556x1179": {"size": Vector2i(2556, 1179), "insets": Vector4(177, 0, 177, 63)},
 	"iphone17promax_2868x1320": {"size": Vector2i(2868, 1320), "insets": Vector4(186, 0, 186, 63)},
 	"ipad13_2752x2064": {"size": Vector2i(2752, 2064), "insets": Vector4(0, 48, 0, 40)},
+	"window_1790x1084": {"size": Vector2i(1790, 1084), "insets": Vector4(0, 0, 0, 0)},  # the editor's game window (the owner's recording, 2026-11-20)
 }
 const SHOTS := ["boot", "menu", "first_menu", "start", "lesson", "lesson_pause", "game", "throw", "hurt", "climb", "hang", "home", "pause", "resume",
 		"gameover", "fell", "win", "settings", "settings_end"]

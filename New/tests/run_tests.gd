@@ -1627,7 +1627,7 @@ func _gp_sky_pilot() -> void:
 ## column 180 where a jump reaches the vine, hanging over the pillars, caught, home), stepped by hand
 ## at a fixed CAMERA_STEP (the same frames on any machine, whatever its frame rate):
 ## - while he plays, the screen shows the whole play window's width (960): no bandit is seen later
-##   than in 2017;
+##   than in 2017 (from the fifth step after the first touch: the start card's push draws back eased);
 ## - the camera always shows what it is easing toward (its eased must-see rect);
 ## - and what World.camera_must_see() asks, inside the safe area under the HUD band, no later than
 ##   CAMERA_GRACE after it grew (it eases in, never snaps; a Red Bob arc entering the 320 units ahead
@@ -1680,7 +1680,10 @@ func _gp_camera() -> void:
 			for f in CAMERA_STEPS:
 				game._process(CAMERA_STEP)
 				await get_tree().process_frame
-				if w.state == World.State.RUNNING and not (name == "high platform" and not w.on_ground):
+				# (2026-11-20, the owner's recording: at the first touch the start card's push draws back
+				# eased, inside the grace, where it used to cut in one frame)
+				if w.state == World.State.RUNNING and not (name == "high platform" and not w.on_ground) \
+						and f > 3:
 					var seen: Rect2 = game.visible_play_rect()
 					if seen.end.x < World.VIEW_W - 0.5:
 						bad.append("step %d shows play x to %.0f only" % [f, seen.end.x])

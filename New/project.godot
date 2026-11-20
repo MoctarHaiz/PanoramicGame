@@ -20,7 +20,7 @@ config/version="2.0.0"
 run/main_scene="res://src/main.tscn"
 config/quit_on_go_back=false
 config/features=PackedStringArray("4.7", "GL Compatibility")
-boot_splash/bg_color=Color(1, 1, 1, 1)
+boot_splash/bg_color=Color(0.165, 0.059, 0.133, 1)
 boot_splash/show_image=false
 config/icon="res://assets/art/icons/icon_1024.png"
 

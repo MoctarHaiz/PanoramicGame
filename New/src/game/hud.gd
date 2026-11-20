@@ -253,8 +253,10 @@ func refresh() -> void:
 		_shown_bobs = bobs
 		_number.text = str(bobs)
 		if bumped:
-			_bump(_bob_icon, 1.4)
-			_bump(_number, 1.3)
+			# (the owner's recording, 2026-11-20: at 1.4 and 1.3 the gem swelled over the first digit and past its plate's
+			# frame, the digits into the gem) a beat inside the plate
+			_bump(_bob_icon, 1.2)
+			_bump(_number, 1.14)
 			if _clock - _taken_lit >= LIGHT_GAP:
 				_taken_lit = _clock
 				_glow_at(_count_box.get_global_rect(), Color(1, 0.85, 0.45, 0.6), 1.3, true)  # behind: the gem stays crisp

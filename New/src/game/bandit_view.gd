@@ -373,6 +373,11 @@ func hit(knocked_out: bool, at: Vector2) -> void:
 	_pip_pop = 1.0
 	if not knocked_out:
 		_pips = maxf(_pips, 0.6)
+	else:
+		# (the owner's recording, 2026-11-20: fading over the blow's freeze, the bar hung as a pale ghost where its head
+		# had been) gone with the blow: the knock-out says the rest
+		_pips = 0.0
+		_front.queue_redraw()
 	_blow = 1.0
 	var struck := (at - position) / _scale
 	_material.set_shader_parameter(&"blow_at", Vector3(struck.x * signf(_sprite.scale.x), struck.y, BLOW_RADIUS / _scale))
@@ -638,6 +643,7 @@ func _draw_shadow() -> void:
 const DANGER_FROM := 560.0
 const DANGER_FULL := 260.0
 const DANGER := Color(1.0, 0.16, 0.1)
+const DANGER_NEAR := 40.0  ## units between its body and his, up or down, that still count as in its reach
 
 
 func _danger() -> float:
@@ -650,7 +656,19 @@ func _danger() -> float:
 		return 0.0
 	if world.strike(bandit) >= 0.0:
 		return 1.0
+	# (the owner's recording, 2026-11-20: as he hung from the vine far over the plain, every bandit running by below
+	# wore the red mark: the warning of a blow that could not come) none while he hangs or stands clear over or under
+	# it, out of its reach; in the air he may still come down on it, and the mark stays
+	if (world.hanging or world.on_ground) and not _in_reach():
+		return 0.0
 	return 1.0 - smoothstep(DANGER_FULL, DANGER_FROM, off)
+
+
+## Its body and his overlap in height, or nearly (DANGER_NEAR): where they are, it can come at him.
+func _in_reach() -> bool:
+	var r := world.bandit_hit_rect(bandit)
+	var body := world.hurt_rect()
+	return r.end.y + DANGER_NEAR > body.position.y and r.position.y - DANGER_NEAR < body.end.y
 
 
 ## (j9_4: "a flat, thin ellipse with no fill or pulse reads as a selection marker, not a danger warning: fill it with a

@@ -420,7 +420,9 @@ static func counter_pop(parent: Node, at: Vector2) -> void:
 ## once per Red Bob, stacked when a string of them landed and washed the gem to a white disc over the ×N badge, in
 ## one frame of four in a run.)
 static func counter_land(parent: Node, at: Vector2, r: float) -> void:
-	ring(parent, at, r * 1.02, r * 1.75, 0.28, Color(1, 0.78, 0.4, 0.7), 5.0)
+	# (2026-11-20, the owner's recording: opening to 1.75 of the gem, the ring crossed its plate's frame and the
+	# first digit) it opens to the gem's own rim, inside the plate
+	ring(parent, at, r * 0.9, r * 1.22, 0.28, Color(1, 0.78, 0.4, 0.7), 4.0)
 	Confetti.make(parent, at).sparkle(3, SPARKS, Vector2(150, 300), 0.6, Vector2(0.25, 0.45), r)
 
 
@@ -728,17 +730,18 @@ class BobStreak extends Node2D:
 ## A Red Bob taken in a streak (`combo` 0 for the first), on top of the pickup's own light
 ## (WorldView): from the second in a row a ring that grows with the streak, turning from warm red to
 ## gold, with a glow; every 5th a burst of rays. Light: a fast run of Bobs stays cheap to draw.
-static func bob_pop(parent: Node, at: Vector2, combo: int) -> void:
+static func bob_pop(parent: Node, under: Node, at: Vector2, combo: int) -> void:
 	if combo < 1:
 		return
 	var k := minf(combo / 6.0, 1.0)
 	var c := Color("ff8a4a").lerp(Color("ffd36b"), k)
-	# added light, so the order doesn't show: the shapes first (ring, rays), then the soft light (glow,
-	# sparks), so each kind batches into one draw call
+	# (2026-11-20, the owner's recording: the light whited out his face and chest; the blind judge of
+	# rec: with ring and light both under him the pickup read "small and clean but weak") its lines
+	# (the ring, the sparks) over him in `parent`, its fills of light (the rays, the glow) in `under`
 	ring(parent, at, 12.0, 70.0 + 50.0 * k, 0.26, Color(c, 0.9), 6.0 + 4.0 * k)
 	if combo % 5 == 4:
-		rays(parent, at, Color(c, 0.45), 8, 150.0, 0.3)
-	glow(parent, at, Color(c, 0.5 + 0.3 * k), 0.3, 1.0 + 0.8 * k, 0.22)
+		rays(under, at, Color(c, 0.45), 8, 150.0, 0.3)
+	glow(under, at, Color(c, 0.5 + 0.3 * k), 0.3, 1.0 + 0.8 * k, 0.22)
 	if combo % 5 == 4:
 		Confetti.make(parent, at).sparkle(8, SPARKS, Vector2(160, 520), 0.9, Vector2(0.3, 0.55))
 
