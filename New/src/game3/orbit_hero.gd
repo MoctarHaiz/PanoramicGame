@@ -3,7 +3,7 @@ extends Node2D
 ## World 3: Panoramic on the sky-stones, drawn from his own frames (HeroView's atlas and its shader, his light and
 ## ink as in the other worlds), turned so his feet are on the stone he runs round: his run, his leap's poses (push,
 ## rise, the tuck at the top, the fall, the brace before a stone), his throw, the blow, the start's idle, the Sun
-## Gate's cheer and his fall. In the air he turns smoothly to stand on the stone pulling him; far from every stone he
+## Gate's cheer and his fall. In the air he turns smoothly to stand on the stone he will land on; far from every stone he
 ## FLIES: the arm thrown forward, upright, leaning the way he goes (the judge: "a tangled ball tumbling in space").
 
 const THROW_TIME := 0.3
@@ -12,8 +12,8 @@ const HURT_TIME := 0.33
 const PUSH_TIME := 0.08
 const TURN_IN := 10.0  ## 1/s: how fast he turns in the air to the stone under him
 const SQUASH_IN := 12.0
-const UPRIGHT_NEAR := 80.0  ## in the air he is turned to the stone under him this near it ...
-const UPRIGHT_FAR := 260.0  ## ... and upright (the screen's up) this far from any (the judge: "tumbling upside down")
+const UPRIGHT_NEAR := 80.0  ## in the air he is turned to the stone he lands on this near it ...
+const UPRIGHT_FAR := 260.0  ## ... and upright (the screen's up) this far from it (the judge: "tumbling upside down")
 const SIZE := 1.4  ## drawn this much bigger than in worlds 1 and 2 (the blind judge: "lost against the galaxy")
 const FLY_FROM := 0.55  ## how upright (far from every stone) before he takes the flying pose
 const LEAN := 0.5  ## his lean: this share of the angle he climbs or falls at ...
@@ -157,13 +157,21 @@ func show_state(alpha: float, delta: float, phase: StringName) -> void:
 			index = HeroView.JUMP_BRACE
 		else:
 			index = HeroView.JUMP_FALL
-		upright = smoothstep(UPRIGHT_NEAR, UPRIGHT_FAR, gap)
-		if near >= 0:
-			var k := w.vel.dot(OrbitWorld._tangent((feet - w.stones[near].at).angle()))
+		# his feet turn only to the stone his leap lands on, as he nears it; the stone he has just left lets him go at
+		# once (turned to the nearest, he fell head down away from a stone's underside: the polish pass, round 101).
+		# Into the void: upright; diving: to the nearest, where the dive takes him.
+		var to := w.aim if w.aim >= 0 and w.stones[w.aim].dark <= 0.0 else (near if w.diving else -1)
+		var to_gap := INF
+		if to >= 0:
+			want = (feet - w.stones[to].at).angle()
+			to_gap = feet.distance_to(w.stones[to].at) - w.stones[to].r
+		upright = smoothstep(UPRIGHT_NEAR, UPRIGHT_FAR, to_gap)
+		if to >= 0:
+			var k := w.vel.dot(OrbitWorld._tangent(want))
 			if absf(k) > 60.0:
 				_face = 1 if k > 0.0 else -1
 		if upright > FLY_FROM and index != HeroView.JUMP_PUSH and phase == &"play":
-			# far from every stone: flying, the arm thrown forward, facing the way he goes, leaning into it
+			# far from the stone he lands on: flying, the arm thrown forward, facing the way he goes, leaning into it
 			index = HeroView.JUMP_THROW
 			if absf(w.vel.x) > 80.0:
 				_face = 1 if w.vel.x > 0.0 else -1

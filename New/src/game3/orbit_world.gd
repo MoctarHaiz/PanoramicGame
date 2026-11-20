@@ -132,6 +132,9 @@ var air_time := 0.0
 var void_time := 0.0
 var diving := false
 var left_stone := 0  ## the stone he leapt from
+## in the air: the stone his leap lands on (predict's), -1 into the void or once he dives; his feet turn to it (the
+## polish pass, round 101: turned to the nearest stone, he fell head down away from the stone he had just left)
+var aim := -1
 var lights := LIGHTS
 var mercy := 0.0
 var time := 0.0
@@ -237,6 +240,7 @@ func leap() -> bool:
 	var a := _assisted(ang)
 	var u := Vector2.from_angle(a)
 	vel = u * leap_speed(stone) + _tangent(a) * dir * run_speed(stone)
+	aim = predict(a).stone
 	left_stone = stone
 	stone = -1
 	air_time = 0.0
@@ -252,6 +256,7 @@ func dive() -> bool:
 	if state != State.RUNNING or stone >= 0 or diving:
 		return false
 	diving = true
+	aim = -1
 	dived.emit()
 	return true
 
@@ -531,6 +536,7 @@ func _hurt() -> void:
 		return
 	# thrown up off the stone, back onto it
 	vel = up * BOUNCE - _tangent(ang) * dir * RUN * 0.5
+	aim = stone
 	left_stone = stone
 	stone = -1
 	air_time = 0.0
