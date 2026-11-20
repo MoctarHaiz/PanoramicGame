@@ -22,6 +22,11 @@ const BOB_PAD := 44.0  ## ... their middles this far under it (him at most 65% o
 const FRAME_H_BOBS := 1050.0  ## ... the frame this tall at most for them
 const AHEAD := 0.24  ## of the frame's width: how far ahead of him its middle is
 const END_WIN := 2.2
+## (the recordings' review, 2026-11-20: at the end of the chute's way down the picture cut in one frame from the crash
+## to the runway, and at a go-around from past home to far before it) The world's picture darkens over BLINK_IN
+## before the cut and clears over BLINK_OUT after it, under the HUD: a blink, not a jump.
+const BLINK_IN := 0.22
+const BLINK_OUT := 0.34
 const END_LOSE := 1.4
 
 var world: FlightWorld
@@ -38,12 +43,16 @@ var _acc := 0.0
 var _clock := 0.0
 var _end_time := 0.0
 var _paused := false
+var _countdown := 0.0  # after Resume: seconds before the world moves again (ResumeCount)
+var _count_id := 0  # which Resume the countdown's numbers belong to
 var _cam := Vector2.ZERO
 var _height := FRAME_H
 var _cam_placed := false
 var _shake := 0.0
 var _results := false
 var _touches := {}
+var _blink := ColorRect.new()  # the dark over the world's picture at a cut (BLINK_IN)
+var _blink_out := 0.0  # seconds of it left after the cut
 
 
 func enter(data: Dictionary) -> void:
@@ -63,6 +72,10 @@ func enter(data: Dictionary) -> void:
 	view = FlightView.new()
 	_stage.add_child(view)
 	view.setup(world)
+	_blink.color = Color(FlightHud.INK, 0.0)
+	_blink.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_blink.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_blink)
 	hud = FlightHud.new()
 	add_child(hud)
 	hud.setup(world, view)
@@ -77,6 +90,7 @@ func enter(data: Dictionary) -> void:
 	world.crashed.connect(_on_crashed)
 	world.respawned.connect(func() -> void:
 		Audio.play_sfx(&"spring")
+		_blink_out = BLINK_OUT
 		_cam_placed = false)
 	world.bob_taken.connect(func(at: Vector2, chain: int) -> void:
 		Audio.play_tuned(&"bob", mini(chain, 7))
@@ -128,6 +142,7 @@ func enter(data: Dictionary) -> void:
 			Audio.play_sfx(&"ghost_strike", 1.0, 1.0 if at_him else 0.5))
 	world.go_around.connect(func() -> void:
 		Audio.play_sfx(&"wipe")
+		_blink_out = BLINK_OUT
 		_cam_placed = false)
 	world.won.connect(_on_won)
 	world.died.connect(func() -> void:
@@ -154,7 +169,8 @@ func _process(delta: float) -> void:
 	_clock += delta
 	if autopilot and phase == &"ready":
 		_start()
-	if not _paused:
+	_countdown = maxf(_countdown - delta, 0.0)
+	if not _paused and _countdown <= 0.0:  # (during the count after Resume the stick already answers: held, she climbs at GO)
 		if phase == &"play":
 			if autopilot:
 				autopilot.call(&"act", world, self)
@@ -175,8 +191,26 @@ func _process(delta: float) -> void:
 		view.phase = phase
 		_place_camera(delta)
 		view.update(delta)
+		_blink_out = maxf(_blink_out - delta, 0.0)
+		_blink.color.a = maxf(_cut_near(), _blink_out / BLINK_OUT)
 	else:
 		_place_camera(0.0)
+
+
+## How dark the world's picture is before a cut, 0 to 1: the last BLINK_IN of the chute's way down when another
+## racer waits, and of the way past home before the go-around.
+func _cut_near() -> float:
+	if phase != &"play":
+		return 0.0
+	if world.mode == FlightWorld.Mode.CHUTE:
+		if world.planes <= 0:
+			return 0.0
+		return smoothstep(FlightWorld.CHUTE_TIME - BLINK_IN, FlightWorld.CHUTE_TIME, world.chute_time)
+	var h := world.home()
+	if world.mode == FlightWorld.Mode.FLY and h.grade == &"" and world.vel.x > 1.0:
+		var left := (h.x1 + FlightWorld.AROUND_PAST - world.pos.x) / world.vel.x
+		return 1.0 - smoothstep(0.0, BLINK_IN, left)
+	return 0.0
 
 
 func _place_camera(delta: float) -> void:
@@ -359,20 +393,29 @@ func _make_start_card() -> Control:
 	card.draw.connect(func() -> void:
 		var v := card.get_rect().size
 		var f: Font = Ui.font_slant
-		var y := v.y * 0.5 - 140.0
 		var title := tr("WORLD_SKY").to_upper()
 		var tw := f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 72).x
-		var cx := minf(v.x * 0.66, v.x - 16.0 - (maxf(tw, 520.0) + 80.0) * 0.5)  # (an iPad: the plate whole on the screen)
-		var box := Rect2(cx - maxf(tw, 520.0) * 0.5 - 40.0, y - 78.0, maxf(tw, 520.0) + 80.0, 408.0)
-		card.set_meta(&"box", box)
-		card.draw_style_box(plate, box)
+		var bw := maxf(tw, 520.0) + 80.0
+		# (the recording review of 2026-11-20, on an iPad: the plate lay over the racer's nose on the runway, and its top
+		# edge on the HUD's plates: on a narrow screen it is drawn smaller, clear of the racer, and it starts under the HUD)
+		var nose := hud.to_screen(world.pos).x + 164.0 * hud.stage_k
+		var s := clampf((v.x - 16.0 - nose) / bw, 0.72, 1.0)
+		var top := minf(maxf(v.y * 0.5 - 218.0, hud.band_bottom() + 8.0), v.y - 12.0 - 408.0 * s)
+		var left := minf(v.x * 0.66 - bw * s * 0.5, v.x - 16.0 - bw * s)  # (an iPad: the plate whole on the screen)
+		card.set_meta(&"box", Rect2(left, top, bw * s, 408.0 * s))
+		var at := Transform2D(0.0, Vector2(s, s), 0.0, Vector2(left, top))  # (the plate's own space, from its top left corner)
+		card.draw_set_transform_matrix(at)
+		var cx := bw * 0.5
+		var y := 78.0
+		card.draw_style_box(plate, Rect2(0.0, 0.0, bw, 408.0))
 		card.draw_string_outline(f, Vector2(cx - tw * 0.5, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 72, 16, FlightHud.INK)
 		card.draw_string(f, Vector2(cx - tw * 0.5, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 72, FlightHud.AMBER)
 		# the one control: a finger down, the nose up; lifted, the nose down
 		var u := fposmod(clock[0], 2.4) / 2.4
 		var down := u < 0.5
 		var demo := Vector2(cx - 120.0, y + 92.0)
-		hand.position = demo + Vector2(-56.0, -38.0 + (12.0 if down else -6.0))
+		hand.scale = Vector2(s, s)
+		hand.position = at * (demo + Vector2(-56.0, -38.0 + (12.0 if down else -6.0)))
 		var ring := 0.5 + 0.5 * sin(clock[0] * 9.0)
 		if down:
 			card.draw_arc(demo + Vector2(-12.0, -4.0), 22.0 + 8.0 * ring, 0.0, TAU, 24, Color(FlightHud.AMBER, 0.8), 4.0)
@@ -380,9 +423,9 @@ func _make_start_card() -> Control:
 		var ps := view.size_of(&"fly") * 0.42
 		var tilt := lerpf(0.22, -0.3, smoothstep(0.0, 0.18, u)) if down else lerpf(-0.3, 0.22, smoothstep(0.5, 0.68, u))
 		var pc := demo + Vector2(220.0, 0.0 - 30.0 * sin(u * TAU))
-		card.draw_set_transform(pc, tilt, Vector2.ONE)
+		card.draw_set_transform_matrix(at * Transform2D(tilt, pc))
 		card.draw_texture_rect_region(view._tex[r[0]], Rect2(-ps * 0.5, ps), r[1])
-		card.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		card.draw_set_transform_matrix(at)
 		var how := tr("W4_HOW")
 		var hf: Font = Ui.font_strong
 		var hw := hf.get_string_size(how, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
@@ -392,7 +435,8 @@ func _make_start_card() -> Control:
 		var pulse := 1.0 + 0.04 * sin(clock[0] * 5.0)
 		var gb := Rect2(cx - (gw + 80.0) * 0.5 * pulse, y + 240.0, (gw + 80.0) * pulse, 74.0)
 		card.draw_style_box(pill, gb)
-		card.draw_string(f, Vector2(cx - gw * 0.5, y + 293.0), go, HORIZONTAL_ALIGNMENT_LEFT, -1, 44, FlightHud.INK))
+		card.draw_string(f, Vector2(cx - gw * 0.5, y + 293.0), go, HORIZONTAL_ALIGNMENT_LEFT, -1, 44, FlightHud.INK)
+		card.draw_set_transform_matrix(Transform2D.IDENTITY))
 	var t := Timer.new()
 	t.wait_time = 1.0 / 30.0
 	t.autostart = true
@@ -470,6 +514,10 @@ func resume_game() -> void:
 	_overlay = null
 	hud.visible = true
 	_acc = 0.0
+	_count_id += 1
+	var id := _count_id
+	_countdown = ResumeCount.run(self, 0.1, 21, func() -> bool: return not _paused and id == _count_id,
+			FlightHud.PLATE, FlightHud.BEZEL, FlightHud.INK)
 
 
 func _show_end() -> void:

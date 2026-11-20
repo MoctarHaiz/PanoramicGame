@@ -7,6 +7,12 @@ extends Node2D
 
 const SCALE := 1.7  # (the home's fire is 2.0: this one stands on the lane behind him)
 const BACK := 6.0  # units behind the walking line, on the turf of a lone top
+# (the recording review of 2026-11-20, second look: a run that goes on from a camp starts where he was saved, a step
+# past the camp's column, and he waited on the start card standing right in front of its fire, a flame's tip over his
+# shoulder: the fire burns a step behind the column, and he starts beside it)
+# (third look, on film: one step back left the fire half hidden behind his back leg, his ring and his scarf: it burns
+# a full stance behind him, wherever the ground runs flat that far)
+const BEHIND: Array[float] = [112.0, 80.0, 44.0]  # units before the camp's column: the first with one flat top under it
 
 var world: World
 var built := false
@@ -30,7 +36,17 @@ func build(solid: Callable, lane: Callable) -> void:
 			r += 1
 		var back := PropView.LANE_BACK if lane.is_valid() and lane.call(c, r) else BACK
 		var f := HomeView.Fire.new()
-		f.position = Vector2((c + 0.5) * Level.TILE, r * Level.TILE - back)
+		var at := (c + 0.5) * Level.TILE
+		for step: float in BEHIND:
+			var flat := true
+			for k in range(int(floor((at - step) / Level.TILE)) - 1, c):
+				if not solid.call(k, r) or solid.call(k, r - 1):
+					flat = false
+					break
+			if flat:
+				at -= step
+				break
+		f.position = Vector2(at, r * Level.TILE - back)
 		f.scale = Vector2(SCALE, SCALE)
 		f.lit = i <= world.camp  # (a run gone on from a camp: the fires behind him burn)
 		add_child(f)

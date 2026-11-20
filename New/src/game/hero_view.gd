@@ -183,6 +183,7 @@ const SKIN_LIFT := 0.2  ## his skin's middle values lighter (character.gdshaderi
 const FORM_SPLIT := Vector2(-0.12, 0.42)  ## (round 23) a cleaner split between his lit and shade halves (was -0.35 .. 0.75)
 const SHADE_COLOUR := Color(0.74, 0.7, 1.0)  ## (round 23) his shadow tones a little towards the dusk's ambient
 const WALK_IN := 70.0  ## units he walks into the doorway at home
+const WALK_GONE := 1.3  ## (of the walk in's time) he walks on this long, to where the hut's wall hides him whole
 const DIE_PUSH := 40.0  ## units the fatal blow knocks him back
 const DIE_MIN_X := 70.0  ## play x he is never drawn left of when caught (the death stays on screen)
 ## (round 22, the judges: "the run upright with boxer-guard fists: a jog, not a sprint") the run leans into the stride:
@@ -193,6 +194,7 @@ const LEAN_CHEST := 0.2  ## radians his upper body turns forward about his hips 
 const LEAN_SLANT := 0.07  ## radians the whole of him slants forward from the ground line
 const LEAN_IN := 5.0  ## easing into the lean (/s: most of it in ~0.45 s from a standstill)
 const LEAN_OUT := 18.0  ## out of it
+const WALL_STAND := 0.3  ## seconds a wall holds him on the ground before he stops running against it and stands ready
 const LEAN_REACH := 16.0  ## units his front (the fist, the face) reaches further at full lean (held back from walls)
 const BEND_MARGIN := 60.0  ## atlas px his quad is drawn past the frame while bent: room for the turned parts
 const BEND_BLEND := 48.0  ## atlas px round his hips over which the bend blends
@@ -242,6 +244,8 @@ var _takeoff := 0.0  # seconds left of the push-off
 var _throw_left := 0.0
 var _hurt_time := -1.0  # seconds since a blow (-1: none)
 var _hurt_left := 0.0
+var waiting := false  ## before the first touch (the start card): the mercy's flicker waits too
+var _walled := 0.0  # seconds a wall has held him on the ground
 var _knock := 0.0  # 1 -> 0: the knock back of a blow
 var _back := 0.0  # (for the camera) the play x of his picture's back edge (its frame, as drawn now)
 var _flash := 0.0  # seconds left of the blow's white flash (real time: it ends inside the hit-stop, as a bandit's)
@@ -534,6 +538,15 @@ func show_state(w: World, p: Vector2, delta: float) -> void:
 	_ride_dx = 0.0
 	if phase == &"land" and w.crouching and _anim == &"ride":  # (round 23) a drop ridden down: he lands on it, rides on
 		phase = &"crouch"
+	# (the recording review of 2026-11-20) back at a camp fire the start card found him frozen in the stride he was
+	# saved in: he waits for the tap on his marks, standing and breathing, as at the run's start
+	if waiting and w.on_ground and phase in [&"run", &"land", &"crouch"]:
+		phase = &"idle"
+	# (the second look at the recordings: a block he did not jump held him, and he ran on the spot against it, a gap of
+	# air between his fist and its painted face, for as long as nobody jumped: after a moment he stops and stands ready)
+	_walled = _walled + dt if w.blocked and w.on_ground and w.state == World.State.RUNNING else 0.0
+	if _walled > WALL_STAND and phase in [&"run", &"land"]:
+		phase = &"idle"
 	match phase:
 		&"home":
 			# he lands at the door, the victory beat (turns to us, fists up), then walks into the
@@ -556,9 +569,11 @@ func show_state(w: World, p: Vector2, delta: float) -> void:
 					duck = 1.0 + 0.012 * sin((t - World.HOME_LAND) * 5.0)
 			else:
 				anim = &"run"
-				var u := clampf((t - World.HOME_CHEER) / (World.HOME_TIME - World.HOME_CHEER), 0.0, 1.0)
+				# (his arrival holds for its CONTINUE: he walks on in at the pace he reached, behind the hut's wall, and
+				# is gone: he ran on the spot in the doorway)
+				var u := clampf((t - World.HOME_CHEER) / (World.HOME_TIME - World.HOME_CHEER), 0.0, WALK_GONE)
 				index = int(t * RUN_FPS * 0.6) % RUN_FRAMES
-				offset.x = WALK_IN * u * u
+				offset.x = WALK_IN * (u * u if u < 1.0 else 2.0 * u - 1.0)
 		&"dead":
 			_end_time = t
 			if w.death_reason == &"bandit":  # knocked back off his feet onto his back, and he stays
@@ -829,6 +844,8 @@ func show_state(w: World, p: Vector2, delta: float) -> void:
 	# on, 4 off: he stays solid (a faded ghost vanished against the bright savanna); under a
 	# pool's surface he fades
 	var visible_k := 1.0 - sink
+	if phase == &"home":  # (his arrival holds for its CONTINUE) inside, he is gone: his boots showed under the hut's wall
+		visible_k *= 1.0 - clampf((_end_time - World.HOME_TIME) / ((WALK_GONE - 1.0) * (World.HOME_TIME - World.HOME_CHEER)), 0.0, 1.0)
 	_visible = visible_k
 	var under := 0.0
 	if w.swimming:
@@ -838,7 +855,10 @@ func show_state(w: World, p: Vector2, delta: float) -> void:
 	_deep = move_toward(_deep, under, delta * 3.0)
 	var water := Color.WHITE.lerp(DEEP_TINT, _deep)
 	_sprite.modulate = Color(water.r, water.g, water.b, visible_k)
-	var flicker := _hurt_left > 0.0 and _knock <= 0.0 and w.state == World.State.RUNNING and fmod(_hurt_left, 8.0 / 60.0) < 4.0 / 60.0
+	# (the recording review of 2026-11-20: going on from a camp fire, the mercy does not count down before the first touch
+	# and he stood red on the start card the whole wait) no flicker while the world waits
+	var flicker := _hurt_left > 0.0 and _knock <= 0.0 and w.state == World.State.RUNNING and not waiting \
+			and fmod(_hurt_left, 8.0 / 60.0) < 4.0 / 60.0
 	if _flash > 0.0:
 		_material.set_shader_parameter(&"amount", 0.85)
 		_material.set_shader_parameter(&"tint", Color(1.0, 0.97, 0.92))

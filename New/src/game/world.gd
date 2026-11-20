@@ -1721,6 +1721,7 @@ func resumed() -> World:
 	w.state = State.RUNNING
 	w.lives = LIVES
 	w.mercy = CAMP_MERCY
+	w.crouching = false  # (the recording review of 2026-11-20: saved riding his shield, he waited on the start card crouched on it)
 	w.rings.clear()
 	w.end_time = 0.0
 	w.death_reason = &""

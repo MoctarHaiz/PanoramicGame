@@ -52,7 +52,7 @@ const GO_H := 100.0  ## PLAY AGAIN's height with its shadow
 
 ## Opens the results over `game` (the game screen). `news`: what Save.record_run found new.
 static func open(game: Control, world: World, news: Dictionary, home: Callable, again: Callable,
-		share: Callable, hide: Array = [], go_on := Callable()) -> GamePanel:
+		share: Callable, hide: Array = [], go_on := Callable(), next := Callable()) -> GamePanel:
 	var won := world.state == World.State.WON
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override(&"separation", 16)
@@ -122,6 +122,16 @@ static func open(game: Control, world: World, news: Dictionary, home: Callable, 
 		buttons.add_child(again_button)
 		go = Ui.cta_button(TranslationServer.translate("CONTINUE"), GO_H, 44, "play-fill")
 		go.pressed.connect(go_on)
+	elif next.is_valid() and won:
+		# (the recording review of 2026-11-20, third look: his arrival's card promised the next world, and the panel
+		# offered only PLAY AGAIN) home, the way on is the next world, in the kit's red; playing again is the quiet
+		# plate beside it, as it is beside a camp fire's CONTINUE
+		var again_button := Ui.plate_button("arrow-counter-clockwise-bold", Vector2(118.0, face_h))
+		again_button.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		again_button.pressed.connect(again)
+		buttons.add_child(again_button)
+		go = Ui.cta_button(TranslationServer.translate("NEXT_WORLD"), GO_H, 44, "play-fill")
+		go.pressed.connect(next)
 	else:
 		go = Ui.cta_button(TranslationServer.translate("PLAY_AGAIN"), GO_H, 44, "arrow-counter-clockwise-bold")
 		go.pressed.connect(again)

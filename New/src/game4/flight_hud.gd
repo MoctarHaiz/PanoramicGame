@@ -36,6 +36,7 @@ const TYPE_RATE := 46.0  ## letters a second
 const RADIO_LIFE := 5.5  ## seconds a radio line stays
 const RADIO_IN := 0.16  ## it rises in from under the screen's bottom edge
 const RADIO_OUT := 0.22  ## and sinks back out under it, solid all the while (round 46)
+const RADIO_WAIT := 0.5  ## a line may start this late, for a villager to walk out from under its place
 const LEAVE := 0.24  ## seconds the plates take to slide off at the end
 const SCORE_PUNCH := 0.3  ## (round 88) seconds a gain's punch of the score's digits takes to settle
 const EDGE_GAP := 86.0  ## (round 103) px between two jets' arrows on the right edge (each 75 tall at its throb's peak)
@@ -61,6 +62,8 @@ var _radio_at := -10.0
 var _radio_key := ""  ## the string key of the line shown (a fixed fault sinks its own call: hush())
 var _radio_x := 0.0
 var _radio_hop := -10.0  ## when the radio plate last began a hop aside: it sinks out, then rises at its new place
+var _radio_to := 0.0  ## where that hop takes it
+var _radio_said := -10.0  ## when the line was called (it may start a moment later: RADIO_WAIT)
 var _leave_at := -1.0  ## when leave() was called (-1: playing)
 var _warn_at := Vector2(-1.0, -1.0)  ## the warning plate's place on the screen, eased (y -1: none shown)
 var _pops: Array = []  # [text, at (screen), age, colour, size, big]
@@ -128,6 +131,11 @@ func _pause_rect() -> Rect2:
 	return Rect2(Vector2(safe.end.x - PAUSE, safe.position.y + TOP - 4.0), Vector2(PAUSE, PAUSE))
 
 
+## The bottom of the top plates (the start card begins under it).
+func band_bottom() -> float:
+	return _pause_rect().end.y
+
+
 ## The run is over: the top plates slide up off the screen, the radar off its left edge, the radio line sinks out,
 ## all solid (the polish pass, round 47: it all faded out over 0.25 s, see-through over the logbook's opening).
 func leave() -> void:
@@ -154,6 +162,7 @@ func _on_radio(key: String, args: Array) -> void:
 		names.append(tr(str(a)))
 	_radio = words.format(names)
 	_radio_at = _clock
+	_radio_said = _clock
 	Audio.play_sfx(&"tick", 1.6, 0.5)
 
 
@@ -286,10 +295,13 @@ func top_foot() -> float:
 func stamp(grade: StringName, points: int, marks: bool) -> void:
 	var tone: Color = FlightView.GRADE_TONES.get(grade, CREAM)
 	_pops.append([tr("W4_" + String(grade).to_upper()), Vector2.ZERO, 0.0, tone, 92, true])
-	var line := "+%d" % points
-	if world.mult > 1 and grade in [&"butter", &"smooth"]:
-		line += "   x%d" % world.mult
-	_pops.append([line, Vector2(0, 86), 0.0, CREAM, 52, true])
+	# (the recording review of 2026-11-20: a belly landing pays nothing, and "+0" under its name read as a counter
+	# gone wrong: a landing that pays nothing is stamped with its name alone)
+	if points > 0:
+		var line := "+%d" % points
+		if world.mult > 1 and grade in [&"butter", &"smooth"]:
+			line += "   x%d" % world.mult
+		_pops.append([line, Vector2(0, 86), 0.0, CREAM, 52, true])
 	if marks:
 		_pops.append([tr("W4_MARKS").format([FlightWorld.MARKS_PAY]), Vector2(0, 150), 0.0, Color("ffe9a0"), 34, true])
 
@@ -588,30 +600,34 @@ func _draw_radio(safe: Rect2) -> void:
 	# clear of them all, with room on its right for the next one walking in (the polish pass, round 70: the first
 	# villager in reach alone chose its end, and once it walked past the middle the plate slid the whole bottom across
 	# to the other end, over its skirt and its musket: now it sinks out where it stands and rises at its new place)
-	var want := _radio_x if age >= 0.05 else box.position.x
-	var spots: Array[float] = [box.position.x, safe.position.x + 12.0, safe.end.x - 12.0 - box.size.x]
-	if age >= 0.05:
-		spots.push_front(_radio_x)
-	for x0 in spots:
-		var clear := true
-		for s in world.shooters:
-			var sx := to_screen(s.at).x
-			if sx > x0 - 70.0 and sx < x0 + box.size.x + 200.0:
-				clear = false
-				break
-		if clear:
-			want = x0
-			break
+	# (the recording review of 2026-11-20: "Hit! Two more and" sank out half typed and rose at the other end, a
+	# villager a step from the place it had just chosen: the villagers only pass leftwards as he flies on, so a new
+	# place is the first that stays clear for the rest of the line, one a villager has already passed; else the one
+	# clear the longest)
+	# (the second look: the place clear the longest was clear for a third of a second, and the plate hopped all the
+	# same: a place counts from the moment the plate has risen there, one a villager is about to walk out of, and the
+	# line waits up to half a second under the edge for such a place rather than start where it cannot stay)
+	var speed := maxf(world.vel.x * stage_k, 1.0)
 	var hop := _clock - _radio_hop
 	if age < 0.05:
-		_radio_x = want
+		var rest := RADIO_LIFE - age
+		var place := _radio_place(box, safe, speed, RADIO_IN, box.position.x)
+		var waited := _clock - _radio_said
+		if place.y < rest and waited < RADIO_WAIT \
+				and _radio_place(box, safe, speed, RADIO_IN + RADIO_WAIT - waited, box.position.x).y >= rest:
+			_radio_at = _clock
+			return
+		_radio_x = place.x
 		_radio_hop = -10.0
 		hop = 10.0
-	elif hop > RADIO_OUT + RADIO_IN and absf(want - _radio_x) > 1.0:
-		_radio_hop = _clock
-		hop = 0.0
+	elif hop > RADIO_OUT + RADIO_IN and _radio_clear_for(_radio_x, box.size.x, speed, maxf(RADIO_IN - age, 0.0)) <= 0.0:
+		var to := _radio_place(box, safe, speed, RADIO_OUT + RADIO_IN, _radio_x).x
+		if absf(to - _radio_x) > 1.0:
+			_radio_to = to
+			_radio_hop = _clock
+			hop = 0.0
 	if hop >= RADIO_OUT and hop < RADIO_OUT + RADIO_IN:
-		_radio_x = want
+		_radio_x = _radio_to
 	box.position.x = _radio_x
 	# (its plate just fits the words shown, a word longer with each: round 47, growing it to the next word showed an
 	# empty tail, read as a bug)
@@ -638,6 +654,35 @@ func _draw_radio(safe: Rect2) -> void:
 		draw_circle(m + Vector2(0, -28), 4.5, RED)
 	draw_string(f, Vector2(box.position.x + 56.0, box.position.y + 34.0), shown, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, CREAM)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## A place for the radio's plate and the seconds it stays clear of the villagers there (x, seconds), counted from
+## `lead` seconds on, when the plate has risen: the middle, else the bottom's left or right end, the first that stays
+## clear for the rest of the line; else the one clear the longest (`stay` when none is clear at all).
+func _radio_place(box: Rect2, safe: Rect2, speed: float, lead: float, stay: float) -> Vector2:
+	var rest := RADIO_LIFE - (_clock - _radio_at)
+	var place := Vector2(stay, 0.0)
+	for x0: float in [box.position.x, safe.position.x + 12.0, safe.end.x - 12.0 - box.size.x]:
+		var t := _radio_clear_for(x0, box.size.x, speed, lead)
+		if t > place.y:
+			place = Vector2(x0, t)
+		if t >= rest:
+			break
+	return place
+
+
+## Seconds until a villager below stands under the radio's plate, `w` wide at `x0` (0: one does; INF: none will, those
+## on the screen already past it), the ground passing at `speed` px a second, all counted from `from` seconds on.
+func _radio_clear_for(x0: float, w: float, speed: float, from := 0.0) -> float:
+	var t := INF
+	for s in world.shooters:
+		var sx := to_screen(s.at).x - speed * from
+		if sx <= x0 - 70.0:
+			continue
+		if sx < x0 + w + 200.0:
+			return 0.0
+		t = minf(t, (sx - (x0 + w + 200.0)) / speed)
+	return t
 
 
 ## A jet on its way, still off the screen ahead: on the right edge, at its height, a plate of the HUD with its "!" and

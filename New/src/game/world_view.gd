@@ -508,6 +508,7 @@ func refresh(delta := 0.0) -> void:
 
 func _place_hero(delta: float) -> void:
 	var p := world.draw_hero()
+	_hero.waiting = start_hold
 	_hero.show_state(world, p, delta)
 	_vine.hold(world.hanging and world.state == World.State.RUNNING, p.x, delta)
 	if world.hanging:  # (round 2) he hangs from the vine where it is: it dips under him

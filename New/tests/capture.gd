@@ -50,7 +50,7 @@ const SHOTS := ["boot", "menu", "first_menu", "start", "lesson", "lesson_pause",
 		"gameover", "fell", "win", "settings", "settings_end"]
 ## Shots that start from another one's moment.
 const MOMENT_OF := {"pause": "game", "controls": "game", "resume": "game", "throw": "game", "struck": "game", "stomp": "game", "hurt": "game", "gameover": "climb",
-		"fell": "climb", "win": "home", "arrival": "home", "continue": "camp"}
+		"fell": "climb", "win": "home", "arrival": "home", "continue": "camp", "restart": "camp"}
 ## Moments of the bot's run used by the level shots: name -> condition on the world.
 const MOMENTS := {
 	# (on the low ground, the camera close: at tick 250 the bot is hanging, as in "hang"; on a ledge under the vine the
@@ -421,6 +421,16 @@ func _capture(device: String, shot: String) -> void:
 			game.autopilot = null
 			game.world._die(&"bandit")
 			await _results(game)
+		"restart":  # (not in the default list) CONTINUE pressed: the run waits at its camp fire for a tap
+			await _start_game("camp")
+			var game: Node = Nav.current
+			await _wait_for(func() -> bool: return game.world.camp_world != null, 6.0)
+			game.autopilot = null
+			game.world._die(&"bandit")
+			await _results(game)
+			game._go_on()
+			await _wait_for(func() -> bool: return Nav.current != game and not Nav.is_busy(), 8.0)
+			await _wait(1.2)
 		"gameover", "fell":
 			await _start_game("climb")
 			await _wait(0.4)

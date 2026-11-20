@@ -9,6 +9,9 @@ const INK := Color("120a24")
 const GOLD := Color("ffd36b")
 const CREAM := Color("fff1d6")
 const ROUND := Vector2(88, 88)
+## (the recordings' review, 2026-11-20: at 0.62 his body showed through the thread of beads under PAUSED, a stone
+## behind RESUME, a star-eater under the moves' line) The frozen sky is darker, a backdrop only.
+const SHADE := 0.82
 
 var _clock := 0.0
 var _shade := 0.0  ## the shade under it, darkening as it pops up
@@ -57,7 +60,7 @@ static func open(host: Control, resume: Callable, home: Callable, goal_mask := 0
 	t.tween_property(p, "scale", Vector2.ONE, 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.tween_method(func(a: float) -> void:
 		p._shade = a
-		p.queue_redraw(), 0.0, 0.62, 0.2)
+		p.queue_redraw(), 0.0, SHADE, 0.2)
 	return p
 
 

@@ -92,6 +92,7 @@ const LIFT_OFF := 330.0  ## the take-off run's speed at which he leaves the runw
 const TAKEOFF_AFTER := 0.45  ## seconds on the runway before a press takes off
 const CLIMB_OUT := 0.9  ## seconds he climbs whatever after taking off
 const CHUTE_TIME := 2.8
+const AROUND_PAST := 1400.0  ## home missed: this far past its runway he is brought round again
 const PLANES := 3
 const JET_SPEED := 820.0
 const JET_LEAD := 4200.0  ## units ahead of him a jet shows (off the screen's right edge)
@@ -867,7 +868,7 @@ func _others() -> void:
 			s.charge = maxf(0.0, s.charge - TICK)
 	# home missed: round again
 	var h := home()
-	if flying and h.grade == &"" and pos.x > h.x1 + 1400.0:
+	if flying and h.grade == &"" and pos.x > h.x1 + AROUND_PAST:
 		pos = Vector2(h.x0 - 5600.0, h.y - 950.0)
 		prev_pos = pos
 		pitch = 0.0

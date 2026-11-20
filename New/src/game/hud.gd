@@ -356,7 +356,45 @@ func _notice_show(pill: Control, hold: float) -> void:
 	t.tween_property(pill, "scale:y", fit, NOTICE_IN).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	t.tween_interval(hold)
 	t.tween_property(pill, "scale:y", 0.0, NOTICE_OUT).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.tween_callback(pill.queue_free)
+	t.tween_callback(func() -> void:
+		_notices.erase(pill)
+		pill.queue_free())
+	pill.set_meta(&"tween", t)
+	_notices.append(pill)
+	if _notices_held:
+		pill.visible = false
+		t.pause()
+
+
+var _notices: Array[Control] = []  # the notices up
+var _notices_held := false
+var _hold_id := 0
+
+## (the recordings' review, 2026-11-20: in world 2 the dive's lesson came while the Great Ghost's notice was up: the
+## lesson's card stands where the notices do, under the bar, and lay over it, two plates one on the other, the
+## notice's words cut) While a lesson holds the world, a notice waits out of sight, its time stopped; it comes back,
+## with what was left of its time, when the lesson is over.
+func hold_notices(on: bool, after := 0.0) -> void:
+	_hold_id += 1
+	if not on and after > 0.0:
+		# a lesson's card shrinks away over a tenth of a second, and the next lesson may follow at once: the notices
+		# come back once the card is gone, and only if no lesson took its place
+		var id := _hold_id
+		get_tree().create_timer(after).timeout.connect(func() -> void:
+			if id == _hold_id:
+				hold_notices(false))
+		return
+	_notices_held = on
+	for pill in _notices:
+		if not is_instance_valid(pill):
+			continue
+		pill.visible = not on
+		var t: Tween = pill.get_meta(&"tween")
+		if t and t.is_valid():
+			if on:
+				t.pause()
+			else:
+				t.play()
 
 
 const GHOST_HOLD := 1.2  ## seconds the Great Ghost's notice stays, once in (GHOST_HINT_HOLD the first time, with its hint)

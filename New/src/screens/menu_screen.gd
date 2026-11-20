@@ -42,6 +42,7 @@ const COLUMN_W := 480.0  ## the title column's width (PLAY and the best run)
 const FOE := "res://assets/art/ui/menu_foe.png"
 const FOE_FOOT := Vector2(0.532, 0.875)  ## (its check: "a little lower and to the right of the hero's gauntlet, so he stops crowding the fist")
 const FOE_H := 0.26
+const ART_FADE := 0.28  ## a world chosen: seconds its key art takes to fade in over the last one
 ## The column's three leaning plates (the subtitle's band, PLAY, the best run) are one width across at any height,
 ## on one axis: their slanted ends are then parallel strokes of one edge. (Blind round 14: "ragged right edges": the
 ## three were as wide as one another in their boxes, but a leaning plate loses its lean and its shadow from its box,
@@ -98,6 +99,7 @@ func enter(_data: Dictionary) -> void:
 		_foe = _foe_figure()
 		if _foe:
 			add_child(_foe)
+			_foe.modulate.a = 1.0 if Worlds.current == 0 else 0.0
 		if Prefs.motion():
 			_embers = _ember_stream()
 			add_child(_embers)
@@ -341,6 +343,7 @@ func _pick_world(i: int) -> void:
 	GameArt.switch_world()
 	_show_world()
 	if _art:
+		_cross_fade()
 		_art.texture = load(_keyart())
 		_art_size = _art.texture.get_size()
 	_tint_motes(_embers, _dust)
@@ -352,6 +355,30 @@ func _pick_world(i: int) -> void:
 		_foot.move_child(_best, 0)
 		_fit_best()
 	_layout()
+
+
+## (the recordings' review, 2026-11-20: a world's card tapped, the whole key art changed in one frame, a hard cut
+## behind the cards) The picture shown stays over the next one and fades away in ART_FADE; world 1's bandit fades
+## with its picture.
+func _cross_fade() -> void:
+	var old := TextureRect.new()
+	old.texture = _art.texture
+	old.expand_mode = _art.expand_mode
+	old.stretch_mode = _art.stretch_mode
+	old.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	old.material = _art.material
+	old.position = _art.position
+	old.size = _art.size
+	add_child(old)
+	move_child(old, _art.get_index() + 1)
+	var t := old.create_tween()
+	t.tween_property(old, "modulate:a", 0.0, ART_FADE).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	t.tween_callback(old.queue_free)
+	if _foe:
+		_foe.visible = true
+		var f := _foe.create_tween()
+		f.tween_property(_foe, "modulate:a", 1.0 if Worlds.current == 0 else 0.0, ART_FADE)
+		f.tween_callback(func() -> void: _foe.visible = Worlds.current == 0)
 
 
 ## The bandit in the plain (FOE), or null where its picture is missing: a soft shadow on the ground under its boots
@@ -637,7 +664,7 @@ func _layout() -> void:
 			var pic := (_foe as TextureRect).texture.get_size()
 			_foe.size = pic * (FOE_H * art.y / pic.y)
 			_foe.position = _art.position + art * FOE_FOOT - Vector2(_foe.size.x * 0.5, _foe.size.y)
-			_foe.visible = Worlds.current == 0
+			_foe.visible = Worlds.current == 0 or _foe.modulate.a > 0.0  # (it fades with its picture: _cross_fade)
 		var m := _art.material as ShaderMaterial  # the shade behind the column, in the picture's own UV
 		m.set_shader_parameter(&"shade_at", (Vector2(right - COLUMN_W * 0.5, v.y * 0.5) - _art.position) / art)
 		m.set_shader_parameter(&"shade_size", Vector2(COLUMN_W * 1.05, v.y * 0.72) / art)

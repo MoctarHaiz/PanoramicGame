@@ -275,11 +275,14 @@ func _test_fall() -> void:
 	c.on_ground = false
 	for i in 60:
 		c.tick()
+	if c.camp_world:
+		c.camp_world.crouching = true  # (saved riding his shield: he waits on the start card standing)
 	var back := c.resumed()
+	var up := back != null and not back.crouching
 	for i in 40:
 		if back:
 			back.tick()
-	_check(c.camp == 0 and back != null and back.continues == 1 and back.lives == World.LIVES and back.state == World.State.RUNNING
+	_check(c.camp == 0 and back != null and up and back.continues == 1 and back.lives == World.LIVES and back.state == World.State.RUNNING
 			and back.camp_world != null and World.new().resumed() == null,
 			"past a camp fire, a run goes on from it with full hearts (camp %d, %s)" % [c.camp, back])
 	var o := _standing_world()
@@ -1052,7 +1055,7 @@ func _test_replay_home() -> void:
 	var t0 := Time.get_ticks_msec()
 	while game.world.state == World.State.RUNNING and Time.get_ticks_msec() - t0 < 120000:
 		await get_tree().process_frame
-	await _wait(4.0)
+	await _wait(World.HOME_TIME + game.ARRIVAL_HOLD + 1.3)  # (his walk in, the arrival's hold for its CONTINUE, the panel)
 	var buttons := game.find_children("*", "BaseButton", true, false).filter(func(n: Control) -> bool: return n.is_visible_in_tree())
 	_check(game.world.state == World.State.WON and game.world.lives == replay.result.lives,
 			"the bot's run gets home through the game screen (%s, %d lives)" % [World.State.keys()[game.world.state], game.world.lives])
@@ -1175,7 +1178,9 @@ func _open(shot: String, data := {}) -> void:
 			game.world.bobs = 40
 			game.world.state = World.State.WON
 			game.world.won.emit()
-			await _wait(World.HOME_TIME + Capture.REVEAL + 0.6)
+			await _wait(World.HOME_TIME)
+			game.skip_ending()  # (his arrival holds for its CONTINUE: a tap goes on)
+			await _wait(Capture.REVEAL + 0.6)
 
 
 ## What's wrong with the layout on screen: buttons and texts outside the safe area or the screen,
@@ -2141,10 +2146,10 @@ func _gp_flow() -> void:
 	k._process(0.02)
 	_check(k.phase == k.Phase.HOME, "home: the arrival phase")
 	waited = 0.0
-	while not k._results_shown and waited < 5.0:
+	while not k._results_shown and waited < 8.0:
 		k._process(0.05)
 		waited += 0.05
-	_check(waited >= World.HOME_TIME - 0.06, "home: the panel after the walk in (%.2f s)" % waited)
+	_check(k._results_shown and waited >= World.HOME_TIME + k.ARRIVAL_HOLD - 0.06, "home: the panel after the walk in and its hold (%.2f s)" % waited)
 	k.queue_free()
 	var p: Node = make.call()  # pausing at every moment
 	p._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)

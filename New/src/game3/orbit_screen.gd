@@ -20,6 +20,8 @@ const EDGE := 24.0  ## ... this far in from its sides ...
 const EDGE_FOOT := 92.0  ## ... over its foot (a gap over the coach's line there, which steps aside if he nears) ...
 const FOOT_EASE := 6.0  ## how fast that foot room grows to a goal's banner and back (1/s)
 const HUD_BAND := 140.0  ## ... and under the HUD's top plates (the sky dial's foot, or this before it is drawn)
+const START_TOP := 126.0  ## the start card's plate's top under the safe area's: under the score's disc and the pause's
+const START_PAD := 26.0  ## its sides' padding
 const END_WIN := 2.4  ## seconds of his cheer on the Sun Gate before the chart
 const END_LOSE := 1.6
 const TWINKLES := 70
@@ -40,6 +42,8 @@ var _acc := 0.0
 var _clock := 0.0
 var _end_time := 0.0
 var _paused := false
+var _countdown := 0.0  # after Resume: seconds before the world moves again (ResumeCount)
+var _count_id := 0  # which Resume the countdown's numbers belong to
 var _cam := Vector2.ZERO
 var _zoom := 0.6
 var _foot_room := EDGE_FOOT  # (EDGE_FOOT, or over a goal's banner while one shows)
@@ -128,7 +132,8 @@ func _process(delta: float) -> void:
 	_clock += delta
 	if autopilot and phase == &"ready":
 		_start()
-	if not _paused:
+	_countdown = maxf(_countdown - delta, 0.0)
+	if not _paused and _countdown <= 0.0:
 		if phase == &"play":
 			if autopilot:
 				autopilot.call(&"act", world, self)
@@ -271,6 +276,8 @@ func _input(event: InputEvent) -> void:
 		if tap and tap.pressed:
 			_show_end()
 		return
+	if _countdown > 0.0:  # (the count after Resume: no move yet; the pause's button still answers)
+		return
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed:
@@ -310,6 +317,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if phase == &"won" or phase == &"dead":
 		_show_end()
+		return
+	if _countdown > 0.0 and key.keycode not in [KEY_P, KEY_ESCAPE]:
 		return
 	if phase == &"ready":
 		_start()
@@ -370,6 +379,11 @@ func _make_start_card() -> Control:
 	var clock := [0.0]
 	var goals := WeaverGoals.set_for(Save.goals_rank_3)
 	var mask := Save.goals_mask_3
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(OrbitHud.INK, 0.88)
+	plate.set_corner_radius_all(30)
+	plate.border_color = Color(0.5, 0.42, 0.85, 0.95)
+	plate.set_border_width_all(3)
 	card.draw.connect(func() -> void:
 		var v := card.get_rect().size
 		var swipe := fmod(clock[0], 1.3) / 1.3
@@ -384,38 +398,37 @@ func _make_start_card() -> Control:
 			var tip := hand.position + Vector2(hand.size.x * 0.42, 6.0)
 			card.draw_line(tip, tip + Vector2(0, 150.0 * lift), Color(1.0, 0.9, 0.6, 0.35 * hand.modulate.a), 10.0, true)
 		var f: Font = Ui.font_slant
-		var y := v.y * 0.205
-		var cx := v.x * 0.665
-		# on a narrow screen (an iPad) the card keeps between the hand by him and the edge, each part fitted
-		var lo := hand.position.x + hand.size.x + 10.0
+		# (the recordings' review, 2026-11-20: the name stood against the score's disc and the pictures, the button
+		# and the goals lay bare over the stones behind, on a soft dark pool: they stand on one plate, the pause's own,
+		# under the HUD, between the hand by him and the edge; each part fitted to it on a narrow screen, an iPad)
+		var lo := hand.position.x + hand.size.x + 6.0
 		var hi := v.x - 24.0
-		if v.x < 1100.0:
-			cx = (lo + hi) * 0.5
-			y += 26.0  # (and lower: the title clear of the score's disc)
-		var span := 2.0 * minf(cx - lo, hi - cx)
-		card.set_meta(&"left", minf(cx - 560.0, hand.position.x))  # (its leftmost: how far it slides to be gone)
-		# a soft dark pool under the words (they lie over the home stone and the sky)
-		card.draw_texture_rect_region(BeadArt.texture(), Rect2(Vector2(cx - 560.0, y - 150.0), Vector2(1120.0, 720.0)),
-				Rect2(BeadArt.CELL, 0, BeadArt.CELL, BeadArt.CELL), Color(0.03, 0.02, 0.09, 0.55))
+		var pw := minf(demo.size.x + START_PAD * 2.0, hi - lo)
+		var cx := clampf(v.x * 0.665, lo + pw * 0.5, hi - pw * 0.5)
+		var inner := pw - START_PAD * 2.0
+		var fit := minf(1.0, inner / demo.size.x)
+		var gk := minf(1.0, inner / go.size.x)
+		var top := Device.insets().y + START_TOP
+		var y := top + 58.0
+		var foot := y + 12.0 + demo.size.y * fit + 8.0 + go.size.y * gk + 30.0 + 3.0 * 30.0 + 16.0
+		card.set_meta(&"left", minf(cx - pw * 0.5, hand.position.x))  # (its leftmost: how far it slides to be gone)
+		card.draw_style_box(plate, Rect2(cx - pw * 0.5, top, pw, foot - top))
 		var title := tr("WORLD_STARS").to_upper()
-		var ts := 54
+		var ts := 48
 		var tw := f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x
-		if tw > span - 90.0:  # (and clear of the score's disc up at the right)
-			ts = floori(ts * (span - 90.0) / tw)
+		if tw > inner:
+			ts = floori(ts * inner / tw)
 			tw = f.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts).x
 		card.draw_string_outline(f, Vector2(cx - tw * 0.5, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts, 14, OrbitHud.INK)
 		card.draw_string(f, Vector2(cx - tw * 0.5, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, ts, Color("ffd36b"))
-		# the pictures: right of the hand by him, smaller on a narrow screen (an iPad) so they keep inside it
-		var fit := minf(1.1, (hi + 4.0 - lo) / demo.size.x)
-		var dw := demo.size.x * fit
+		# the pictures
 		demo.scale = Vector2.ONE * fit
-		demo.position = Vector2(clampf(cx - dw * 0.5, lo, hi + 4.0 - dw), y + 20.0)
-		y += 20.0 + demo.size.y * fit + 12.0
-		var gk := minf(1.0, span / go.size.x)
+		demo.position = Vector2(cx - demo.size.x * fit * 0.5, y + 12.0)
+		y += 12.0 + demo.size.y * fit + 8.0
 		go_box.scale = Vector2.ONE * gk
 		go_box.position = Vector2(cx - go.size.x * gk * 0.5, y)
 		# the weaver's rank and its three goals (a met one ticked)
-		y += go.size.y * gk + 38.0
+		y += go.size.y * gk + 30.0
 		var head := tr("W3_RANK").format([Save.goals_rank_3 + 1]).to_upper()
 		var hw := f.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
 		var hx := cx - (hw + 84.0) * 0.5
@@ -432,7 +445,7 @@ func _make_start_card() -> Control:
 			widest = maxf(widest, Ui.font_strong.get_string_size(WeaverGoals.text(g), HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x)
 		var gx := cx - (widest + 40.0) * 0.5
 		for k in 3:
-			y += 34.0
+			y += 30.0
 			WeaverGoals.draw_row(card, Vector2(gx, y), WeaverGoals.text(goals[k]), mask & (1 << k) != 0, 26))
 	card.set_process(true)
 	var t := Timer.new()
@@ -550,6 +563,10 @@ func resume_game() -> void:
 	_overlay = null
 	hud.visible = true
 	_acc = 0.0
+	_count_id += 1
+	var id := _count_id
+	_countdown = ResumeCount.run(self, 0.1, 21, func() -> bool: return not _paused and id == _count_id,
+			OrbitHud.INK, OrbitHud.GOLD, Color("05030c"))
 
 
 func _show_end() -> void:

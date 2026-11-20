@@ -99,8 +99,8 @@ const HOME_CX := 800.0  ## play x drawn to the middle of the screen at home (the
 const HOME_LEFT := 466.0  ## play x of the shot's left edge at the earliest: the sign's tip
 const HOME_SPAN := 562.0  ## units across the shot at least: from the sign's tip to past the hut's far side
 const SHAKE := 22.0  ## design units of the strongest shake
-const RESUME_COUNT := 3  ## after Resume: 3, 2, 1 before the world moves again
-const RESUME_STEP := 0.5  ## seconds per number
+const RESUME_COUNT := ResumeCount.COUNT  ## after Resume: 3, 2, 1 before the world moves again
+const RESUME_STEP := ResumeCount.STEP  ## seconds per number
 const FALL_BEAT := 0.3  ## after a fall that costs a life, the world holds this long before he springs back
 
 var world: World
@@ -119,6 +119,10 @@ var _paused := false
 var _ended := false
 var _results_shown := false
 var _news := {}  # what record_run found new (for the panel)
+## (the recording review of 2026-11-20, third look: on film the arrival's red CONTINUE and the next world's card were on
+## screen for one second, then the panel swept them away before a thumb could reach them) once he has walked in, his
+## arrival holds this long for its CONTINUE; a tap goes on at once (skip_ending)
+const ARRIVAL_HOLD := 2.6
 var _end_wait := 0.0  # seconds of World.end_time before the panel
 ## Before the first touch the world waits (the 2017 "Ready" state): the start card shows the moves.
 var _ready_to_start := true
@@ -833,7 +837,9 @@ func _start() -> void:
 
 ## Before the first touch: TAP TO START (and, after the first run, the five moves): StartCard.
 func _make_start_card() -> StartCard:
-	return StartCard.new(Tutorial.pending(), hud_band())
+	# (the recording review of 2026-11-20: going on from a camp fire on high ground, his head sits right under the HUD
+	# band and the strip of moves covered him to the waist) a run that goes on shows only the call to action
+	return StartCard.new(Tutorial.pending() or world.continues > 0, hud_band())
 
 
 ## True while the run is being played (not waiting for the first touch, paused, counting down
@@ -1076,7 +1082,7 @@ func _on_won() -> void:
 	add_child(_arrival)
 	var door := Vector2(HomeView.DOOR_RIGHT - 40.0, HomeView.GROUND - 70.0) * 2.0  # its middle (effects units)
 	Fx.home_glow(view.fx, door + Vector2(0.0, 40.0))
-	_end_run(World.HOME_TIME)
+	_end_run(World.HOME_TIME + ARRIVAL_HOLD)
 	await get_tree().create_timer(0.45).timeout  # he lands his hop: light from the doorway
 	if is_inside_tree():
 		Fx.rescue_burst(view.fx, door)
@@ -1144,49 +1150,11 @@ func resume_game() -> void:
 		get_tree().create_timer(lead + RESUME_COUNT * RESUME_STEP).timeout.connect(_count_go.bind(_count_id))
 
 
-## One number of the resume countdown: it pops in the middle, the next one replaces it.
+## One number of the resume countdown: it pops in the middle, the next one replaces it (ResumeCount: every world's).
 func _count_pop(n: int, id: int) -> void:
 	if not is_inside_tree() or _paused or id != _count_id:
 		return
-	Audio.play_tuned(&"count", RESUME_COUNT - n)  # 3, 2, 1 climb A, C#, E
-	Haptics.select()
-	# New (UX): drawn at a size the font has cached already (64, "Tap to start") and scaled up, so
-	# no new 96 px glyph atlas is made (about 8 MB of texture)
-	# (polish round 53: the bare number stood on whatever was behind, a dark pillar or a cloud, and read weak: it sits
-	# on a dark disc in a thin gold line on a hard ink drop, the HUD's pause plate, so it reads on any ground)
-	var label := Ui.display_text(str(n), 64, Ui.WHITE, Ui.NIGHT, Ui.BRAND_LIGHT)
-	label.depth = 4.0
-	label.refresh()
-	var badge := Control.new()
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.z_index = OVERLAY_Z
-	const R := 58.0  ## the disc's radius (before the badge's scale)
-	badge.size = Vector2(R, R) * 2.0
-	badge.draw.connect(func() -> void:
-		var c := badge.size / 2
-		badge.draw_circle(c + Hud.DROP * 2.0, R, Hud.INK)
-		badge.draw_circle(c, R, Hud.INK)
-		badge.draw_circle(c, R - 4.0, Color(Hud.DARK, 0.94))
-		badge.draw_arc(c, R - 7.0, 0.0, TAU, 64, Color("ffc928"), 3.0, true))
-	badge.add_child(label)
-	add_child(badge)
-	label.size = label.get_combined_minimum_size()
-	label.position = badge.size / 2 - label.size / 2 + Vector2(0.0, 2.0)
-	badge.position = get_viewport_rect().size / 2 - badge.size / 2
-	badge.pivot_offset = badge.size / 2
-	var k := 1.6
-	badge.scale = Vector2.ONE * 0.5 * k
-	var t := badge.create_tween()
-	t.tween_property(badge, "scale", Vector2.ONE * 1.1 * k, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	t.tween_property(badge, "scale", Vector2.ONE * k, 0.08)
-	# (polish round 52: each number faded as it shrank, a see-through ghost under the next one: now the next number
-	# replaces it at once, and the last shrinks away whole and solid as the world moves)
-	if n > 1:
-		t.tween_interval(RESUME_STEP - 0.22)
-	else:
-		t.tween_interval(RESUME_STEP - 0.22 - 0.12)
-		t.tween_property(badge, "scale", Vector2.ONE * 0.3 * k, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.tween_callback(badge.queue_free)
+	ResumeCount.pop(self, n, OVERLAY_Z)
 
 
 ## GO: the world moves again (the countdown's chord).
@@ -1204,7 +1172,8 @@ func _show_results(news: Dictionary) -> void:
 	Services.ads.show_banner(true)
 	_overlay = ResultsPanel.open(self, world, news, _go_home, _play_again,
 			func() -> void: Services.share.share_run(world.bobs, world.stars()), [hud, _fliers, view.fx, view.fx_under, _tutorial, _start_card, _arrival],
-			_go_on if world.camp_world != null else Callable())
+			_go_on if world.camp_world != null else Callable(),
+			_go_next if Worlds.current + 1 < Worlds.LIST.size() else Callable())
 	_overlay.z_index = OVERLAY_Z
 	(_overlay as GamePanel).hide_when_covered([_clip, _below])  # New (UX): the world is not drawn under its picture
 	Services.push.request_permission_once()
@@ -1219,6 +1188,15 @@ func _go_on() -> void:
 	Services.analytics.log_event("level_continue", {"camp": world.camp, "continues": world.continues + 1})
 	var next := world.resumed()
 	_after_interstitial(func() -> void: Nav.go(&"game", {"world": next}))
+
+
+## Home, and on to the next world (the arrival's card, the panel's NEXT WORLD): the menu's choice moves on with him.
+func _go_next() -> void:
+	_after_interstitial(func() -> void:
+		Save.set_option(&"world", Worlds.current + 1)
+		Worlds.current += 1
+		GameArt.switch_world()
+		Nav.go(Worlds.screen()))
 
 
 func _go_home() -> void:

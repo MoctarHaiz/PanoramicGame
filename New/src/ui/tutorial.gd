@@ -37,6 +37,7 @@ const ACTIONS := {Move.JUMP: &"jump", Move.HANG: &"jump", Move.LET_GO: &"down", 
 const SPOTLIGHT := preload("res://src/ui/spotlight.gdshader")
 const SPOT_DIM := 0.6  ## (the throw lesson) the shade's least depth off him and the bandit, before the dim's 0.7
 const GOLD := Color("ffc928")
+const NOTICE_BACK := 0.35  ## seconds after a lesson before the HUD's notices show again (its card gone; none if a lesson follows)
 
 ## The hand's spots, its centre in shares of the screen, tried in turn (Tutorial._hand_spot).
 const HAND_SPOTS := [Vector2(0.7, 0.56), Vector2(0.7, 0.44), Vector2(0.84, 0.5), Vector2(0.56, 0.44), Vector2(0.84, 0.38)]
@@ -212,6 +213,7 @@ func _begin(move: int) -> void:
 	lesson = move
 	holding = true
 	_touch.clear()
+	_hold_notices(true)
 	Audio.play_sfx(&"panel_open", 1.2, 0.6)
 	Haptics.tap()
 	_hint = Control.new()
@@ -322,6 +324,18 @@ func _place() -> void:
 		_mark.position = its.position - Vector2.ONE * 12.0
 		_mark.size = its.size + Vector2.ONE * 24.0
 		_mark.pivot_offset = _mark.size / 2
+		# (the recordings' review, 2026-11-20: in world 2, the fighters high in the frame, the card stood over the
+		# mark's corner and the bandit's head) the card steps aside of the mark: to its right where it fits, else to
+		# its left if that keeps off him
+		if _mark.visible:
+			var card := Rect2(_card.position + _card.size * (1.0 - k) / 2, _card.size * k)
+			var mark := Rect2(_mark.position, _mark.size).grow(14.0)
+			if card.intersects(mark):
+				var left := mark.position.x - card.size.x
+				if mark.end.x + card.size.x <= v.x - insets.z - 20.0:
+					_card.position.x += mark.end.x - card.position.x
+				elif left >= insets.x + 20.0 and not Rect2(Vector2(left, card.position.y), card.size).intersects(his):
+					_card.position.x += left - card.position.x
 
 
 ## (the throw lesson) The bandit it is about: the nearest of those _bandit_coming saw.
@@ -385,6 +399,7 @@ func _end() -> void:
 	lesson = 0
 	_calm = 0
 	_touch.clear()
+	_hold_notices(false)
 	if is_instance_valid(_hint):
 		# (polish round 54: the whole hint faded over 0.18 s, its words and hand see-through over the world moving
 		# again: the card, the hand and Skip shrink a little together, whole and solid, and go; the shade clears.
@@ -404,6 +419,13 @@ func _end() -> void:
 		var t2 := create_tween()
 		t2.tween_interval(0.3)
 		t2.tween_callback(queue_free)
+
+
+## The HUD's notices (the camp fire's, the Great Ghost's) stand where the card does: they wait while a lesson holds.
+func _hold_notices(on: bool) -> void:
+	var hud = game.get(&"hud")
+	if hud is Hud:
+		(hud as Hud).hold_notices(on, 0.0 if on else NOTICE_BACK)
 
 
 ## The wrong gesture: the card shakes its head.
