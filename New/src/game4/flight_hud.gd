@@ -38,6 +38,8 @@ const RADIO_IN := 0.16  ## it rises in from under the screen's bottom edge
 const RADIO_OUT := 0.22  ## and sinks back out under it, solid all the while (round 46)
 const LEAVE := 0.24  ## seconds the plates take to slide off at the end
 const SCORE_PUNCH := 0.3  ## (round 88) seconds a gain's punch of the score's digits takes to settle
+const EDGE_GAP := 86.0  ## (round 103) px between two jets' arrows on the right edge (each 75 tall at its throb's peak)
+const EDGE_SLIDE := 1600.0  ## (round 103) px/s an edge arrow slides to its place as a bunch spreads or closes (no jump)
 const SCORE_KICK := 0.22  ## (round 88) the most it grows them by (so they stay inside the plate: tw < 200 px)
 
 var world: FlightWorld
@@ -70,6 +72,8 @@ var _plates := StyleBoxFlat.new()
 var _warn_box := StyleBoxFlat.new()
 var _lost_at := [-10.0, -10.0, -10.0]
 var _flash := 0.0  # a bolt's white
+var _edge_y := {}  ## (round 103) each off-screen jet's arrow's y on the right edge, eased (by its index in world.jets)
+var _edge_eased := 0.0  ## ... the clock when that last eased
 
 
 func setup(w: FlightWorld, v: FlightView) -> void:
@@ -627,13 +631,33 @@ func _draw_radio(safe: Rect2) -> void:
 ## A jet on its way, still off the screen ahead: a red arrowhead on the right edge.
 func _draw_traffic_edge(safe: Rect2) -> void:
 	var v := get_rect().size
-	for j in world.jets:
+	var marks := []  # [its y on the edge, its kind, its index]
+	for i in world.jets.size():
+		var j := world.jets[i]
 		if not j.on or j.done or not j.kind in [&"fighter", &"delta", &"cargo"]:
 			continue
 		var s := to_screen(j.at)
 		if s.x < v.x - 40.0:
 			continue
-		var y := clampf(s.y, safe.position.y + 120.0, safe.end.y - 120.0)
+		marks.append([clampf(s.y, safe.position.y + 120.0, safe.end.y - 120.0), j.kind, i])
+	var dt := clampf(_clock - _edge_eased, 0.0, 0.1)
+	_edge_eased = _clock
+	if marks.is_empty():
+		_edge_y = {}
+		return
+	var ys := []
+	marks.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for m: Array in marks:
+		ys.append(m[0])
+	ys = _spread(ys, safe.position.y + 120.0, safe.end.y - 120.0)
+	var eased := {}
+	for n in marks.size():
+		var id: int = marks[n][2]
+		eased[id] = move_toward(_edge_y[id], ys[n], EDGE_SLIDE * dt) if _edge_y.has(id) else float(ys[n])
+	_edge_y = eased
+	for n in marks.size():
+		var y: float = _edge_y[marks[n][2]]
+		var kind: StringName = marks[n][1]
 		var x := safe.end.x - 30.0
 		var throb := 1.0 + 0.15 * sin(_clock * 14.0)
 		var pts := PackedVector2Array([Vector2(x + 22, y), Vector2(x - 16, y - 26), Vector2(x - 16, y + 26)])
@@ -644,8 +668,35 @@ func _draw_traffic_edge(safe: Rect2) -> void:
 		var small := PackedVector2Array()
 		for p in pts:
 			small.append(Vector2(x, y) + (p - Vector2(x, y)) * throb)
-		draw_colored_polygon(small, RED if j.kind != &"cargo" else AMBER)
-		draw_string(Ui.font_slant, Vector2(x - 60.0, y + 14.0), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 44, RED if j.kind != &"cargo" else AMBER)
+		draw_colored_polygon(small, RED if kind != &"cargo" else AMBER)
+		draw_string(Ui.font_slant, Vector2(x - 60.0, y + 14.0), "!", HORIZONTAL_ALIGNMENT_LEFT, -1, 44, RED if kind != &"cargo" else AMBER)
+
+
+## `ys` (sorted) moved apart the least, so that each is EDGE_GAP below the one above it: a bunch too close is spread
+## about where its members were, all kept between `lo` and `hi` (two jets' edge arrows stacked, touching, their "!"
+## over each other: the polish pass, round 103).
+func _spread(ys: Array, lo: float, hi: float) -> Array:
+	var groups := []  # [first index, count, the sum of their own ys]
+	for i in ys.size():
+		groups.append([i, 1, float(ys[i])])
+		while groups.size() > 1:
+			var b: Array = groups[-1]
+			var a: Array = groups[-2]
+			if _group_top(b, lo, hi) - (_group_top(a, lo, hi) + (a[1] - 1) * EDGE_GAP) >= EDGE_GAP:
+				break
+			groups.pop_back()
+			groups[-1] = [a[0], a[1] + b[1], a[2] + b[2]]
+	var out := []
+	for g: Array in groups:
+		var top := _group_top(g, lo, hi)
+		for k in g[1]:
+			out.append(top + k * EDGE_GAP)
+	return out
+
+
+func _group_top(g: Array, lo: float, hi: float) -> float:
+	var span: float = (g[1] - 1) * EDGE_GAP
+	return clampf(g[2] / g[1] - span * 0.5, lo, maxf(lo, hi - span))
 
 
 ## On the way in: the PAPI's lights and the SINK meter, right of the middle.
