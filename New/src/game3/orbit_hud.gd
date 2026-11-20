@@ -40,6 +40,7 @@ var _chart_ancestors: PackedFloat32Array = []
 var hero_y := 0.5  ## where he is on the screen, a share of its height (the screen sets it): the moments keep off him
 var hero_at := Vector2.ZERO  ## ... and his middle, in this HUD's own units (the dive's prompt is beside him)
 var hero_hair := Vector2.ZERO  ## ... and the top of his hair (the coach's line steps aside for it too)
+var hero_feet := Vector2.ZERO  ## ... and his feet (a star-eater's dart keeps off him)
 var stage_at := Vector2.ZERO  ## where the world's origin is in this HUD's units, and its scale (the screen sets them)
 var stage_k := 1.0
 var _goals: Array = []  ## the weaver's three goals (WeaverGoals), and which are met: told the moment they are
@@ -584,6 +585,9 @@ func _draw_dial(dc: Vector2) -> void:
 				draw_line(at - d, at + d, OrbitView.DANGER, 6.0, true)
 
 
+const DART_CLEAR := 120.0  ## a star-eater's edge dart keeps this far (HUD units) from his body (feet to hair)
+
+
 ## Each star-eater near him but out of the frame: a red arrowhead in a hot glow at the frame's edge, pointing at it
 ## (the judges: "it sits half off-screen ... the threat can't be read at a glance").
 ## (the polish pass, round 10: one whose body already hung into the frame got an arrow too, over its own body; and a
@@ -610,6 +614,12 @@ func _draw_beasts_away(safe: Rect2) -> void:
 		if _banner_rect.has_area() and _banner_rect.grow(40.0).has_point(at):
 			at.y = _banner_rect.position.y - 64.0  # (the polish pass, round 30: over a goal's banner, clear of it)
 		var dir := d.normalized()
+		# (the polish pass, round 102: a star-eater just over the frame, he high in it: its dart and glow sat on his
+		# head. It slides along its edge off him, pointing at the beast from there)
+		var slid := _off_him(at, inner, absf(d.x) * inner.size.y > absf(d.y) * inner.size.x, q)
+		if slid != at:
+			at = slid
+			dir = (q - at).normalized()
 		var side := dir.orthogonal()
 		var near := 1.0 - clampf((far - 500.0) / 800.0, 0.0, 1.0)
 		var pulse := 1.0 + (0.18 if b.pounce else 0.08) * sin(_clock * (14.0 if b.pounce else 6.0))
@@ -629,6 +639,31 @@ func _draw_beasts_away(safe: Rect2) -> void:
 		draw_colored_polygon(PackedVector2Array([tip + dir * 9.0, at - dir * 27.0 * pulse + side * 30.0 * pulse,
 				at - dir * 12.0 * pulse, at - dir * 27.0 * pulse - side * 30.0 * pulse]), Color(INK, 0.9))
 		draw_colored_polygon(dart, Color(OrbitView.DANGER, 0.6 + 0.4 * near))
+
+
+## `at` slid along the frame's edge it sits on (`on_side`: the left or right edge) until it is DART_CLEAR from his body
+## (feet to hair), the way that moves it least (toward `q`, the beast, on a tie); `at` if he is clear of it already.
+func _off_him(at: Vector2, inner: Rect2, on_side: bool, q: Vector2) -> Vector2:
+	if _gap_to_him(at) >= DART_CLEAR:
+		return at
+	var along := Vector2.DOWN if on_side else Vector2.RIGHT
+	var c := Geometry2D.get_closest_point_to_segment(at, hero_feet, hero_hair)
+	var first := signf((at - c).dot(along))
+	if first == 0.0:
+		first = signf((q - at).dot(along))
+	for way in [first, -first]:
+		var p := at
+		for i in 60:
+			p += along * way * 8.0
+			if not inner.grow(1.0).has_point(p):
+				break
+			if _gap_to_him(p) >= DART_CLEAR:
+				return p
+	return at
+
+
+func _gap_to_him(p: Vector2) -> float:
+	return p.distance_to(Geometry2D.get_closest_point_to_segment(p, hero_feet, hero_hair))
 
 
 ## How much of the screen's foot the goal's banner holds now, his gap over it included (0 with none): the camera

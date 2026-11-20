@@ -206,6 +206,7 @@ func _place_camera(delta: float) -> void:
 	hud.hero_y = (_stage.position.y + (feet.y + w.up.y * 60.0) * k) / v.y
 	hud.hero_at = _stage.position + (feet + w.up * 60.0) * k
 	hud.hero_hair = _stage.position + hair * k
+	hud.hero_feet = _stage.position + feet * k
 	hud.stage_at = _stage.position
 	hud.stage_k = k
 	view.keep_clear = hud.dial_rect
