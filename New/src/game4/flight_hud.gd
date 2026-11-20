@@ -346,7 +346,8 @@ func _draw() -> void:
 	_draw_route(safe)
 	_draw_score(safe)
 	draw_set_transform(Vector2(-out * (safe.position.x + FUEL_R * 2.0 + 60.0), 0.0), 0.0, Vector2.ONE)
-	_draw_radar(Vector2(safe.position.x + FUEL_R + 12.0, safe.position.y + TOP + FUEL_R * 2.0 + RADAR_R + 52.0))
+	# (the recordings' fourth pass: wider than the gauge over it, on a tablet its bezel touched the screen's left edge)
+	_draw_radar(Vector2(maxf(safe.position.x + FUEL_R + 12.0, RADAR_R + 21.0), safe.position.y + TOP + FUEL_R * 2.0 + RADAR_R + 52.0))
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	_draw_radio(safe)
 	if _leave_at >= 0.0:

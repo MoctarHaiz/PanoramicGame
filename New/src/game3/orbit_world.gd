@@ -717,10 +717,14 @@ func beast_at(b: Beast) -> Vector2:
 
 
 ## 0..1: how far along the way to the Sun Gate he has come.
+## (The recordings' fourth pass: flying past the gate without landing on it, the dial read "100%" for the rest of
+## the night, and a night lost there said "100% of the way to the Sun Gate": the whole way only once he stands on it.)
 func progress() -> float:
+	if state == State.WON:
+		return 1.0
 	var x0 := stones[start_stone].at.x
 	var x1 := stones[gate].at.x
-	return clampf((max_x - x0) / maxf(x1 - x0, 1.0), 0.0, 1.0)
+	return clampf((max_x - x0) / maxf(x1 - x0, 1.0), 0.0, 0.99)
 
 
 func stars() -> int:

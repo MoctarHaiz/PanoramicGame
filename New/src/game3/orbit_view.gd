@@ -327,8 +327,14 @@ func _draw_lit() -> void:
 		var flash := clampf(1.0 - age / 0.5, 0.0, 1.0)
 		if flash <= 0.0:
 			continue  # (a lasting fill read as a grey veil over the sky: only the flash of its closing)
+		# (the recordings' fourth pass: the whole inside flashed one flat tone, a grey sheet cut to the loop's shape
+		# over the stars for four pictures: now the thread round it flares, and the inside only a breath of it)
 		for p: PackedVector2Array in L[0]:
-			c.draw_colored_polygon(p, Color(0.55, 0.4, 0.14) * flash * flash)
+			c.draw_colored_polygon(p, Color(0.55, 0.4, 0.14) * (0.36 * flash * flash))
+			var rim := p.duplicate()
+			rim.append(p[0])
+			c.draw_polyline(rim, Color(0.6, 0.44, 0.16) * (0.55 * flash), 54.0, true)
+			c.draw_polyline(rim, Color(0.62, 0.5, 0.26) * flash, 20.0, true)
 
 
 # --- the star-eaters' auras ------------------------------------------------------------------------------------------

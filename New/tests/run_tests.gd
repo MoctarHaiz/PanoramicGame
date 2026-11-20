@@ -1495,13 +1495,15 @@ func _gp_star_weave() -> void:
 	var bot := OrbitBot.new(1)
 	w.start()
 	var ticks := 0
+	var before := 0.0  # the most of the way he had come before the gate (never the whole of it: flying past is not arriving)
 	while w.state == OrbitWorld.State.RUNNING and ticks < 60 * 200:
+		before = maxf(before, w.progress())
 		bot.act(w)
 		w.step()
 		ticks += 1
-	_check(w.state == OrbitWorld.State.WON and w.woven.size() >= 4 and w.stars() == 3,
-			"world 3: the bot weaves four loops and reaches the Sun Gate, three stars (%s, %d loops, %d stars, %.1f s)" % [
-			OrbitWorld.State.keys()[w.state], w.woven.size(), w.stars(), w.time])
+	_check(w.state == OrbitWorld.State.WON and w.woven.size() >= 4 and w.stars() == 3 and before < 1.0 and w.progress() == 1.0,
+			"world 3: the bot weaves four loops and reaches the Sun Gate, three stars, the whole way only on the gate (%s, %d loops, %d stars, %.1f s, %.2f before)" % [
+			OrbitWorld.State.keys()[w.state], w.woven.size(), w.stars(), w.time, before])
 	# the weaver's rank: the bot's run meets rank 1's three goals, and a later round asks for more
 	var first := WeaverGoals.set_for(0)
 	var later := WeaverGoals.set_for(WeaverGoals.SETS.size())

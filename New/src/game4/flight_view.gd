@@ -43,6 +43,12 @@ const WALL := Color("e6dcc6")
 const WALL_SHADE := Color("b5aa98")
 const HAZE := Color("c6cfdc")
 const ASPHALT := Color("4a4a52")
+const FLANK_SHADE := 520.0  ## units under the land's top by which it is half way to its deep tone
+const FLANK_ROWS: Array[float] = [95.0, 215.0, 355.0, 515.0, 695.0, 895.0, 1115.0]  ## its ground cover: rows this deep
+const FLANK_CELL := 200.0  ## ... one thing (or none) each so many units along, wider with the rows
+const ROCK_FACE: PackedVector2Array = [Vector2(-24, 2), Vector2(-20, -14), Vector2(-8, -27), Vector2(10, -29), Vector2(24, -13),
+		Vector2(21, 2), Vector2(-24, 2)]  ## a block of limestone, its foot at 0
+const ROCK_SIDE: PackedVector2Array = [Vector2(10, -29), Vector2(24, -13), Vector2(21, 2), Vector2(6, 2), Vector2(2, -12)]
 const PARKED_CUT := 392.0  ## the fighter's art px before its afterburner (parked: engine cold)
 const PARKED_GROUND := 166.0  ## ... its wheels' feet (its drop tank's foot at 142)
 const PARKED_GEAR: Array[Vector3] = [Vector3(96, 108, 9), Vector3(282, 139, 11), Vector3(318, 134, 11)]
@@ -547,19 +553,38 @@ func _draw_land() -> void:
 		x += step
 	if top.size() < 2:
 		return
-	# the slab: per point a colour by height (savanna low, rock high), darker down
+	# the slab: per point a colour by height (savanna low, rock high), darker down. (The recordings' fourth pass: its
+	# shade ran from the top to far under the frame, so what showed of a tall hill was one flat tone: now half of it
+	# within FLANK_SHADE of the top, the rest below, whatever the frame.)
 	var bottom := seen.end.y + 800.0
 	var pts := PackedVector2Array()
 	var cols := PackedColorArray()
-	for p in top:
+	var low := PackedVector2Array()
+	var low_cols := PackedColorArray()
+	for i in top.size():
+		var p := top[i]
 		var hi := clampf((-p.y - 250.0) / 700.0, 0.0, 1.0)
+		# one light, from the left: a slope that climbs toward the right faces it, one that falls away is in shade
+		var lit := clampf((top[maxi(i - 1, 0)].y - top[mini(i + 1, top.size() - 1)].y) / (2.0 * step) * 1.6, -1.0, 1.0)
+		var tone := MEADOW.lerp(ROCK, hi)
+		tone = tone.lightened(0.1 * lit) if lit > 0.0 else tone.darkened(-0.13 * lit)
 		pts.append(p)
-		cols.append(MEADOW.lerp(ROCK, hi))
+		cols.append(tone)
+		# (down its flank the land is lower: meadow again under a rocky top, on its way to the deep tone)
+		var hi2 := clampf((-p.y - FLANK_SHADE - 250.0) / 700.0, 0.0, 1.0)
+		var tone2 := MEADOW.lerp(ROCK, hi2)
+		tone2 = tone2.lightened(0.1 * lit) if lit > 0.0 else tone2.darkened(-0.13 * lit)
+		low.append(p + Vector2(0, FLANK_SHADE))
+		low_cols.append(tone2.lerp(SOIL.lerp(ROCK_DEEP, hi2), 0.4))
+	var deep := low.duplicate()
+	var deep_cols := low_cols.duplicate()
 	for k in range(top.size() - 1, -1, -1):
 		var p := top[k]
-		var hi := clampf((-p.y - 250.0) / 700.0, 0.0, 1.0)
-		pts.append(Vector2(p.x, maxf(bottom, p.y + 400.0)))
-		cols.append(SOIL.lerp(ROCK_DEEP, hi))
+		pts.append(low[k])
+		cols.append(low_cols[k])
+		deep.append(Vector2(p.x, maxf(bottom, p.y + FLANK_SHADE + 400.0)))
+		deep_cols.append(SOIL.lerp(ROCK_DEEP, clampf((-p.y - FLANK_SHADE - 650.0) / 700.0, 0.0, 1.0)))
+	ci.draw_polygon(deep, deep_cols)
 	ci.draw_polygon(pts, cols)
 	# strata: soft darker lines under the top
 	for depth: float in [70.0, 170.0, 300.0]:
@@ -567,6 +592,7 @@ func _draw_land() -> void:
 		for p in top:
 			line.append(p + Vector2(0, depth + 16.0 * sin(p.x / 400.0 + depth)))
 		ci.draw_polyline(line, Color(0.25, 0.12, 0.05, 0.16), 6.0)
+	_dress_flank(ci, view_rect.position.x - 400.0, view_rect.end.x + 400.0)
 	# the grass band and bushes along the top
 	var band := PackedVector2Array()
 	for p in top:
@@ -619,6 +645,76 @@ func _draw_land() -> void:
 		_smoke_column(ci, world.wreck + Vector2(40.0, -30.0), 1.0, (world.time - world.wreck_time) / WRECK_SMOKE_RISE)
 		if world.time - world.wreck_time < 6.0:
 			_flames(ci, world.wreck + Vector2(60.0, -20.0), 1.4)
+
+
+## The land's flank dressed as the hills behind it are (the recordings' fourth pass: a tall hill's flank was one flat
+## khaki tone, a third of the screen, and on a tablet an airfield's foreground the same): row after row under its top,
+## bigger toward him, clumps of maquis on their shadows, patches of dry grass with its tufts, poppies and mustard in
+## greener grass, pale limestone; under an airfield, mown grass: clover, daisies, short tufts. Ground cover only,
+## nothing with a size of its own: the land's things stand on its inked top.
+func _dress_flank(ci: CanvasItem, x0: float, x1: float) -> void:
+	var foot := view_rect.end.y + 30.0
+	for r in FLANK_ROWS.size():
+		var depth: float = FLANK_ROWS[r]
+		var s := 1.0 + 0.16 * r
+		var cell := FLANK_CELL * s
+		var shift := r * 97.0
+		var c := floorf((x0 + shift) / cell)
+		var any := false
+		while c * cell - shift <= x1:
+			var h := fposmod(c * 0.4137 + r * 0.53, 1.0)
+			var h2 := fposmod(c * 0.7321 + r * 0.29, 1.0)
+			var x := (c + 0.15 + 0.7 * h2) * cell - shift
+			c += 1.0
+			var at := Vector2(x, world.ground_y(x) + depth + 36.0 * (h2 - 0.5) * s)
+			if at.y - 60.0 * s > foot:
+				continue
+			any = true
+			if world.airport_at(x) >= 0:  # mown grass: clover with its daisies, short tufts
+				if h < 0.6:
+					_dot(ci, at, 78.0 * s, Color("5c7a36", 0.55), 0.3)
+					for q in 5:
+						var dp := at + Vector2(-52.0 + q * 26.0 + 8.0 * sin(x + q * 2.3), -9.0 + 20.0 * fposmod(q * 0.41 + h2, 1.0)) * s
+						_dot(ci, dp, 4.5 * s, Color("f4f0dc"))
+				for q in 5:
+					var tp := at + Vector2(-92.0 + 44.0 * q + 16.0 * sin(x * 1.3 + q * 1.9), 22.0 + 16.0 * cos(x + q * 2.1)) * s
+					ci.draw_line(tp, tp + Vector2(-4.0, -11.0) * s, Color("4c6a2c", 0.9), 2.6 * s)
+					ci.draw_line(tp + Vector2(5.0, 0.0) * s, tp + Vector2(8.0, -9.0) * s, Color("b7ca78", 0.9), 2.6 * s)
+				continue
+			if h < 0.3:  # a clump of maquis on its shadow, its top lit
+				_dot(ci, at + Vector2(6.0, 8.0) * s, 40.0 * s, Color(0.16, 0.2, 0.08, 0.32), 0.34)
+				_dot(ci, at + Vector2(-15.0, -9.0) * s, 21.0 * s, Color("4f6a32"))
+				_dot(ci, at + Vector2(13.0, -12.0) * s, 25.0 * s, Color("4f6a32"))
+				_dot(ci, at + Vector2(1.0, -24.0) * s, 19.0 * s, Color("6a8640"))
+			elif h < 0.48:  # dry grass, its tufts
+				_dot(ci, at, 170.0 * s, Color("c4b06c", 0.42), 0.16)
+				for q in 4:
+					var tp := at + Vector2(-90.0 + 58.0 * q + 20.0 * sin(x + q * 1.7), 6.0 * cos(x + q)) * s
+					ci.draw_line(tp, tp + Vector2(-5.0, -15.0) * s, Color("8d7c3d", 0.85), 3.0 * s)
+					ci.draw_line(tp + Vector2(6.0, 0.0) * s, tp + Vector2(10.0, -12.0) * s, Color("8d7c3d", 0.85), 3.0 * s)
+			elif h < 0.64:  # spring flowers in greener grass
+				_dot(ci, at, 130.0 * s, Color(GRASS, 0.6), 0.2)
+				var col := Color("c8402a") if h < 0.56 else Color("e3c23e")
+				for q in 6:
+					var fp := at + Vector2(-80.0 + q * 32.0 + 9.0 * sin(x + q * 2.0), -10.0 + 22.0 * fposmod(q * 0.37 + h2, 1.0)) * s
+					_dot(ci, fp, 5.0 * s, col)
+			elif h < 0.76:  # limestone breaking through
+				_dot(ci, at + Vector2(4.0, 6.0) * s, 44.0 * s, Color(0.2, 0.17, 0.12, 0.36), 0.3)
+				_rock(ci, at + Vector2(24.0, 2.0) * s, 0.62 * s, h2 > 0.5)
+				_rock(ci, at + Vector2(-8.0, 0.0) * s, s, h2 < 0.5)
+			elif h > 0.88:  # a darker stretch of scrub
+				_dot(ci, at, 190.0 * s, Color("5d7a3c", 0.4), 0.15)
+		if not any:
+			break
+
+
+## A block of limestone, its foot at `at`: a pale top, its right side in shade, a thin line of ink round it.
+func _rock(ci: CanvasItem, at: Vector2, k: float, flip: bool) -> void:
+	ci.draw_set_transform(at, 0.0, Vector2(-k if flip else k, k))
+	ci.draw_colored_polygon(ROCK_FACE, WALL_SHADE if flip else WALL)
+	ci.draw_colored_polygon(ROCK_SIDE, WALL if flip else WALL_SHADE)
+	ci.draw_polyline(ROCK_FACE, Color(INK, 0.6), 2.5, true)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 ## A villager below: standing, or (aiming, just fired) its weapon up at him, facing him; a kick back as it fires;

@@ -308,12 +308,12 @@ func _draw() -> void:
 	# a star lost: the screen's edges pulse red
 	var hit := clampf(1.0 - (_clock - _hit_at) / 0.6, 0.0, 1.0)
 	if hit > 0.0:
-		_edges(Color(Color("ff2a3a"), 0.55 * hit), 140.0)
+		_edges(Color(Color("ff2a3a"), 0.62 * hit))
 	# a star-eater about to pounce on his stone: the edges throb hot orange, a beat before it strikes
 	elif world.state == OrbitWorld.State.RUNNING and not world.in_air():
 		for b in world.beasts:
 			if b.alive and b.pounce and b.stone == world.stone:
-				_edges(Color(OrbitView.HEAT, 0.3 + 0.2 * sin(_clock * 16.0)), 110.0)
+				_edges(Color(OrbitView.HEAT, 0.36 + 0.22 * sin(_clock * 16.0)))
 				break
 	_draw_beasts_away(safe)
 	# a goal met: its own banner at the bottom, one at a time (not a third line of the moments, clear of them).
@@ -751,15 +751,11 @@ func _coach_line() -> String:
 	return "W3_COACH_4" if w.stars() < w.ancestors.size() else ""
 
 
-## A red frame fading inward `deep` px from the screen's edges.
-func _edges(col: Color, deep: float) -> void:
-	var r := get_rect()
-	var o := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
-	var i := [o[0] + Vector2(deep, deep), o[1] + Vector2(-deep, deep), o[2] - Vector2(deep, deep), o[3] + Vector2(deep, -deep)]
-	var clear := Color(col, 0.0)
-	for k in 4:
-		var n := (k + 1) % 4
-		draw_polygon(PackedVector2Array([o[k], o[n], i[n], i[k]]), PackedColorArray([col, col, clear, clear]))
+## The screen's edges glowing in `col`, clear over the play. (The recordings' fourth pass: four bands fading straight
+## inward, mitred, read as a ruled frame with a crease at each corner: now Savanna's soft glow of a blow, round the
+## picture's corners.)
+func _edges(col: Color) -> void:
+	draw_texture_rect(Fx.edge_texture(), Rect2(Vector2.ZERO, size), false, col)
 
 
 static func _bead_tone(k: int) -> Color:

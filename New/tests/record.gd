@@ -521,8 +521,12 @@ func _wait_for(done: Callable, seconds: float) -> void:
 
 
 func _process(delta: float) -> void:
+	# (the fourth pass: forced here, in the middle of the frame, the picture had this frame's shader values on the last
+	# frame's sprites, whose redraws wait for the end of the frame: at each change of drawing the hero or a bandit came
+	# out as a flat ink shape, or cut away, for one picture. A flaw of the film, with the Mac's screen asleep, never of
+	# the game) forced once the frame's redraws are done
 	if not DisplayServer.window_can_draw():
-		RenderingServer.force_draw(false)
+		_force_draw.call_deferred()
 	# (the frames a second, each second, and every long frame: a hitch is a flaw too)
 	_frames += 1
 	if delta > 0.05 and _on:
@@ -532,6 +536,10 @@ func _process(delta: float) -> void:
 		_rates.append(_frames)
 		_frames = 0
 		_sec = sec
+
+
+func _force_draw() -> void:
+	RenderingServer.force_draw(false)
 
 
 ## After each drawn frame: the picture, saved on another thread.
