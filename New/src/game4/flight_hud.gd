@@ -39,8 +39,9 @@ const RADIO_OUT := 0.22  ## and sinks back out under it, solid all the while (ro
 const LEAVE := 0.24  ## seconds the plates take to slide off at the end
 const SCORE_PUNCH := 0.3  ## (round 88) seconds a gain's punch of the score's digits takes to settle
 const EDGE_GAP := 86.0  ## (round 103) px between two jets' arrows on the right edge (each 75 tall at its throb's peak)
-const BANG_SIZE := 50  ## (round 104) the edge arrows' "!" font size (was 44, bare: now inked)
+const BANG_SIZE := 50  ## (round 104) the edge warnings' "!" font size (was 44)
 const EDGE_SLIDE := 1600.0  ## (round 103) px/s an edge arrow slides to its place as a bunch spreads or closes (no jump)
+const EDGE_PLATE := Vector2(116.0, 70.0)  ## (round 110) an edge warning's plate: its "!" and arrowhead on it
 const SCORE_KICK := 0.22  ## (round 88) the most it grows them by (so they stay inside the plate: tw < 200 px)
 
 var world: FlightWorld
@@ -70,6 +71,7 @@ var _tally_eased := 0.0  ## ... the clock when that last eased
 var _tally_back := -1.0  ## ... how far back over him it rides (level units; -1 a new run, -2 under his belly)
 var _tally_slid := 0.0  ## ... the clock when that last slid
 var _plates := StyleBoxFlat.new()
+var _edge_plates: Array[StyleBoxFlat] = []  ## (round 110) an edge warning's plate: a fighter's (red rim), the cargo's (amber)
 var _warn_box := StyleBoxFlat.new()
 var _lost_at := [-10.0, -10.0, -10.0]
 var _flash := 0.0  # a bolt's white
@@ -88,6 +90,11 @@ func setup(w: FlightWorld, v: FlightView) -> void:
 	_plates.border_color = Color(BEZEL, 0.9)
 	_plates.set_border_width_all(3)
 	_plates.anti_aliasing = true
+	for rim in [RED, AMBER]:
+		var st := _plates.duplicate() as StyleBoxFlat
+		st.border_color = rim
+		st.set_border_width_all(4)
+		_edge_plates.append(st)
 	_warn_box.set_corner_radius_all(14)
 	_warn_box.set_border_width_all(4)
 	_warn_box.border_color = INK
@@ -629,7 +636,8 @@ func _draw_radio(safe: Rect2) -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-## A jet on its way, still off the screen ahead: a red arrowhead on the right edge.
+## A jet on its way, still off the screen ahead: on the right edge, at its height, a plate of the HUD with its "!" and
+## an arrowhead, in red (a fighter) or amber (the cargo).
 func _draw_traffic_edge(safe: Rect2) -> void:
 	var v := get_rect().size
 	var marks := []  # [its y on the edge, its kind, its index]
@@ -656,25 +664,26 @@ func _draw_traffic_edge(safe: Rect2) -> void:
 		var id: int = marks[n][2]
 		eased[id] = move_toward(_edge_y[id], ys[n], EDGE_SLIDE * dt) if _edge_y.has(id) else float(ys[n])
 	_edge_y = eased
+	var bang_w := Ui.font_slant.get_string_size("!", HORIZONTAL_ALIGNMENT_LEFT, -1, BANG_SIZE).x
 	for n in marks.size():
 		var y: float = _edge_y[marks[n][2]]
-		var kind: StringName = marks[n][1]
+		var cargo: bool = marks[n][1] == &"cargo"
+		var colour := AMBER if cargo else RED
 		var x := safe.end.x - 30.0
-		var throb := 1.0 + 0.15 * sin(_clock * 14.0)
-		var pts := PackedVector2Array([Vector2(x + 22, y), Vector2(x - 16, y - 26), Vector2(x - 16, y + 26)])
-		var big := PackedVector2Array()
+		# (the polish pass, round 110: an inked red arrowhead and "!" laid bare on the landscape, "The red arrowheads
+		# and "!" marks sit on red village roofs and look a lot like the red smiley fighter gems nearby", and "Each
+		# warning is also stuck at the very edge, separate from the "!"": now the two on one plate of the HUD, as
+		# its other plates, its rim in the warning's colour; the arrowhead still throbs on it)
+		var plate := Rect2(x + 30.0 - EDGE_PLATE.x, y - EDGE_PLATE.y / 2.0, EDGE_PLATE.x, EDGE_PLATE.y)
+		draw_style_box(_edge_plates[int(cargo)], plate)
+		var throb := 1.0 + 0.12 * sin(_clock * 14.0)
+		var pts := PackedVector2Array([Vector2(x + 18, y), Vector2(x - 12, y - 21), Vector2(x - 12, y + 21)])
+		var arrow := PackedVector2Array()
 		for p in pts:
-			big.append(Vector2(x, y) + (p - Vector2(x, y)) * throb * 1.25)
-		draw_colored_polygon(big, INK)
-		var small := PackedVector2Array()
-		for p in pts:
-			small.append(Vector2(x, y) + (p - Vector2(x, y)) * throb)
-		draw_colored_polygon(small, RED if kind != &"cargo" else AMBER)
-		# its "!" inked as the arrow is (round 104, the round 103 judge: "the "!" marks are tiny and thin, with weak
-		# contrast, especially the amber one on the light green slope": a bare coloured stroke on the hills)
-		var bang := Vector2(x - 62.0, y + 17.0)
-		draw_string_outline(Ui.font_slant, bang, "!", HORIZONTAL_ALIGNMENT_LEFT, -1, BANG_SIZE, 10, INK)
-		draw_string(Ui.font_slant, bang, "!", HORIZONTAL_ALIGNMENT_LEFT, -1, BANG_SIZE, RED if kind != &"cargo" else AMBER)
+			arrow.append(Vector2(x, y) + (p - Vector2(x, y)) * throb)
+		draw_colored_polygon(arrow, colour)
+		var bang := Vector2((plate.position.x + x - 12.0) / 2.0 - bang_w / 2.0, y + 18.0)
+		draw_string(Ui.font_slant, bang, "!", HORIZONTAL_ALIGNMENT_LEFT, -1, BANG_SIZE, colour)
 
 
 ## `ys` (sorted) moved apart the least, so that each is EDGE_GAP below the one above it: a bunch too close is spread
