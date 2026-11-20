@@ -475,10 +475,15 @@ func _draw_front() -> void:
 			var fs := int(84.0 * (1.0 + 0.35 * exp(-k * 9.0)))
 			var tw := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 			var at := mid + Vector2(-tw * 0.5 + 26.0, 28.0 - 60.0 * k)
+			# (kept on the screen, inside the phone's safe area and over the hint's plate: as the camera panned, the count
+			# of a loop whose middle was near the edge ran off it)
+			var xf := c.get_global_transform_with_canvas()
+			var room := _label_room(xf)
+			at.x = clampf(at.x, room.position.x + 106.0, maxf(room.position.x + 106.0, room.end.x - tw - 48.0))
+			at.y = clampf(at.y, room.position.y + fs * 0.85 + 12.0, room.end.y - 110.0 / xf.get_scale().y)
 			# (polish round 38: a loop woven high in the frame burst its "+4" onto the HUD's "Woven! +28", a teal 4 between
 			# the words: the count steps under the HUD's lines, or over them when the loop's middle is above them)
 			if keep_off.has_area():
-				var xf := c.get_global_transform_with_canvas()
 				var on := xf * Rect2(at + Vector2(-58.0, -fs * 0.85), Vector2(tw + 58.0, fs * 1.07))
 				var off := keep_off.grow(18.0)
 				if on.intersects(off):
@@ -612,8 +617,10 @@ func _draw_promise(c: CanvasItem) -> void:
 	var mw := f.get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var mid := pts[pts.size() - 1] + out * 92.0
 	var xf := c.get_global_transform_with_canvas()
-	var view := xf.affine_inverse() * get_viewport_rect()
-	mid.x = clampf(mid.x, view.position.x + (ww + mw) * 0.5 + 30.0, view.end.x - (ww + mw) * 0.5 - 30.0)
+	# (inside the phone's safe area: at the left edge the word sat under the camera island)
+	var view := _label_room(xf)
+	var half := (ww + mw) * 0.5 + 30.0
+	mid.x = clampf(mid.x, view.position.x + half, view.end.x - half)
 	# (below the HUD's dial and score: the top 200 units of the screen)
 	var under_hud := (xf.affine_inverse() * Vector2(0.0, 200.0)).y + fs * 0.75
 	mid.y = clampf(mid.y, maxf(view.position.y + 170.0, under_hud), view.end.y - 130.0)
@@ -627,6 +634,13 @@ func _draw_promise(c: CanvasItem) -> void:
 	if more != "":
 		c.draw_string_outline(f, at + Vector2(ww, 0), more, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 18, NIGHT_INK)
 		c.draw_string(f, at + Vector2(ww, 0), more, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, PICKUP)
+
+
+## Where a label drawn in the world may sit, in the world's units: the screen inside the phone's safe area (xf: from
+## the world to the screen).
+func _label_room(xf: Transform2D) -> Rect2:
+	var ins := Device.insets() / xf.get_scale().x
+	return (xf.affine_inverse() * get_viewport_rect()).grow_individual(-ins.x, -ins.y, -ins.z, -ins.w)
 
 
 func _draw_ancestor(c: CanvasItem, at: Vector2, awake: bool, age: float) -> void:
