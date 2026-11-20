@@ -586,6 +586,12 @@ func _draw_dial(dc: Vector2) -> void:
 
 
 const DART_CLEAR := 120.0  ## a star-eater's edge dart keeps this far (HUD units) from his body (feet to hair)
+const DART_RING := 50.0  ## (round 105) over a stone, its ringed disc's own radius more: the disc keeps off his raised hand
+const DART_STICK := 160.0  ## (round 105) the side a dart last slid to keeps it unless the other is this much nearer
+const DART_SLIDE := 1400.0  ## (round 105) HUD units a second a dart slides to its new place (no jump)
+var _dart_way := {}  ## (round 105) each star-eater's dart (by its index): the way it last slid off him along its edge
+var _dart_at := {}  ## ... and where it was drawn, eased
+var _dart_eased := 0.0  ## ... the clock when that last eased
 
 
 ## Each star-eater near him but out of the frame: a red arrowhead in a hot glow at the frame's edge, pointing at it
@@ -596,7 +602,12 @@ func _draw_beasts_away(safe: Rect2) -> void:
 	var inner := safe.grow_individual(-40.0, -120.0, -40.0, -50.0)
 	var mid := inner.get_center()
 	var frame := get_rect().grow(-30.0)
-	for b in world.beasts:
+	var dt := clampf(_clock - _dart_eased, 0.0, 0.1)
+	_dart_eased = _clock
+	var ways := {}
+	var shown := {}
+	for i in world.beasts.size():
+		var b := world.beasts[i]
 		if not b.alive:
 			continue
 		var p := world.beast_at(b)
@@ -613,13 +624,15 @@ func _draw_beasts_away(safe: Rect2) -> void:
 			continue  # (under the tip's plate: tucked half under its end, or set beside it pointing into it, it misread)
 		if _banner_rect.has_area() and _banner_rect.grow(40.0).has_point(at):
 			at.y = _banner_rect.position.y - 64.0  # (the polish pass, round 30: over a goal's banner, clear of it)
-		var dir := d.normalized()
 		# (the polish pass, round 102: a star-eater just over the frame, he high in it: its dart and glow sat on his
-		# head. It slides along its edge off him, pointing at the beast from there)
-		var slid := _off_him(at, inner, absf(d.x) * inner.size.y > absf(d.y) * inner.size.x, q)
-		if slid != at:
-			at = slid
-			dir = (q - at).normalized()
+		# head. It slides along its edge off him, pointing at the beast from there. Round 105: as he passed under it,
+		# it jumped from one side of his head to the other and back from frame to frame, its ringed disc blinking on
+		# and off: it keeps the side it slid to, and slides to a new place, never jumps)
+		var slid := _off_him(at, inner, absf(d.x) * inner.size.y > absf(d.y) * inner.size.x, q, _dart_way.get(i, 0.0))
+		ways[i] = slid[1]
+		at = _dart_at[i].move_toward(slid[0], DART_SLIDE * dt) if _dart_at.has(i) else slid[0]
+		shown[i] = at
+		var dir := (q - at).normalized()
 		var side := dir.orthogonal()
 		var near := 1.0 - clampf((far - 500.0) / 800.0, 0.0, 1.0)
 		var pulse := 1.0 + (0.18 if b.pounce else 0.08) * sin(_clock * (14.0 if b.pounce else 6.0))
@@ -639,27 +652,42 @@ func _draw_beasts_away(safe: Rect2) -> void:
 		draw_colored_polygon(PackedVector2Array([tip + dir * 9.0, at - dir * 27.0 * pulse + side * 30.0 * pulse,
 				at - dir * 12.0 * pulse, at - dir * 27.0 * pulse - side * 30.0 * pulse]), Color(INK, 0.9))
 		draw_colored_polygon(dart, Color(OrbitView.DANGER, 0.6 + 0.4 * near))
+	_dart_way = ways
+	_dart_at = shown
 
 
-## `at` slid along the frame's edge it sits on (`on_side`: the left or right edge) until it is DART_CLEAR from his body
-## (feet to hair), the way that moves it least (toward `q`, the beast, on a tie); `at` if he is clear of it already.
-func _off_him(at: Vector2, inner: Rect2, on_side: bool, q: Vector2) -> Vector2:
-	if _gap_to_him(at) >= DART_CLEAR:
-		return at
+## [`at` slid along the frame's edge it sits on (`on_side`: the left or right edge) until it is clear of him
+## (_clear_of_him), the way it slides] : the way that moves it least, `keep` (the way it slid last) unless the other
+## is DART_STICK nearer, toward `q` (the beast) on a tie; [`at`, `keep`] if he is clear of it already (or no way is).
+func _off_him(at: Vector2, inner: Rect2, on_side: bool, q: Vector2, keep: float) -> Array:
+	if _clear_of_him(at):
+		return [at, keep]
 	var along := Vector2.DOWN if on_side else Vector2.RIGHT
-	var c := Geometry2D.get_closest_point_to_segment(at, hero_feet, hero_hair)
-	var first := signf((at - c).dot(along))
-	if first == 0.0:
-		first = signf((q - at).dot(along))
-	for way in [first, -first]:
+	var toward := signf((q - at).dot(along))
+	var best := [at, keep]
+	var best_cost := INF
+	for way in [1.0, -1.0]:
 		var p := at
+		var clear := false
 		for i in 60:
 			p += along * way * 8.0
 			if not inner.grow(1.0).has_point(p):
 				break
-			if _gap_to_him(p) >= DART_CLEAR:
-				return p
-	return at
+			if _clear_of_him(p):
+				clear = true
+				break
+		if not clear:
+			continue
+		var cost := at.distance_to(p) - (DART_STICK if way == keep else 0.0) - (0.5 if way == toward else 0.0)
+		if cost < best_cost:
+			best = [p, way]
+			best_cost = cost
+	return best
+
+
+## Whether a dart at `p` is DART_CLEAR from his body, its ringed disc's DART_RING more over a stone.
+func _clear_of_him(p: Vector2) -> bool:
+	return _gap_to_him(p) >= DART_CLEAR + DART_RING * _on_stone(p)
 
 
 func _gap_to_him(p: Vector2) -> float:
