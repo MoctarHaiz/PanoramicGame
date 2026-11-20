@@ -42,6 +42,7 @@ const MOON := Color(0.86, 0.92, 1.0)  ## a stone's light (gold is the path's and
 const BRONZE := Color("d9893f")  ## between a woven loop's gold beads (not turquoise: the star-beads' own colour)
 const NET_TIME := 0.55  ## seconds a loop's netted star-beads take to be drawn in to its middle
 const VOID_SHOWN := 9  ## a leap into the void shows this many of its path's points
+const ROPE_RISE := 0.1  ## seconds the gold rope takes to rise on a stone the leap keeps landing on, and to fall
 const NIGHT_INK := Color("120a24")
 const LIGHT_BEADS := 12
 const CLEAR := 105.0  ## units round his middle the threads and the preview fade out in
@@ -63,6 +64,13 @@ var _lit := Node2D.new()  ## a woven loop's flash, as light (added: an alpha fil
 var _loops: Array = []  # per woven loop: [its simple pieces (filled), its thread, the time it was woven]
 var _clock := 0.0
 var _preview := {}
+var _rope := Node2D.new()  ## the preview of a leap that lands: its own layer, to rise
+var _rope_to := -1  ## the stone the previewed leap lands on (-1: none, or into the night)
+var _rope_up := 0.0  ## 0..1, how far the rope to it has risen
+var _void := {}  ## the leap into the night to show: this tick's, or the last one's while a rope rises
+var _void_age := 0.0
+var _shown := {}  ## the leap the rope's layer draws: the last one that landed (the rope falls after it)
+var _shown_promise := {}
 var _woke_at: Dictionary = {}  # ancestor -> clock when woken
 var _gate_rays := 0.0
 var _clear_at := Vector2(1e9, 1e9)  ## his middle (the threads keep clear of it)
@@ -120,6 +128,9 @@ func setup(w: OrbitWorld) -> void:
 	_front.draw.connect(_draw_front)
 	_front.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(_front)
+	_rope.draw.connect(_draw_rope)
+	_rope.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	add_child(_rope)
 	add_child(hero)
 	_chakram.texture = SPIN_TEX
 	_chakram.region_enabled = true
@@ -171,10 +182,33 @@ func update(delta: float) -> void:
 		_preview = w.predict(w.ang)
 		if _preview.end == &"stone":
 			_promise_loop(int(_preview.stone), _preview.points)
+	# the rope rises while the leap keeps landing on the same stone and falls when it stops; the red X fades under it
+	if _preview.is_empty():  # in the air, or not at play: nothing
+		_rope_to = -1
+		_rope_up = 0.0
+		_void = {}
+	elif _preview.end == &"void":
+		_rope_up = maxf(_rope_up - delta / ROPE_RISE, 0.0)
+		if _rope_up <= 0.0:
+			_rope_to = -1
+		_void = _preview
+		_void_age = 0.0
+	else:
+		if int(_preview.stone) != _rope_to:
+			_rope_to = int(_preview.stone)
+			_rope_up = 0.0
+		_rope_up = minf(_rope_up + delta / ROPE_RISE, 1.0)
+		_shown = _preview
+		_shown_promise = _promise
+		_void_age += delta
+		if _rope_up >= 1.0 or _void_age > ROPE_RISE * 2.0:
+			_void = {}
+	_rope.modulate.a = _rope_up * _rope_up
 	_lit.queue_redraw()
 	_back.queue_redraw()
 	_warn.queue_redraw()
 	_front.queue_redraw()
+	_rope.queue_redraw()
 
 
 ## A loop's inside as simple pieces that can be filled (a loop crosses itself where his flights cross: unmerged it
@@ -458,86 +492,101 @@ func _draw_front() -> void:
 			BeadArt.shiny(c, at + Vector2(-34.0, -fs * 0.33), 24.0, Color(PICKUP, a))
 			c.draw_string_outline(f, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 22, Color(NIGHT_INK, a))
 			c.draw_string(f, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(PICKUP, a))
-	# the preview
-	if not _preview.is_empty():
-		var col: Color = PREVIEW_GO if _preview.end == &"stone" else (PREVIEW_SAME if _preview.end == &"same" else PREVIEW_VOID)
-		var pts: PackedVector2Array = _preview.points
-		var n := pts.size()
-		if _preview.end == &"void":
-			# into the night: a few red beads fading, a red X where they give out (not the whole lost flight)
-			var m := mini(n, VOID_SHOWN)
-			# (the polish pass, round 48: a leap lost over the top of the frame ran its X half under the lives' tab:
-			# the beads stop where the path would pass under a top plate, the X just short of its edge)
-			var xf := c.get_global_transform_with_canvas()
-			var pad := 22.0 * xf.get_scale().x + 4.0
-			var x := pts[m - 1]  # the X
-			var last := m - 1  # the last bead
-			for i in range(1, m):
-				if _under_plates(xf * pts[i], pad):
-					var a := pts[i - 1]
-					var b := pts[i]
-					for _s in 8:  # (where it goes under: halved down to a pixel or so)
-						var h := a.lerp(b, 0.5)
-						if _under_plates(xf * h, pad):
-							b = h
-						else:
-							a = h
-					x = a
-					last = i - 1
-					break
-			for i in range(1, last + 1):
-				var k := float(i) / float(m)
-				BeadArt.bead(c, pts[i], 8.0 * (1.0 - 0.3 * k) + 2.0, Color(col, 1.0 - k * 0.6))
-			if m > 1:
-				for d: Vector2 in [Vector2(1, 1), Vector2(1, -1)]:
-					c.draw_line(x - d * 15.0, x + d * 15.0, Color(NIGHT_INK, 0.9), 13.0, true)
-					c.draw_line(x - d * 15.0, x + d * 15.0, col, 7.0, true)
-		if _preview.end != &"void" and n > 1:
-			# a thick gold ribbon, beads flowing along it to where he lands (unlike the bead rings, unlike the threads)
-			var ink := PackedColorArray()
-			var gold := PackedColorArray()
-			var along := PackedFloat32Array([0.0])
-			for j in n:
-				var a := _clearing(pts[j]) * (1.0 - 0.3 * float(j) / n)
-				ink.append(Color(NIGHT_INK, 0.75 * a))
-				gold.append(Color(col, a))
-				if j > 0:
-					along.append(along[j - 1] + pts[j].distance_to(pts[j - 1]))
-			c.draw_polyline_colors(pts, ink, 22.0, true)
-			c.draw_polyline_colors(pts, gold, 11.0, true)
-			var total := along[n - 1]
-			var d := fmod(_clock * 260.0, 70.0)
-			var j := 1
-			while d < total:
-				while j < n - 1 and along[j] < d:
-					j += 1
-				var k := clampf((d - along[j - 1]) / maxf(along[j] - along[j - 1], 0.001), 0.0, 1.0)
-				var p := pts[j - 1].lerp(pts[j], k)
-				var a := _clearing(p)
-				if a > 0.05:
-					BeadArt.shiny(c, p, 8.0, Color(1.0, 0.98, 0.9, a))
-				d += 70.0
-		if _preview.end == &"stone":
-			# the stone it lands on: a bold gold ring breathing round it, four arrowheads closing in on it
-			var t := w.stones[int(_preview.stone)]
-			var beat := 0.5 + 0.5 * sin(_clock * 7.0)
-			var rr := t.r + 30.0 + 8.0 * beat
-			c.draw_arc(t.at, rr, 0.0, TAU, 72, Color(NIGHT_INK, 0.7), 20.0, true)
-			c.draw_arc(t.at, rr, 0.0, TAU, 72, Color(PREVIEW_GO, 0.75 + 0.25 * beat), 11.0, true)
-			for j in 4:
-				var a := TAU * j / 4.0 + _clock * 0.6
-				var d := Vector2.from_angle(a)
-				var tip := t.at + d * (rr + 22.0 + 14.0 * (1.0 - beat))
-				var side := d.orthogonal() * 22.0
-				var arrow := PackedVector2Array([tip + d * 34.0 + side, tip, tip + d * 34.0 - side])
-				c.draw_polyline(arrow, Color(NIGHT_INK, 0.8), 18.0, true)
-				c.draw_polyline(arrow, PREVIEW_GO, 9.0, true)
-		if _preview.end != &"void" and n > 0:
-			var end := pts[n - 1]
-			var pulse := 1.0 + 0.15 * sin(_clock * 10.0)
-			c.draw_arc(end, 26.0 * pulse, 0.0, TAU, 32, Color(NIGHT_INK, 0.6), 9.0, true)
-			c.draw_arc(end, 26.0 * pulse, 0.0, TAU, 32, col, 5.0, true)
-	if not _promise.is_empty():
+	# the preview: a leap into the night here; a leap that lands, on the rope's own layer (_draw_rope)
+	if not _void.is_empty():
+		_draw_void(c, _void.points, 1.0 - _rope.modulate.a)
+
+
+## A leap into the night: a few red beads fading, a red X where they give out (not the whole lost flight).
+func _draw_void(c: CanvasItem, pts: PackedVector2Array, alpha: float) -> void:
+	var n := pts.size()
+	var m := mini(n, VOID_SHOWN)
+	# (the polish pass, round 48: a leap lost over the top of the frame ran its X half under the lives' tab:
+	# the beads stop where the path would pass under a top plate, the X just short of its edge)
+	var xf := c.get_global_transform_with_canvas()
+	var pad := 22.0 * xf.get_scale().x + 4.0
+	var x := pts[m - 1]  # the X
+	var last := m - 1  # the last bead
+	for i in range(1, m):
+		if _under_plates(xf * pts[i], pad):
+			var a := pts[i - 1]
+			var b := pts[i]
+			for _s in 8:  # (where it goes under: halved down to a pixel or so)
+				var h := a.lerp(b, 0.5)
+				if _under_plates(xf * h, pad):
+					b = h
+				else:
+					a = h
+			x = a
+			last = i - 1
+			break
+	for i in range(1, last + 1):
+		var k := float(i) / float(m)
+		BeadArt.bead(c, pts[i], 8.0 * (1.0 - 0.3 * k) + 2.0, Color(PREVIEW_VOID, (1.0 - k * 0.6) * alpha))
+	if m > 1:
+		for d: Vector2 in [Vector2(1, 1), Vector2(1, -1)]:
+			c.draw_line(x - d * 15.0, x + d * 15.0, Color(NIGHT_INK, 0.9 * alpha), 13.0, true)
+			c.draw_line(x - d * 15.0, x + d * 15.0, Color(PREVIEW_VOID, alpha), 7.0, true)
+
+
+## A leap that lands: the gold rope to its stone, and what the loop it would close wins. On its own layer, which
+## rises (ROPE_RISE) while the leap keeps landing on the same stone and falls when it stops. (The recordings' fifth
+## pass: a leap that lands for one tick of his run flashed its whole rope, ring and LOOP! for one picture, some six
+## times a minute; a leap that misses for one tick blinked them off.)
+func _draw_rope() -> void:
+	if _rope_to < 0:
+		return
+	var c := _rope
+	var w := world
+	var col: Color = PREVIEW_GO if _shown.end == &"stone" else PREVIEW_SAME
+	var pts: PackedVector2Array = _shown.points
+	var n := pts.size()
+	if n > 1:
+		# a thick gold ribbon, beads flowing along it to where he lands (unlike the bead rings, unlike the threads)
+		var ink := PackedColorArray()
+		var gold := PackedColorArray()
+		var along := PackedFloat32Array([0.0])
+		for j in n:
+			var a := _clearing(pts[j]) * (1.0 - 0.3 * float(j) / n)
+			ink.append(Color(NIGHT_INK, 0.75 * a))
+			gold.append(Color(col, a))
+			if j > 0:
+				along.append(along[j - 1] + pts[j].distance_to(pts[j - 1]))
+		c.draw_polyline_colors(pts, ink, 22.0, true)
+		c.draw_polyline_colors(pts, gold, 11.0, true)
+		var total := along[n - 1]
+		var d := fmod(_clock * 260.0, 70.0)
+		var j := 1
+		while d < total:
+			while j < n - 1 and along[j] < d:
+				j += 1
+			var k := clampf((d - along[j - 1]) / maxf(along[j] - along[j - 1], 0.001), 0.0, 1.0)
+			var p := pts[j - 1].lerp(pts[j], k)
+			var a := _clearing(p)
+			if a > 0.05:
+				BeadArt.shiny(c, p, 8.0, Color(1.0, 0.98, 0.9, a))
+			d += 70.0
+	if _shown.end == &"stone":
+		# the stone it lands on: a bold gold ring breathing round it, four arrowheads closing in on it
+		var t := w.stones[int(_shown.stone)]
+		var beat := 0.5 + 0.5 * sin(_clock * 7.0)
+		var rr := t.r + 30.0 + 8.0 * beat
+		c.draw_arc(t.at, rr, 0.0, TAU, 72, Color(NIGHT_INK, 0.7), 20.0, true)
+		c.draw_arc(t.at, rr, 0.0, TAU, 72, Color(PREVIEW_GO, 0.75 + 0.25 * beat), 11.0, true)
+		for j in 4:
+			var a := TAU * j / 4.0 + _clock * 0.6
+			var d := Vector2.from_angle(a)
+			var tip := t.at + d * (rr + 22.0 + 14.0 * (1.0 - beat))
+			var side := d.orthogonal() * 22.0
+			var arrow := PackedVector2Array([tip + d * 34.0 + side, tip, tip + d * 34.0 - side])
+			c.draw_polyline(arrow, Color(NIGHT_INK, 0.8), 18.0, true)
+			c.draw_polyline(arrow, PREVIEW_GO, 9.0, true)
+	if n > 0:
+		var end := pts[n - 1]
+		var pulse := 1.0 + 0.15 * sin(_clock * 10.0)
+		c.draw_arc(end, 26.0 * pulse, 0.0, TAU, 32, Color(NIGHT_INK, 0.6), 9.0, true)
+		c.draw_arc(end, 26.0 * pulse, 0.0, TAU, 32, col, 5.0, true)
+	if not _shown_promise.is_empty():
 		_draw_promise(c)
 
 
@@ -546,18 +595,18 @@ func _draw_front() -> void:
 func _draw_promise(c: CanvasItem) -> void:
 	var w := world
 	var beat := 0.5 + 0.5 * sin(_clock * 6.0)
-	for k: int in _promise.beads:
+	for k: int in _shown_promise.beads:
 		c.draw_arc(w.beads[k], 24.0 + 3.0 * beat, 0.0, TAU, 24, Color(NIGHT_INK, 0.7), 8.0, true)
 		c.draw_arc(w.beads[k], 24.0 + 3.0 * beat, 0.0, TAU, 24, Color(LOOP_FILL, 0.9), 4.0, true)
-	for k: int in _promise.ancestors:
+	for k: int in _shown_promise.ancestors:
 		BeadArt.glow(c, w.ancestors[k], 120.0 + 14.0 * beat, Color(1.0, 0.8, 0.35, 0.55))
 	# (by where he lands, on the side facing him, kept on the screen: over the stone it ran off the top)
-	var t := w.stones[int(_promise.stone)]
-	var pts: PackedVector2Array = _preview.points
+	var t := w.stones[int(_shown_promise.stone)]
+	var pts: PackedVector2Array = _shown.points
 	var out := (pts[pts.size() - 1] - t.at).normalized()
 	var f: Font = Ui.font_slant
 	var word := tr("W3_LOOP_HERE")
-	var more := "  +%d" % _promise.beads.size() if not _promise.beads.is_empty() else ""
+	var more := "  +%d" % _shown_promise.beads.size() if not _shown_promise.beads.is_empty() else ""
 	var fs := int(56.0 * (1.0 + 0.06 * beat))
 	var ww := f.get_string_size(word, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var mw := f.get_string_size(more, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x

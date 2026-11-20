@@ -237,10 +237,8 @@ func start() -> void:
 func leap() -> bool:
 	if state != State.RUNNING or stone < 0:
 		return false
-	var a := _assisted(ang)
-	var u := Vector2.from_angle(a)
-	vel = u * leap_speed(stone) + _tangent(a) * dir * run_speed(stone)
-	aim = predict(a).stone
+	vel = _leap_vel(_assisted(ang))
+	aim = _fly(feet, vel, stone).stone
 	left_stone = stone
 	stone = -1
 	air_time = 0.0
@@ -643,8 +641,16 @@ func predict(a: float, from := -1, way := 0) -> Dictionary:
 	var at_stone := stone if from < 0 else from
 	var d := dir if way == 0 else way
 	var s := stones[at_stone]
-	var p := s.at + Vector2.from_angle(a) * s.r
-	var v := Vector2.from_angle(a) * leap_speed(at_stone) + _tangent(a) * d * run_speed(at_stone)
+	var u := Vector2.from_angle(a)
+	return _fly(s.at + u * s.r, u * leap_speed(at_stone) + _tangent(a) * d * run_speed(at_stone), at_stone)
+
+
+## His speed as he leaves his stone along angle a: the leap outward, his run carried along.
+func _leap_vel(a: float) -> Vector2:
+	return Vector2.from_angle(a) * leap_speed(stone) + _tangent(a) * dir * run_speed(stone)
+
+
+func _fly(p: Vector2, v: Vector2, at_stone: int) -> Dictionary:
 	var pts := PackedVector2Array([p])
 	var out := 0.0
 	var air := 0.0
@@ -665,15 +671,18 @@ func predict(a: float, from := -1, way := 0) -> Dictionary:
 	return {points = pts, end = &"void", stone = -1}
 
 
-## A leap from angle a, or the nearest within ASSIST steps either way that lands on a stone, when a lands nowhere.
+## The angle a leap from his feet is flown along: his own (a), or, when that lands nowhere, the nearest within ASSIST
+## steps either way that lands on a stone. Each is flown from his feet, as the leap will be. (The recordings' fifth
+## pass: the nudged angle was tried from its own point of the rim, up to 50 units from his feet: one nudged leap in
+## six then fell into the night all the same, its promised stone missed.)
 func _assisted(a: float) -> float:
-	if predict(a).end != &"void":
+	if _fly(feet, _leap_vel(a), stone).end != &"void":
 		return a
 	var step_a := run_speed(stone) * ASSIST_STEP / stones[stone].r
 	for k in range(1, ASSIST + 1):
 		for sgn in [1, -1]:
 			var b: float = a + sgn * k * step_a
-			if predict(b).end != &"void":
+			if _fly(feet, _leap_vel(b), stone).end != &"void":
 				return b
 	return a
 

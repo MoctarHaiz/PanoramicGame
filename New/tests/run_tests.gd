@@ -1551,7 +1551,18 @@ func _gp_star_weave() -> void:
 				var real := -1 if lost[0] else g.stone
 				if real != (int(p.stone) if p.end != &"void" else -1):
 					differ.append("%d %+d %.2f" % [i, way, a])
-	_check(differ.is_empty(), "world 3: every leap lands where the gold path said (%d leaps; not: %s)" % [
+				# (a leap the assist nudges is flown from his feet: it lands on the stone it aimed at)
+				g.state = OrbitWorld.State.RUNNING
+				g._place_on(i, a)
+				if p.end == &"void" and g._assisted(a) != a:
+					lost[0] = false
+					g.leap()
+					var aimed := g.aim
+					while not lost[0] and g.stone < 0:
+						g._step_air()
+					if lost[0] or g.stone != aimed:
+						differ.append("nudged %d %+d %.2f" % [i, way, a])
+	_check(differ.is_empty(), "world 3: every leap lands where the gold path said, a nudged one too (%d; not: %s)" % [
 			g.stones.size() * 48, differ.slice(0, 5)])
 
 
