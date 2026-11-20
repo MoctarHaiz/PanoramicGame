@@ -527,6 +527,7 @@ func _process(delta: float) -> void:
 	# the game) forced once the frame's redraws are done
 	if not DisplayServer.window_can_draw():
 		_force_draw.call_deferred()
+	_watch_dive()
 	# (the frames a second, each second, and every long frame: a hitch is a flaw too)
 	_frames += 1
 	if delta > 0.05 and _on:
@@ -540,6 +541,84 @@ func _process(delta: float) -> void:
 
 func _force_draw() -> void:
 	RenderingServer.force_draw(false)
+
+
+var _dive := {}  ## the showing of Star Weave's dive prompt being followed: its first frame, its side, its worst figures
+var _dive_probed := false
+
+## (recording review, pass 9) Each showing of Star Weave's dive prompt ("Swipe down: dive!" beside him), noted as it
+## ends: its frames, its side, how near a star-eater's pointer came to it (a pointer's disc is 59 at its widest: under
+## that they touch), how far it stayed inside the safe area (a negative figure: outside it) and whether it ever lay
+## on one of the top's plates.
+func _watch_dive() -> void:
+	var g: Node = Nav.current
+	var hud: OrbitHud = (g.get("hud") as OrbitHud) if is_instance_valid(g) else null
+	if hud != null and not _dive_probed and hud.dial_disc.z > 0.0 and g.get("phase") == &"play":
+		_dive_probed = true
+		_probe_dive(hud)
+	if hud != null and hud._dive_shown > 0.5:
+		var at: Vector2 = hud._dive_place()
+		var parts: Array[Rect2] = [hud._dive_chevrons(at), hud._dive_words(at)]
+		var room: Rect2 = hud._safe_rect()
+		var near := 9999.0
+		var inside := 9999.0
+		var plate := false
+		for r in parts:
+			for d: Vector2 in hud._dart_at.values():
+				near = minf(near, Vector2(maxf(maxf(r.position.x - d.x, d.x - r.end.x), 0.0),
+						maxf(maxf(r.position.y - d.y, d.y - r.end.y), 0.0)).length())
+			inside = minf(inside, minf(minf(r.position.x - room.position.x, room.end.x - r.end.x),
+					minf(r.position.y - room.position.y, room.end.y - r.end.y)))
+			for top: Rect2 in hud._dive_plates():
+				plate = plate or top.intersects(r)
+		if _dive.is_empty():
+			_dive = {from = _n, side = hud._dive_side, near = near, inside = inside, plate = plate, drop = 0.0}
+		_dive.near = minf(_dive.near, near)
+		_dive.inside = minf(_dive.inside, inside)
+		_dive.plate = _dive.plate or plate
+		_dive.drop = maxf(_dive.drop, hud._dive_drop)
+	elif not _dive.is_empty():
+		_note("dive prompt f%05d-f%05d, side %+d, nearest pointer %d, inside the safe area by %d, dropped %d%s" % [
+				_dive.from, _n, int(_dive.side), int(_dive.near), int(_dive.inside), int(_dive.drop),
+				", ON A PLATE" if _dive.plate else ""])
+		_dive = {}
+
+
+## (pass 9) The dive prompt's place tried over every place his body can be in the frame (the camera keeps it within
+## 0.62 of the way from the middle to each edge), at both his sides: how many places lie on one of the top's plates
+## (and how many would, were it not dropped under them) or leave the safe area, and the furthest it is dropped.
+func _probe_dive(hud: OrbitHud) -> void:
+	var was := hud.hero_at
+	var size := hud.get_rect().size
+	var room: Rect2 = hud._safe_rect()
+	var tried := 0
+	var on_plate := 0
+	var undropped := 0
+	var outside := 0
+	var drop := 0.0
+	for side: float in [1.0, -1.0]:
+		for ix in 41:
+			for iy in 41:
+				hud.hero_at = size * 0.5 + size * 0.5 * 0.62 * Vector2(ix / 20.0 - 1.0, iy / 20.0 - 1.0)
+				var d: float = hud._dive_drop_for(side)
+				var at := hud.hero_at + Vector2(150.0 * side, -40.0 + d)
+				tried += 1
+				drop = maxf(drop, d)
+				var words: Rect2 = hud._dive_words(at)
+				var plain := at - Vector2(0.0, d)
+				for top: Rect2 in hud._dive_plates():
+					if top.intersects(hud._dive_chevrons(at)) or top.intersects(words):
+						on_plate += 1
+						break
+				for top: Rect2 in hud._dive_plates():
+					if top.intersects(hud._dive_chevrons(plain)) or top.intersects(hud._dive_words(plain)):
+						undropped += 1
+						break
+				if words.end.y > room.end.y + 4.0 or words.position.x < room.position.x or words.end.x > room.end.x:
+					outside += 1
+	hud.hero_at = was
+	_note("dive probe: %d places, %d on a plate (%d were it not dropped), %d with its words out of the safe area, " % [
+			tried, on_plate, undropped, outside] + "dropped %d at most" % int(drop))
 
 
 ## After each drawn frame: the picture, saved on another thread.
