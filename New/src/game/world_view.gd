@@ -387,9 +387,7 @@ func _splash_check(id: int, level_x: float, feet: float, surface: float, scroll:
 		var at0 := _fx(Vector2(level_x - scroll, surface))
 		Fx.glow(fx, at0, Color(0.75, 0.9, 1.0, 0.9), 0.3, 1.6, 0.3)
 		Fx.ring(fx, at0, 20.0, 150.0, 0.35, Color(1, 1, 1, 0.9), 10.0)
-		var trail := Fx.trail(fx, _hero, Color(0.8, 0.93, 1.0, 0.55), 36.0, 0.22, true)
-		# (New: timed on the trail itself, a tween dies with its node: a timer outlived the screen)
-		trail.create_tween().tween_callback(trail.set.bind(&"target", null)).set_delay(0.45)
+		_hero_trail(Color(0.8, 0.93, 1.0, 0.55), 36.0, 0.22, 0.45)
 	if (into or out) and world.level.kind_at(int(level_x / Level.TILE), Level.ROWS - 2) == Level.Kind.WATER:
 		Fx.splash(fx, _fx(Vector2(level_x - scroll, surface)), size * (0.8 if out else 1.0))
 
@@ -623,8 +621,17 @@ func _on_leapt(power: float) -> void:
 	Fx.splash(fx, at, 0.8 + 0.5 * power)
 	Fx.ring(fx, at, 20.0, 120.0 + 140.0 * power, 0.4, Color(0.8, 0.95, 1.0, 0.8), 8.0)
 	if power > 0.35:  # a deep dive's leap: his trail of light as he flies out
-		var trail := Fx.trail(fx, _hero, Color(0.75, 0.95, 1.0, 0.5), 34.0, 0.24, true)
-		trail.create_tween().tween_callback(trail.set.bind(&"target", null)).set_delay(0.5)
+		_hero_trail(Color(0.75, 0.95, 1.0, 0.5), 34.0, 0.24, 0.5)
+
+
+## His trail of light out of the water (`width` in WorldFx's units), following him for `until` seconds, laid under him
+## (the polish pass, round 107: drawn over him, in WorldFx, its head was a flat white bar cut square across his
+## loincloth, down between his legs to the water). Timed on the trail itself: a tween dies with its node (New: a timer
+## outlived the screen).
+func _hero_trail(colour: Color, width: float, seconds: float, until: float) -> void:
+	var trail := Fx.trail(_actors, _hero, colour, width / 2.0, seconds, true)  # (_actors is drawn at full size)
+	_actors.move_child(trail, _hero.get_index())
+	trail.create_tween().tween_callback(trail.set.bind(&"target", null)).set_delay(until)
 
 
 ## (world 2) His light drives the Great Ghost back: a wave of it from him.

@@ -842,7 +842,7 @@ static func _hero_rect(card: Control, to_local: Transform2D) -> Rect2:
 
 
 ## A body falling into a pool (or leaping out): a column of water thrown up and falling back, drops
-## of several sizes, two ripple rings spreading flat on the surface, a ring of foam.
+## of several sizes, two ripple rings of foam spreading flat on the surface.
 static func splash(parent: Node, at: Vector2, size := 1.0) -> void:
 	var column := Sprite2D.new()  # the column: a soft white plume that rises and collapses
 	column.texture = puff_texture()
@@ -877,7 +877,8 @@ static func splash(parent: Node, at: Vector2, size := 1.0) -> void:
 				Color(1, 1, 1, 0.85 - k * 0.3), 9.0 - k * 3.0))
 		later.tween_interval(0.8)
 		later.tween_callback(ring_node.queue_free)
-	dust(parent, at, int(8 * size), 260.0 * size, 0.0, 1.1 * size)  # foam spreading on the surface
+	# (the polish pass, round 107: its foam was the ground's dust, the inked puffs of slate or earth: grey stones
+	# bobbing on the water by him as he broke the surface; the ripples are its foam)
 
 
 ## Savanna dust kicked up at the feet: puffs that swell, spreading along the ground (`spread` px/s), rising a little,
