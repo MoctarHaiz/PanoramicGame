@@ -158,8 +158,7 @@ func _take_play(world: int) -> void:
 	_note("pause")
 	g.pause_game()
 	await _wait(1.3)
-	_note("home")
-	g._go_home()
+	await _home(g)
 	await _settled(&"menu")
 	await _wait(1.6)
 
@@ -187,8 +186,7 @@ func _take_win(world: int) -> void:
 		_note("screen %s, world %d" % [Nav.current_name, Worlds.current + 1])
 		await _wait(3.5)
 		return
-	g._go_home()
-	_note("home")
+	await _home(g)
 	await _settled(&"menu")
 	await _wait(1.6)
 
@@ -466,6 +464,31 @@ func _buttons(root: Node) -> Array:
 func _main_button(root: Node) -> BaseButton:
 	var all := _buttons(root)
 	return all[0] if not all.is_empty() else null
+
+
+## The way home as a player takes it: a tap on the panel's HOME button (the screen change starts from that button).
+func _home(g: Node) -> void:
+	var b := _home_button(g._overlay)
+	if b:
+		await _tap(b, "the home button")
+		_note("home")
+	else:
+		_note("home")
+		g._go_home()
+
+
+## A panel's HOME button: the one wired to the way home, else the leftmost beside the main one.
+func _home_button(root: Node) -> BaseButton:
+	var all := _buttons(root)
+	for b: BaseButton in all:
+		for c: Dictionary in b.pressed.get_connections():
+			if (c.callable as Callable).get_method() == &"_go_home":
+				return b
+	if all.size() < 2:
+		return null
+	var rest := all.slice(1)
+	rest.sort_custom(func(p: BaseButton, q: BaseButton) -> bool: return p.get_global_rect().position.x < q.get_global_rect().position.x)
+	return rest[0]
 
 
 func _names(root: Node) -> String:

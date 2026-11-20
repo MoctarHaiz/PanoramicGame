@@ -141,6 +141,14 @@ var _last_bob := -10.0
 var _hush_until := -10.0  # (_clock) a blow broke the run of Red Bobs: till then each one taken is a run's first
 var _k := 1.0  # the world's scale on screen (_layout)
 var _countdown := 0.0  # after Resume: seconds before the world moves again
+## (the recordings' review, 2026-11-20, third pass; the blind judge on a block of stone that stops him while the player
+## does nothing: "Neither gives any hint of what to do") held by a block for WALL_HINT seconds, the jump's badge (the
+## start card's) pops over his head and bobs there until he is free. The world is not held: it is a reminder, the
+## first run's lesson stays the tutorial's.
+const WALL_HINT := 1.2
+const WALL_BADGE := 62.0  ## the badge's side, in units
+var _wall_time := 0.0
+var _wall_badge: Gesture
 var _count_id := 0  # which Resume the countdown's numbers belong to
 var _spring_due := false  # the spring's sound waits for the end of the fall's beat
 var _heart_clock := 0.0  # (world 2) seconds to his next heartbeat while the Great Ghost is close
@@ -342,6 +350,7 @@ func _process(delta: float) -> void:
 	view.refresh(0.0 if held else delta)  # a hit-stop (or a lesson) holds the picture too
 	hud.hero_at(view.hero_screen_rect())
 	hud.refresh()
+	_wall_hint(delta, held)
 
 
 ## (world 2) The Great Ghost rises: its name under the HUD's bar a moment (and, the first time, what keeps it back:
@@ -1118,6 +1127,9 @@ func pause_game() -> void:
 		return
 	_paused = true
 	_reader.clear()
+	if is_instance_valid(_wall_badge):  # (it stood crisp over the pause's blurred picture; it comes back with the play)
+		_wall_badge.queue_free()
+		_wall_badge = null
 	Audio.duck_music(true)
 	Audio.play_sfx(&"panel_open")
 	Services.ads.show_banner(true)
@@ -1150,11 +1162,41 @@ func resume_game() -> void:
 		get_tree().create_timer(lead + RESUME_COUNT * RESUME_STEP).timeout.connect(_count_go.bind(_count_id))
 
 
+## The jump's badge over his head once a block of stone has held him for WALL_HINT seconds of play (WALL_HINT).
+func _wall_hint(delta: float, held: bool) -> void:
+	var stuck := world.blocked and world.on_ground and world.state == World.State.RUNNING and not world.at_end
+	var playing_now := not _paused and not held and not _ready_to_start and not _ended and _countdown <= 0.0
+	if not stuck:
+		_wall_time = 0.0
+	elif playing_now:
+		_wall_time += delta
+	var wanted := stuck and playing_now and _wall_time >= WALL_HINT
+	if wanted and not is_instance_valid(_wall_badge):
+		_wall_badge = Gesture.new(Gesture.Kind.UP, WALL_BADGE)
+		_wall_badge.size = Vector2(WALL_BADGE, WALL_BADGE)
+		_wall_badge.pivot_offset = _wall_badge.size / 2
+		_wall_badge.z_index = HUD_Z - 1
+		add_child(_wall_badge)
+		_wall_badge.scale = Vector2.ONE * 0.4  # (it comes whole and solid, a little past full, as the lessons' card does)
+		_wall_badge.create_tween().tween_property(_wall_badge, "scale", Vector2.ONE, 0.22) \
+				.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	elif not wanted and is_instance_valid(_wall_badge):
+		var gone := _wall_badge
+		_wall_badge = null
+		var t := gone.create_tween()
+		t.tween_property(gone, "scale", Vector2.ONE * 0.2, 0.1).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		t.tween_callback(gone.queue_free)
+	if is_instance_valid(_wall_badge):
+		var body := get_global_transform().affine_inverse() * view.hero_screen_rect()
+		var y := maxf(body.position.y - WALL_BADGE * 0.5 - 14.0 + sin(_clock * 5.0) * 5.0, hud_band() + WALL_BADGE * 0.5 + 8.0)
+		_wall_badge.position = Vector2(body.get_center().x, y) - _wall_badge.size / 2
+
+
 ## One number of the resume countdown: it pops in the middle, the next one replaces it (ResumeCount: every world's).
 func _count_pop(n: int, id: int) -> void:
 	if not is_inside_tree() or _paused or id != _count_id:
 		return
-	ResumeCount.pop(self, n, OVERLAY_Z)
+	ResumeCount.pop(self, n, OVERLAY_Z, Hud.DARK, Color("ffc928"), Hud.INK, get_global_transform().affine_inverse() * view.hero_screen_rect())
 
 
 ## GO: the world moves again (the countdown's chord).

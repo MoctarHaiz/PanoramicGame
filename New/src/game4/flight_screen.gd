@@ -481,7 +481,11 @@ func _on_won() -> void:
 	_end_time = 0.0
 	Audio.play_sfx(&"door")
 	Haptics.success()
-	Fx.rays(view.fx, world.pos + Vector2(0, -60), Color(1.0, 0.85, 0.45, 0.9), 16, 420.0, 1.6)
+	# (the recordings' review, 2026-11-20, third pass: the rays of his last landing were drawn over him, a white fan
+	# that hid the pilot and his racer for a second, at the one moment to look at him. A fill of light goes under
+	# the hero, thin lines over him: the rays shine from behind his racer, and a ring of sparks flies out round it.)
+	Fx.rays(view.fx_back, world.pos + Vector2(0, -60), Color(1.0, 0.85, 0.45, 0.9), 16, 420.0, 1.6)
+	Fx.lines(view.fx, world.pos + Vector2(0, -40), Color(1.0, 0.93, 0.7, 0.95), 18, 150.0, 330.0, 0.55)
 
 
 func _notification(what: int) -> void:
@@ -517,7 +521,9 @@ func resume_game() -> void:
 	_count_id += 1
 	var id := _count_id
 	_countdown = ResumeCount.run(self, 0.1, 21, func() -> bool: return not _paused and id == _count_id,
-			FlightHud.PLATE, FlightHud.BEZEL, FlightHud.INK)
+			FlightHud.PLATE, FlightHud.BEZEL, FlightHud.INK, func() -> Rect2:
+				var half := Vector2(150.0, 70.0) * hud.stage_k  # (his racer: the count keeps off it)
+				return Rect2(hud.to_screen(world.pos) - half, half * 2.0))
 
 
 func _show_end() -> void:

@@ -482,9 +482,14 @@ func _draw_route(safe: Rect2) -> void:
 		var name := tr(world.airports[nxt].name).to_upper()
 		var dist := maxi(0, int((world.airports[nxt].x0 - view.plane_at().x) / 100.0))
 		var line := "%s  ·  %d" % [name, dist] if dist > 0 else name
-		var lw := f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		# (the recordings' review, third pass: on an iPad the plate is narrow, and "LARBAÂ NATH IRATHEN · 103" ran out
+		# of both its ends: a size or two smaller there, to fit inside its rim)
+		var ls := 18
+		while ls > 12 and f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x > w + 60.0 - 28.0:
+			ls -= 1
+		var lw := f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, ls).x
 		# (low enough under the next stop's ring that it never strikes an accent through: DRAÂ)
-		draw_string(f, Vector2(x0 + w * 0.5 - lw * 0.5, y + 39.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(GREEN, 0.95))
+		draw_string(f, Vector2(x0 + w * 0.5 - lw * 0.5, y + 39.0 - (18 - ls) * 0.4), line, HORIZONTAL_ALIGNMENT_LEFT, -1, ls, Color(GREEN, 0.95))
 
 
 func _draw_score(safe: Rect2) -> void:
@@ -1039,6 +1044,9 @@ func _draw_pops(safe: Rect2) -> void:
 				k = lerpf(0.5, 1.0, u) + 0.12 * sin(u * PI)
 		var out := 1.0 - clampf((life - age) / POP_OUT, 0.0, 1.0)
 		k *= 1.0 - out * out
+		if big:  # (the recordings' review, third pass: a landing's stamp left line by line, each shrinking where it
+			# stood, three scraps of small print in the air: its lines close on the stamp's middle and leave as one)
+			at = Vector2(v.x * 0.5, v.y * 0.38) + (p[1] as Vector2) * (1.0 - out * out)
 		if k >= 0.02:
 			laid.append([p, at, k, tw])
 	_tally_clear(laid, safe)

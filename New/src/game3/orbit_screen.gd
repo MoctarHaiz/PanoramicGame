@@ -566,7 +566,9 @@ func resume_game() -> void:
 	_count_id += 1
 	var id := _count_id
 	_countdown = ResumeCount.run(self, 0.1, 21, func() -> bool: return not _paused and id == _count_id,
-			OrbitHud.INK, OrbitHud.GOLD, Color("05030c"))
+			OrbitHud.INK, OrbitHud.GOLD, Color("05030c"), func() -> Rect2:
+				var tall := maxf(hud.hero_hair.distance_to(hud.hero_feet), 40.0)  # (the count keeps off him)
+				return Rect2((hud.hero_hair + hud.hero_feet) / 2 - Vector2(tall, tall) / 2, Vector2(tall, tall)))
 
 
 func _show_end() -> void:

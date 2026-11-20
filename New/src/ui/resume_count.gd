@@ -8,25 +8,53 @@ class_name ResumeCount
 const COUNT := 3  ## 3, 2, 1 before the world moves again
 const STEP := 0.5  ## seconds per number
 const R := 58.0  ## the disc's radius (before the badge's scale)
+const K := 1.6  ## the badge's scale at rest
+const KEEP_OFF := 20.0  ## units between the badge and the hero it keeps off
+const TOP_ROOM := 84.0  ## units at the screen's top the badge leaves to the HUD's plates
 
 
 ## Counts on `host` after `lead` seconds while `still` says so (not paused again); `z` the badge's layer, `disc`,
-## `ring` and `ink` its colours. Returns the seconds the world waits.
+## `ring` and `ink` its colours; `hero` gives the hero's place on `host` (a Rect2), the badge keeps off it. Returns
+## the seconds the world waits.
 static func run(host: Control, lead: float, z: int, still: Callable, disc := Hud.DARK, ring := Color("ffc928"),
-		ink := Hud.INK) -> float:
+		ink := Hud.INK, hero := Callable()) -> float:
 	var tree := host.get_tree()
 	for i in COUNT:
 		tree.create_timer(lead + i * STEP).timeout.connect(func() -> void:
 			if is_instance_valid(host) and host.is_inside_tree() and still.call():
-				pop(host, COUNT - i, z, disc, ring, ink))
+				pop(host, COUNT - i, z, disc, ring, ink, hero.call() if hero.is_valid() else Rect2()))
 	tree.create_timer(lead + COUNT * STEP).timeout.connect(func() -> void:
 		if is_instance_valid(host) and host.is_inside_tree() and still.call():
 			Audio.play_tuned(&"count", COUNT))  # GO: the countdown's chord
 	return lead + COUNT * STEP
 
 
-## One number: it pops in the middle of `host`.
-static func pop(host: Control, n: int, z: int, disc := Hud.DARK, ring := Color("ffc928"), ink := Hud.INK) -> void:
+## Where the badge stands on a screen of size `v`: its middle, or, with the hero under it there (`hero`, his place on
+## the screen), the first clear place of: over his head, ahead of him, behind him.
+## (the recordings' review, 2026-11-20, third pass: on a phone, paused after a step forward, the 3 sat on his head and
+## chest: the count is "a moment to find him again", and it hid him.)
+static func place(v: Vector2, hero: Rect2) -> Vector2:
+	var mid := v / 2
+	if not hero.has_area():
+		return mid
+	var r := R * K
+	var keep := hero.grow(KEEP_OFF)
+	var side_y := clampf(hero.get_center().y, TOP_ROOM + r, v.y - r - 20.0)
+	# the middle; else the middle as high as it may go; else over him; else behind him; ahead of him last (what comes
+	# at him comes from there: the count is not to stand on it)
+	for c: Vector2 in [mid, Vector2(mid.x, TOP_ROOM + r),
+			Vector2(clampf(hero.get_center().x, r + 20.0, v.x - r - 20.0), keep.position.y - r),
+			Vector2(keep.position.x - r, side_y), Vector2(keep.end.x + r, side_y)]:
+		var near := Vector2(clampf(c.x, keep.position.x, keep.end.x), clampf(c.y, keep.position.y, keep.end.y))
+		if c.distance_to(near) >= r - 0.5 and c.x >= r + 20.0 and c.x <= v.x - r - 20.0 and c.y >= TOP_ROOM + r \
+				and c.y <= v.y - r - 20.0:
+			return c
+	return mid
+
+
+## One number: it pops in the middle of `host`, or beside the hero (`hero`, his place on `host`) if he stands there.
+static func pop(host: Control, n: int, z: int, disc := Hud.DARK, ring := Color("ffc928"), ink := Hud.INK,
+		hero := Rect2()) -> void:
 	Audio.play_tuned(&"count", COUNT - n)  # 3, 2, 1 climb A, C#, E
 	Haptics.select()
 	# New (UX): drawn at a size the font has cached already (64, "Tap to start") and scaled up, so
@@ -50,9 +78,9 @@ static func pop(host: Control, n: int, z: int, disc := Hud.DARK, ring := Color("
 	host.add_child(badge)
 	label.size = label.get_combined_minimum_size()
 	label.position = badge.size / 2 - label.size / 2 + Vector2(0.0, 2.0)
-	badge.position = host.get_viewport_rect().size / 2 - badge.size / 2
+	badge.position = place(host.size, hero) - badge.size / 2
 	badge.pivot_offset = badge.size / 2
-	var k := 1.6
+	var k := K
 	badge.scale = Vector2.ONE * 0.5 * k
 	var t := badge.create_tween()
 	t.tween_property(badge, "scale", Vector2.ONE * 1.1 * k, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

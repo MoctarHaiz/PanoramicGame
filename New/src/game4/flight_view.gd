@@ -62,7 +62,14 @@ var hud_rects: Array[Rect2] = []
 ## left behind and his smoke fade as they come near it, gone before they slide under the gauge and the radar
 const HUD_FADE := 40.0  ## units over which a Red Bob he passed fades out before the HUD's left column
 const SMOKE_FADE := 110.0  ## a puff's middle, the same
+const CLOUD_R := 30.0  ## a puff that ends at least this big is a cloud of smoke, drawn inked and solid
+const CLOUD_FULL := 0.7  ## its radius at its fullest, of the size it was given (solid, it weighs more than a fade did)
+const CLOUD_LEAST := 7.0  ## a cloud shrunk under this is gone (smaller, inked, it is a grain of pepper on the sky)
+const BOOM_TIME := 0.8  ## a crash's fireball lasts this long
+const WRECK_SMOKE_RISE := 1.6  ## a fresh wreck's column of smoke takes this long to climb to its full height
 var fx := Node2D.new()
+## Light that belongs behind his racer (his last landing's rays): over the land, under the air's layer.
+var fx_back := Node2D.new()
 
 var _clock := 0.0
 var _tex := {}  # sheet -> Texture2D
@@ -71,7 +78,7 @@ var _feet := {}  # a villager's piece -> x (px) of its feet in it
 var _bob_tex: Texture2D
 var _bob_px := 128.0
 var _layers := {}  # name -> [Node2D, parallax share]
-var _puffs: Array = []  # [at, vel, age, life, r0, r1, colour, light]
+var _puffs: Array = []  # [at, vel, age, life, r0, r1, colour, turn]
 var _puff_clock := 0.0
 var _boom := Vector2.INF  # the last crash's fireball
 var _boom_age := 10.0
@@ -151,6 +158,9 @@ func setup(w: FlightWorld) -> void:
 	(_layers[&"air"][0] as Node2D).draw.connect(_draw_air)
 	fx.name = &"Fx"
 	add_child(fx)
+	fx_back.name = &"FxBack"
+	add_child(fx_back)
+	move_child(fx_back, (_layers[&"air"][0] as Node2D).get_index())
 	var front := Node2D.new()
 	front.name = &"Front"
 	add_child(front)
@@ -606,7 +616,7 @@ func _draw_land() -> void:
 	# his own wreck, a while
 	if world.time - world.wreck_time < 40.0 and world.crashes > 0:
 		_piece(ci, &"wreck", world.wreck + Vector2(0, 16.0), PLANE_K, Vector2(0.5, 1.0))
-		_smoke_column(ci, world.wreck + Vector2(40.0, -30.0), 1.0)
+		_smoke_column(ci, world.wreck + Vector2(40.0, -30.0), 1.0, (world.time - world.wreck_time) / WRECK_SMOKE_RISE)
 		if world.time - world.wreck_time < 6.0:
 			_flames(ci, world.wreck + Vector2(60.0, -20.0), 1.4)
 
@@ -641,11 +651,44 @@ func _bang(ci: CanvasItem, at: Vector2, r: float) -> void:
 	_dot(ci, at + Vector2(0, r * 0.47), r * 0.18, Color.WHITE)
 
 
-func _smoke_column(ci: CanvasItem, at: Vector2, k: float) -> void:
-	for j in 6:
-		var u := fposmod(_clock * 0.22 + j / 6.0, 1.0)
-		var p := at + Vector2(40.0 * u * u * k + sin(_clock + j) * 8.0, -360.0 * u * k)
-		ci.draw_circle(p, (16.0 + 46.0 * u) * k, Color(0.3, 0.28, 0.3, 0.42 * (1.0 - u)))
+## A wreck's column of smoke. `grown` (0..1) is how far up it has risen yet: a fresh wreck's column climbs out of it
+## (it stood whole, 330 high, on the frame of the crash).
+func _smoke_column(ci: CanvasItem, at: Vector2, k: float, grown := 1.0) -> void:
+	var bank: Array = []
+	for j in 8:
+		var u := fposmod(_clock * 0.2 + j / 8.0, 1.0)
+		if u > grown:
+			continue
+		var p := at + Vector2(46.0 * u * u * k + sin(_clock + j) * 7.0, -330.0 * u * k)
+		var r := (22.0 + 30.0 * u) * k * minf(u / 0.07, 1.0) * (1.0 - smoothstep(0.6, 1.0, u))
+		if r > 1.5:
+			bank.append([p, r, Color(0.33, 0.31, 0.33), j * 1.9 + u * 2.0])
+	_clouds(ci, bank)
+
+
+## Clouds of smoke, each [its middle, its radius, its tone, its turn], in the racer's own line language: a billow of
+## three lobes, one ink rim round the bank of them (their ink first, then their bodies), a lighter tone on their upper
+## left. (the recordings' review, 2026-11-20, third pass: each puff was a flat see-through disc, growing as it faded:
+## "ghost circles" over the land behind a holed racer, round a crash and over a wreck. One round ball each, they
+## read as cannonballs: hence the lobes)
+func _clouds(ci: CanvasItem, bank: Array, rim := true) -> void:
+	var lobes: Array = []  # [middle, radius, tone]
+	for c: Array in bank:
+		var at: Vector2 = c[0]
+		var r := float(c[1])
+		var turn := float(c[3])
+		var tone := Color(c[2] as Color, 1.0)
+		lobes.append([at, r * 0.8, tone])
+		lobes.append([at + Vector2.from_angle(turn) * r * 0.52, r * 0.56, tone])
+		lobes.append([at + Vector2.from_angle(turn + 2.4) * r * 0.5, r * 0.48, tone])
+	if rim:
+		for l: Array in lobes:
+			_dot(ci, l[0], float(l[1]) + maxf(2.5, float(l[1]) * 0.08), INK)
+	for l: Array in lobes:
+		_dot(ci, l[0], l[1], l[2])
+	for l: Array in lobes:
+		var r := float(l[1])
+		_dot(ci, (l[0] as Vector2) + Vector2(-0.16, -0.2) * r, r * 0.74, (l[2] as Color).lightened(0.09))
 
 
 func _flames(ci: CanvasItem, at: Vector2, k: float) -> void:
@@ -974,13 +1017,23 @@ func _draw_air() -> void:
 			ci.draw_circle(sh.at, 22.0, INK)
 			ci.draw_circle(sh.at, 17.0, Color("ff8a1e"))
 			ci.draw_circle(sh.at, 8.0, Color("fff0b8"))
-	# the puffs behind (exhaust, smoke, spray, tyre smoke), fading before the HUD's left column
+	# the puffs behind (exhaust, smoke, spray, tyre smoke), gone before the HUD's left column: the small ones wisps
+	# that fade, the big ones clouds of smoke, inked, swelling then shrinking away
+	var clouds: Array = []
 	for p: Array in _puffs:
 		var u: float = p[2] / p[3]
 		var c: Color = p[6]
-		var a := c.a * (1.0 - u) * _hud_clear(p[0], 0.0, SMOKE_FADE)
+		var clear := _hud_clear(p[0], 0.0, SMOKE_FADE)
+		if float(p[5]) >= CLOUD_R:
+			var r := lerpf(p[4], float(p[5]) * CLOUD_FULL, 1.0 - pow(1.0 - minf(u / 0.22, 1.0), 2.0)) \
+					* (1.0 - smoothstep(0.7, 1.0, u)) * smoothstep(0.2, 0.85, clear)
+			if r >= CLOUD_LEAST:
+				clouds.append([p[0], r, c, float(p[7]) + float(p[2]) * 0.7])
+			continue
+		var a := c.a * (1.0 - u) * clear
 		if a > 0.0:
-			ci.draw_circle(p[0], lerpf(p[4], p[5], u), Color(c, a))
+			_dot(ci, p[0], lerpf(p[4], p[5], u), Color(c, a))
+	_clouds(ci, clouds)
 	# him
 	match world.mode:
 		FlightWorld.Mode.CHUTE:
@@ -989,12 +1042,24 @@ func _draw_air() -> void:
 		_:
 			_draw_plane(ci)
 			_draw_sights_on(ci)
-	# a crash's fireball
-	if _boom_age < 0.9:
-		var u := _boom_age / 0.9
-		ci.draw_circle(_boom, 60.0 + 260.0 * u, Color(1.0, 0.45, 0.1, 0.8 * (1.0 - u)))
-		ci.draw_circle(_boom, 40.0 + 170.0 * u, Color(1.0, 0.85, 0.4, 0.9 * (1.0 - u)))
-		ci.draw_circle(_boom, 20.0 + 70.0 * u, Color(1, 1, 0.9, 1.0 - u))
+	# a crash's fireball: an inked burst of lobes, orange round yellow round a pale heart, out at once then shrinking
+	# away over the smoke it leaves (the recordings' review, 2026-11-20, third pass: it was three flat see-through
+	# discs, the widest 320 across, fading as they grew)
+	if _boom_age < BOOM_TIME:
+		var u := _boom_age / BOOM_TIME
+		var k := (1.0 - pow(1.0 - minf(u / 0.22, 1.0), 3.0)) * (1.0 - smoothstep(0.5, 1.0, u))
+		var big := 150.0 * k
+		if big > CLOUD_LEAST:
+			var fire: Array = [[_boom, big * 0.62, Color("ff7a1a"), _boom_age * 2.0]]
+			var heart: Array = [[_boom, big * 0.4, Color("ffd24a"), 1.0 - _boom_age * 2.0]]
+			for j in 7:
+				var out := Vector2.from_angle(j * TAU / 7.0 + 0.4 + _boom_age * 0.8)
+				var far := 0.62 + 0.14 * float(j % 2)
+				fire.append([_boom + out * big * far, big * (0.4 - 0.08 * float(j % 3)), Color("ff7a1a"), out.angle()])
+				heart.append([_boom + out * big * far * 0.5, big * 0.2, Color("ffd24a"), out.angle()])
+			_clouds(ci, fire)
+			_clouds(ci, heart, false)
+			_dot(ci, _boom, big * 0.24, Color("fff6d8"))
 
 
 func _contrail(ci: CanvasItem, from: Vector2, length: float) -> void:
@@ -1146,7 +1211,7 @@ func _draw_way_in(ci: CanvasItem) -> void:
 func puff(at: Vector2, vel: Vector2, life: float, r0: float, r1: float, colour: Color) -> void:
 	if _puffs.size() > 160:
 		_puffs.pop_front()
-	_puffs.append([at, vel, 0.0, life, r0, r1, colour])
+	_puffs.append([at, vel, 0.0, life, r0, r1, colour, randf() * TAU])
 
 
 func _age_puffs(delta: float) -> void:
@@ -1172,9 +1237,9 @@ func _age_puffs(delta: float) -> void:
 		if world.hull < FlightWorld.HULL:  # holed: smoking from the holes, black and thick at the last
 			var last := world.hull <= 1
 			var hole: Vector2 = HOLES[int(_clock * 20.0) % ((FlightWorld.HULL - world.hull) * 2)]
-			puff(p + hole.rotated(-th), Vector2(-170.0 + randf_range(-40, 40), -40.0 + randf_range(-50, 30)), 1.4 if last else 1.1,
-					randf_range(10.0, 16.0), randf_range(56.0, 76.0) if last else randf_range(38.0, 56.0),
-					Color(0.08, 0.07, 0.07, 0.85) if last else Color(0.16, 0.14, 0.14, 0.78))
+			puff(p + hole.rotated(-th), Vector2(-170.0 + randf_range(-12, 12), -40.0 + randf_range(-14, 10)), 1.4 if last else 1.1,
+					randf_range(12.0, 16.0), randf_range(60.0, 76.0) if last else randf_range(44.0, 56.0),
+					Color(0.17, 0.15, 0.16, 0.85) if last else Color(0.37, 0.35, 0.37, 0.78))
 		if world.leak:
 			puff(tail + Vector2(30, -4), Vector2(-60, 30), 0.9, 4.0, 14.0, Color(0.95, 0.75, 0.9, 0.5))
 
@@ -1206,9 +1271,11 @@ func _feathers(ci: CanvasItem, b: FlightWorld.Bird, t: float) -> void:
 func boom(at: Vector2) -> void:
 	_boom = at
 	_boom_age = 0.0
-	for k in 18:
-		var v := Vector2.from_angle(randf() * TAU) * randf_range(120.0, 520.0)
-		puff(at, v, randf_range(0.6, 1.4), 20.0, 80.0, Color(0.18, 0.14, 0.12, 0.8) if k % 3 else Color(1.0, 0.6, 0.2, 0.85))
+	for k in 12:
+		# (a bank of smoke that holds together round the wreck and rises: flung far, each cloud was a rock in the air;
+		# the fire is the fireball's own, the orange clouds among them were blobs left on the land when it had gone)
+		var v := Vector2.from_angle(randf() * TAU) * randf_range(20.0, 110.0) + Vector2(0.0, -50.0)
+		puff(at, v, randf_range(0.8, 1.5), 24.0, 86.0, Color(0.3, 0.27, 0.27, 0.8))
 
 
 ## A villager fires: a flash at its weapon's tip, white powder smoke rolling out along the shot.
@@ -1228,7 +1295,8 @@ func holed(at: Vector2) -> void:
 		var v := Vector2.from_angle(randf() * TAU) * randf_range(220.0, 560.0)
 		puff(at, v, randf_range(0.18, 0.32), 9.0, 3.0, Color(1.0, 0.75, 0.3, 1.0) if k % 2 else Color(1.0, 0.95, 0.7, 1.0))
 	for k in 4:
-		puff(at, Vector2(randf_range(-260, -80), randf_range(-80, 40)), 0.8, 14.0, 50.0, Color(0.15, 0.12, 0.12, 0.75))
+		# (the first of his smoke, at the trail's own pace: flung wide, they were lumps in the air beside it)
+		puff(at, Vector2(randf_range(-200, -140), randf_range(-55, -25)), 0.8, 14.0, 50.0, Color(0.3, 0.28, 0.3, 0.75))
 
 
 ## A touchdown: tyre smoke.

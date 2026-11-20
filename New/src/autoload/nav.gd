@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## Moves between screens with a sunset circle wipe, and routes the Android back button. The
-## screen being left sinks back a little as the colour covers it; the next one settles into place
-## (from a little closer) as the colour opens.
+## screen being left comes a little closer round the tapped button as the colour covers it; the next
+## one settles into place (from a little closer) as the colour opens.
 
 const SCREENS := {
 	&"boot": "res://src/screens/boot_screen.gd",
@@ -16,7 +16,10 @@ const COVER_TIME := 0.28
 const REVEAL_TIME := 0.36
 const SETTLE_TAIL := 0.12  ## the next screen goes on settling this long after the colour has opened
 const MAX_STEP := 1.0 / 30.0  ## the most one frame may move the wipe on (a long frame must not eat it)
-const RECEDE := 0.965  ## scale the screen being left sinks to
+## Scale the screen being left grows to. (the recordings' review, 2026-11-20, third pass: it sank back to 0.965, and a
+## screen smaller than the window showed what lies behind it: a pale border crept in round Sky Pilot's logbook on the
+## way home, a dark one round a paused Savanna. A screen that grows has no edge to show.)
+const PUSH := 1.03
 const SETTLE := 1.04  ## scale the next screen settles from
 
 var current: Screen
@@ -24,6 +27,7 @@ var current_name := &""
 var _host: Control
 var _wipe: ColorRect
 var _busy := false
+var _by_key := false  ## the back key asks for the change: no button was tapped
 
 func _ready() -> void:
 	layer = 100
@@ -42,14 +46,16 @@ func _ready() -> void:
 func attach(host: Control) -> void:
 	_host = host
 
-## Opens a screen. `from` is where the wipe starts (the button that was tapped), in screen units.
+## Opens a screen. `from` is where the wipe starts, in screen units. Left out, it starts at the button under the finger,
+## the one that was tapped, and in the middle of the screen when there is none. (the recordings' review, 2026-11-20,
+## third pass: HOME on a pause panel or on a results card opened the colour in the middle of the screen, on nothing.)
 func go(name: StringName, data := {}, from := Vector2(-1, -1)) -> void:
 	if _busy:
 		return
 	_busy = true
 	get_tree().paused = false
 	var view := _host.get_viewport_rect().size
-	var center := from if from.x >= 0 else view / 2
+	var center := from if from.x >= 0 else _tapped(view)
 	if current:
 		_wipe.mouse_filter = Control.MOUSE_FILTER_STOP
 		Audio.play_sfx(&"wipe", 1.0, 0.8)
@@ -72,6 +78,13 @@ func go(name: StringName, data := {}, from := Vector2(-1, -1)) -> void:
 	_wipe.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_busy = false
 
+## The middle of the button under the finger, or the middle of the screen (no button there, or the back key asked).
+func _tapped(view: Vector2) -> Vector2:
+	var under := _host.get_viewport().gui_get_hovered_control()
+	if _by_key or not (under is BaseButton) or not under.is_visible_in_tree():
+		return view / 2
+	return (under.get_global_transform_with_canvas() * (under.size * 0.5)).clamp(Vector2.ZERO, view)
+
 func reset() -> void:
 	current = null
 	current_name = &""
@@ -92,7 +105,7 @@ func _swap(name: StringName, data: Dictionary) -> void:
 	Services.analytics.set_crash_key("screen", String(name))
 
 ## The colour covers the screen (reveal off) or opens on the next one (reveal on), from `center`. The screen under it
-## moves with it round that point: the one being left sinks back, the next one settles from a little closer. Stepped
+## moves with it round that point: the one being left comes closer, the next one settles from a little closer. Stepped
 ## by hand, each frame's step capped at MAX_STEP: a long frame (the next screen loading) holds the wipe still for
 ## that frame and never skips it.
 func _wipe_step(center: Vector2, view: Vector2, reveal: bool) -> void:
@@ -116,9 +129,11 @@ func _wipe_step(center: Vector2, view: Vector2, reveal: bool) -> void:
 			if reveal:  # (it settles a little longer than the colour takes to open)
 				screen.scale = Vector2.ONE * lerpf(SETTLE, 1.0, 1.0 - pow(1.0 - t / (time + SETTLE_TAIL), 3.0))
 			else:
-				screen.scale = Vector2.ONE * lerpf(1.0, RECEDE, pow(p, 3.0))
+				screen.scale = Vector2.ONE * lerpf(1.0, PUSH, pow(p, 3.0))
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and current and not _busy:
+		_by_key = true
 		current.back()
+		_by_key = false

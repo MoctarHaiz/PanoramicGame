@@ -24,6 +24,7 @@ const BURST_TIME := 0.55  ## RANK UP's burst of beads, in seconds
 const BURST_BEADS := 16
 const BURST_SPREAD := 26.0  ## units its fans open over and under its words' middle
 const WIDE := 1150.0  ## a screen this wide (units) has the goals beside the result
+const RANK_TAG_GAP := 30.0  ## (narrow) units between the rank chip's beads and RANK UP beside them
 const HERO_REACH := 124.0  ## (wide) units his ring reaches right of his feet: the middle column's lines keep off it
 const STATS_MIN := 20  ## the run's tally shrinks to this size on one line before it takes two
 const FILL := 1.0  ## seconds the run's beads take to be strung on the long thread
@@ -212,7 +213,17 @@ func _draw() -> void:
 	if world.best_streak >= 2:
 		stats.append(TranslationServer.translate("W3_BEST_STREAK").format([world.best_streak]))
 	var room := _room(cx, wide)
-	var fs := _fit(Ui.font_strong, gap.join(stats), 24, STATS_MIN, room)
+	# (the recordings' review, 2026-11-20, third pass: on a lost night a tally of two lines pushed the way's line of
+	# beads down behind the buttons, his face on it and his best's tick hidden. A lost night keeps its tally to one
+	# line, the way's line under it: the streak gives way first, then the banished)
+	var least := STATS_MIN
+	if not _won:
+		least = STATS_MIN - 2
+		while stats.size() > 1 and _fit(Ui.font_strong, gap.join(stats), 24, least, room) < 0:
+			stats.pop_back()
+		if stats.size() == 1:
+			least = 12
+	var fs := _fit(Ui.font_strong, gap.join(stats), 24, least, room)
 	var foot := disc  # (where the lines under it hang from: a line lower when the tally takes two)
 	if fs > 0:
 		_text(Ui.font_strong, gap.join(stats), fs, disc + Vector2(0, 98), Color(CREAM, 0.85))
@@ -574,10 +585,21 @@ func _draw_thread_line(at: Vector2) -> void:
 
 
 ## On a narrow screen: the rank chip, then the thread's line, centred on `centre` (their baseline), shrunk to `room`.
+## (the recordings' review, 2026-11-20, third pass: on an iPad a rank won played its sound and showed nothing, the row
+## still read the old rank. Now the rank's number turns to the next one with the panel's punch, its three beads swell,
+## and RANK UP pops between the chip and the thread, its room kept from the start so nothing shifts as it comes.)
 func _draw_rank_row(centre: Vector2, room: float) -> void:
-	var head := TranslationServer.translate("W3_RANK").format([int(news.rank) + 1])
-	var chip := Ui.font_slant.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x + 82.0
+	var f: Font = Ui.font_slant
+	var ranked_up: bool = news.get("rank_up", false)
+	var head := TranslationServer.translate("W3_RANK").format([int(news.rank) + (2 if ranked_up else 1)])
+	var chip := f.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x + 82.0
 	var total := chip
+	var tag := ""
+	var tag_w := 0.0
+	if ranked_up:
+		tag = TranslationServer.translate("W3_RANK_UP")
+		tag_w = f.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+		total += RANK_TAG_GAP + tag_w
 	if news.has("string_after"):
 		var now := _strung()
 		var won := WeaverThreads.count(now)
@@ -586,29 +608,75 @@ func _draw_rank_row(centre: Vector2, room: float) -> void:
 			words = _to_go(WeaverThreads.at(won) - now)
 		total += 40.0 + Ui.font_strong.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 157.0
 	var k := minf(1.0, room / total)
-	draw_set_transform(centre * (1.0 - k) + Vector2(0.0, _rise()), 0.0, Vector2(k, k))  # (rising with the page)
+	var off := centre * (1.0 - k) + Vector2(0.0, _rise())  # (rising with the page)
+	draw_set_transform(off, 0.0, Vector2(k, k))
 	var x0 := centre.x - total * 0.5
-	_draw_rank_chip(Vector2(x0 + chip + 8.0, centre.y))
+	_draw_rank_chip(Vector2(x0 + chip + 8.0, centre.y), off, k)
+	var up := _rank_up_since()
+	if up >= 0.0:
+		var mid := Vector2(x0 + chip + RANK_TAG_GAP + tag_w * 0.5, centre.y)
+		var pk := _pop_in(up)
+		_tag_burst(mid + Vector2(0.0, -9.0), tag_w * 0.5, up)
+		_text(f, tag, int(26.0 * pk), mid + Vector2(0.0, -4.0 * (1.0 - pk)), Color("ffb347").lerp(CREAM, 0.5 * exp(-up * 4.0)))
 	if news.has("string_after"):
 		_draw_thread_line(Vector2(x0 + total, centre.y))
 	draw_set_transform(Vector2(0.0, _rise()))
 
 
-## The rank and its three beads, right-aligned at `at` (its baseline's right end).
-func _draw_rank_chip(at: Vector2) -> void:
+## The rank and its three beads, right-aligned at `at` (its baseline's right end), in a row moved by `off` and scaled
+## by `k`: each goal met this run lights its bead in turn, popping; as the rank goes up its number turns, punched and
+## lit, and the three beads swell left to right.
+func _draw_rank_chip(at: Vector2, off: Vector2, k: float) -> void:
 	var f: Font = Ui.font_slant
-	var mask := int(news.goals_after) if not news.get("rank_up", false) else 7
-	var head := TranslationServer.translate("W3_RANK").format([int(news.rank) + 1])
+	var up := _rank_up_since()
+	var head := TranslationServer.translate("W3_RANK").format([int(news.rank) + (2 if up >= 0.0 else 1)])
 	var hw := f.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
 	var x := at.x - hw - 90.0
+	var lit := exp(-up * 4.0) if up >= 0.0 else 0.0
+	var punch := 1.0 + RANK_PUNCH * exp(-up * 7.0) if up >= 0.0 else 1.0
+	var hmid := Vector2(x + hw * 0.5, at.y - 9.0)
+	draw_set_transform(off + hmid * k * (1.0 - punch), 0.0, Vector2(k * punch, k * punch))
 	draw_string_outline(f, Vector2(x, at.y), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 10, INK)
-	draw_string(f, Vector2(x, at.y), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, GOLD)
-	for k in 3:
-		var b := Vector2(at.x - 70.0 + k * 26.0, at.y - 9.0)
-		if mask & (1 << k):
-			BeadArt.shiny(self, b, 10.0, WeaverGoals.MET)
+	draw_string(f, Vector2(x, at.y), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, GOLD.lerp(CREAM, 0.75 * lit))
+	draw_set_transform(off, 0.0, Vector2(k, k))
+	var shown := int(news.goals_before)
+	for j in 3:
+		var pop := _swell(up, j)
+		var order := _new_goals.find(j)
+		if order >= 0:
+			var since := _clock - (GOALS_AT + GOAL_STEP * order)
+			if since >= 0.0:
+				shown |= 1 << j
+				pop = maxf(pop, 1.0 + 0.6 * exp(-since * 8.0))
+		var b := Vector2(at.x - 70.0 + j * 26.0, at.y - 9.0)
+		if shown & (1 << j):
+			BeadArt.shiny(self, b, 10.0 * pop, WeaverGoals.MET)
 		else:
 			BeadArt.bead(self, b, 10.0, Color(0.32, 0.28, 0.5))
+
+
+## RANK UP's burst on a narrow screen's row, `t` seconds in, round `at` (its words' middle, `half` their half width):
+## a few beads thrown flat out of its two ends, shrinking away solid, and three short gold rays at each end drawn in
+## and gone. It keeps to the row's own height: the title sits close over it, the ancestors' rays close under it.
+func _tag_burst(at: Vector2, half: float, t: float) -> void:
+	if t >= BURST_TIME:
+		return
+	var u := t / BURST_TIME
+	var out := 1.0 - pow(1.0 - u, 3.0)
+	for j in 6:
+		var side := 1.0 if j < 3 else -1.0
+		var fan := float(j % 3) - 1.0  # -1 (up), 0, 1 (down)
+		var d := Vector2(side * (half + 4.0 + (22.0 - 6.0 * absf(fan)) * out), fan * 11.0 * out)
+		var r := 6.0 * (1.0 - u * u * u)
+		if r > 1.0:
+			BeadArt.shiny(self, at + d, r, OrbitView.BEAD_TONES[j % OrbitView.BEAD_TONES.size()])
+	if u < 0.55:
+		var v := u / 0.55
+		for j in 6:
+			var side := 1.0 if j < 3 else -1.0
+			var dir := Vector2(side, (float(j % 3) - 1.0) * 0.45).normalized()
+			var near := at + Vector2(side * (half + 8.0), 0.0) + dir * (4.0 + 12.0 * v)
+			draw_line(near, near + dir * 14.0 * (1.0 - v), GOLD, 3.0 * (1.0 - v) + 1.0, true)
 
 
 ## How wide a line centred at `cx` may be: on a wide screen between his ring on the left and the goals' panel on the
