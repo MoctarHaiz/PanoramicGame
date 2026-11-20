@@ -1120,9 +1120,9 @@ static func _flame_drop(node: Node2D, c: Vector2, d: Vector2, r: float, colour: 
 	node.draw_colored_polygon(pts, colour)
 
 
-## An expanding ring of light.
+## An expanding ring of light (its node, freed when it ends).
 static func ring(parent: Node, at: Vector2, from_radius: float, to_radius: float, time: float, colour: Color,
-		width := 10.0) -> void:
+		width := 10.0) -> Node2D:
 	var node := Node2D.new()
 	node.position = at
 	node.material = additive()
@@ -1139,6 +1139,7 @@ static func ring(parent: Node, at: Vector2, from_radius: float, to_radius: float
 		state[0] = k
 		node.queue_redraw(), 0.0, 1.0, time)
 	t.tween_callback(node.queue_free)
+	return node
 
 
 ## A ribbon that fades behind a moving node (`seconds` long), added onto the scene if `light`.
