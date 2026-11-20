@@ -592,6 +592,8 @@ const DART_SLIDE := 1400.0  ## (round 105) HUD units a second a dart slides to i
 var _dart_way := {}  ## (round 105) each star-eater's dart (by its index): the way it last slid off him along its edge
 var _dart_at := {}  ## ... and where it was drawn, eased
 var _dart_eased := 0.0  ## ... the clock when that last eased
+const DART_PAD := 64.0  ## (recording review, pass 7) a dart's middle keeps this far from the top's plates ...
+const DART_APART := 140.0  ## ... and two darts' middles this far apart (their ringed discs swell to 59: night between)
 
 
 ## Each star-eater near him but out of the frame: a red arrowhead in a hot glow at the frame's edge, pointing at it
@@ -606,6 +608,7 @@ func _draw_beasts_away(safe: Rect2) -> void:
 	_dart_eased = _clock
 	var ways := {}
 	var shown := {}
+	var goals: Array[Vector2] = []
 	for i in world.beasts.size():
 		var b := world.beasts[i]
 		if not b.alive:
@@ -628,9 +631,18 @@ func _draw_beasts_away(safe: Rect2) -> void:
 		# head. It slides along its edge off him, pointing at the beast from there. Round 105: as he passed under it,
 		# it jumped from one side of his head to the other and back from frame to frame, its ringed disc blinking on
 		# and off: it keeps the side it slid to, and slides to a new place, never jumps)
-		var slid := _off_him(at, inner, absf(d.x) * inner.size.y > absf(d.y) * inner.size.x, q, _dart_way.get(i, 0.0))
+		var on_side := absf(d.x) * inner.size.y > absf(d.y) * inner.size.x
+		var slid := _off_him(at, inner, on_side, q, _dart_way.get(i, 0.0))
 		ways[i] = slid[1]
-		at = _dart_at[i].move_toward(slid[0], DART_SLIDE * dt) if _dart_at.has(i) else slid[0]
+		# (recording review, pass 7: several star-eaters round him and up to his left, a dart sat on the sky dial,
+		# hiding how far he had come, another on the score, two on one another: one red blot. A dart drops under the
+		# top's plates and steps along its edge off the darts already placed)
+		# (placed where it is drawn, a step in from the edge: see the disc below)
+		var box := Rect2(safe.position + Vector2(72.0, 72.0), safe.size - Vector2(144.0, 144.0))
+		var goal: Vector2 = (slid[0] as Vector2).clamp(box.position, box.end)
+		goal = _under_top(_off_darts(_under_top(goal), goals, on_side, _dart_at.get(i, q), box))
+		goals.append(goal)
+		at = _dart_at[i].move_toward(goal, DART_SLIDE * dt) if _dart_at.has(i) else goal
 		shown[i] = at
 		var dir := (q - at).normalized()
 		var side := dir.orthogonal()
@@ -682,6 +694,41 @@ func _off_him(at: Vector2, inner: Rect2, on_side: bool, q: Vector2, keep: float)
 			best = [p, way]
 			best_cost = cost
 	return best
+
+
+## `at` dropped straight down until a dart's ringed disc there is clear of the top's plates: the sky dial, his lights'
+## tab, the score's disc with its pill, its thread's beads and the pause button.
+func _under_top(at: Vector2) -> Vector2:
+	var dc := Vector2(dial_disc.x, dial_disc.y)
+	var reach := dial_disc.z + DART_PAD
+	if at.distance_to(dc) < reach:
+		at.y = dc.y + sqrt(reach * reach - (at.x - dc.x) * (at.x - dc.x))
+	var disc := _score.position + _score.size * 0.5
+	var sx := disc.x - DISC - 100.0
+	for r: Rect2 in [_tab_rect, Rect2(sx, 0.0, get_rect().size.x - sx, disc.y + DISC + 26.0)]:
+		if r.grow(DART_PAD).has_point(at):
+			at.y = r.end.y + DART_PAD
+	return at
+
+
+## `at` stepped along its edge (`on_side`: the left or right one) until it is DART_APART from each dart already
+## placed (`placed`): to the side of that dart `was` lies on (where this dart was drawn last, so it never hops from
+## one side to the other), the other side if that leaves `box` (where a dart may be drawn).
+func _off_darts(at: Vector2, placed: Array[Vector2], on_side: bool, was: Vector2, box: Rect2) -> Vector2:
+	var along := Vector2.DOWN if on_side else Vector2.RIGHT
+	var room := box.grow(1.0)
+	for n in 2:
+		for p in placed:
+			if at.distance_to(p) >= DART_APART:
+				continue
+			var across := (at - p).dot(along.orthogonal())
+			var step := sqrt(maxf(DART_APART * DART_APART - across * across, 0.0))
+			var way := signf((was - p).dot(along))
+			if way == 0.0:
+				way = 1.0
+			var base := p + along.orthogonal() * across
+			at = base + along * way * step if room.has_point(base + along * way * step) else base - along * way * step
+	return at
 
 
 ## Whether a dart at `p` is DART_CLEAR from his body, its ringed disc's DART_RING more.
