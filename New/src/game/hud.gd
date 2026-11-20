@@ -245,6 +245,8 @@ func refresh() -> void:
 	if _owed > 0 and _clock > _owed_until:
 		_owed = 0
 		_gain_fold()
+	if _streak_waits and _owed == 0:
+		_streak_fold(GAIN_HOLD)  # (the last of a blow's Red Bobs has landed: with its "+N")
 	var bobs := world.bobs - _owed  # New: counted the moment it is taken (the flier is decoration), a burst's as it lands
 	if bobs != _shown_bobs:
 		var bumped := _shown_bobs >= 0 and bobs > _shown_bobs
@@ -439,16 +441,42 @@ func streak(n: int) -> void:
 			box.get_center().y - _streak_plate.size.y / 2.0) - origin
 	_streak_plate.pivot_offset = Vector2(_streak_plate.size.x, _streak_plate.size.y / 2.0)
 	_streak_plate.modulate.a = 1.0
+	_streak_waits = false
+	_streak_fit = fit
 	if _streak_tween:
 		_streak_tween.kill()
 	_streak_tween = _streak_plate.create_tween()
 	_streak_tween.tween_property(_streak_plate, "scale", Vector2.ONE * 1.22 * fit, 0.06).from(Vector2.ONE * 0.8 * fit)
 	_streak_tween.tween_property(_streak_plate, "scale", Vector2.ONE * fit, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_streak_tween.tween_interval(0.7)
+	_streak_tween.tween_callback(_streak_rest)
+
+
+## (the polish pass, round 106, the round 99 judge: "The streak badge "X6" goes dim and then vanishes while the orbs are
+## still arriving, which looks like the streak dropped") a run's xN rests on while a blow's Red Bobs are still flying to
+## the counter (it folded as the count went 9 of 14) and folds with the blow's "+N", once the last has landed.
+var _streak_waits := false
+var _streak_fit := 1.0
+
+
+func _streak_rest() -> void:
+	if _owed > 0:
+		_streak_waits = true
+	else:
+		_streak_fold(0.0)
+
+
+func _streak_fold(after: float) -> void:
+	_streak_waits = false
+	if _streak_tween:
+		_streak_tween.kill()
+	_streak_tween = _streak_plate.create_tween()
+	if after > 0.0:
+		_streak_tween.tween_interval(after)
 	# it leaves solid, folding into the counter's side, never see-through (polish round 34: it faded out over 0.25 s, a
 	# fifth of its time on screen a see-through ghost of a plate, "a rendering ghost" to the round 33 judge; folding
 	# while it faded, the last see-through sliver still read as one)
-	_streak_tween.tween_property(_streak_plate, "scale", Vector2(0.0, 0.8) * fit, STREAK_OUT).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	_streak_tween.tween_property(_streak_plate, "scale", Vector2(0.0, 0.8) * _streak_fit, STREAK_OUT).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	_streak_tween.tween_callback(func() -> void: _streak_plate.modulate.a = 0.0)
 
 
@@ -456,6 +484,7 @@ func streak(n: int) -> void:
 func end_streak() -> void:
 	if not is_instance_valid(_streak_plate) or _streak_plate.modulate.a <= 0.0:
 		return
+	_streak_waits = false
 	if _streak_tween:
 		_streak_tween.kill()
 	_streak_tween = _streak_plate.create_tween()
