@@ -89,6 +89,7 @@ static var _bubble_tex: Texture2D
 static var _glow_tex: Texture2D
 static var _puff_tex: Texture2D
 static var _dust_tex: Array[Texture2D] = [null, null, null, null]  # ink and body, world 1's then the Moon Kingdom's
+static var _drop_tex: Array[Texture2D] = [null, null]  # a splash's drop: its ink, its body
 static var _vignette_tex: Texture2D
 static var _edge_tex: Texture2D
 static var _additive: CanvasItemMaterial
@@ -841,31 +842,14 @@ static func _hero_rect(card: Control, to_local: Transform2D) -> Rect2:
 	return Rect2()
 
 
-## A body falling into a pool (or leaping out): a column of water thrown up and falling back, drops
-## of several sizes, two ripple rings of foam spreading flat on the surface.
+## A body falling into a pool (or leaping out): a crown of water thrown up and sinking back, drops of several sizes,
+## two ripple rings of foam spreading flat on the surface.
+## (The polish pass, round 109: its column and drops were soft white puffs, "soft, airbrushed blobs with no ink outline,
+## which clashes with the hand-inked hero"; now the crown and the drops are inked as the dust is.)
 static func splash(parent: Node, at: Vector2, size := 1.0) -> void:
-	var column := Sprite2D.new()  # the column: a soft white plume that rises and collapses
-	column.texture = puff_texture()
-	column.position = at
-	column.modulate = Color(0.9, 0.98, 1.0, 0.85)
-	column.offset = Vector2(0, -column.texture.get_height() / 2.0)
-	column.scale = Vector2(0.9, 0.3) * size
-	parent.add_child(column)
-	var t := column.create_tween()
-	t.tween_property(column, "scale", Vector2(0.6, 2.6) * size, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	t.tween_property(column, "scale", Vector2(1.2, 0.4) * size, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	t.parallel().tween_property(column, "modulate:a", 0.0, 0.3)
-	t.tween_callback(column.queue_free)
+	_crown(parent, at, size)
 	for spec: Array in [[22, Vector2(380, 900), 0.6], [10, Vector2(250, 650), 1.1]]:  # small and big drops
-		var drops := burst(parent, at, [Color(1, 1, 1, 0.95), Color("c9f1fb"), Color("86d9ee")] as Array[Color],
-				int(spec[0] * size), spec[1] * size, 2200.0, 0.85, spec[2] * size)
-		drops.texture = puff_texture()
-		drops.direction = Vector2.UP
-		drops.spread = 32.0
-		drops.angular_velocity_min = 0.0
-		drops.angular_velocity_max = 0.0
-		drops.damping_min = 10.0
-		drops.damping_max = 40.0
+		_drops(parent, at, int(spec[0] * size), spec[1] * size, spec[2] * size)
 	for k in 2:  # the ripples, seen from the side: flat rings, the second a little later
 		var ring_node := Node2D.new()
 		ring_node.position = at
@@ -879,6 +863,186 @@ static func splash(parent: Node, at: Vector2, size := 1.0) -> void:
 		later.tween_callback(ring_node.queue_free)
 	# (the polish pass, round 107: its foam was the ground's dust, the inked puffs of slate or earth: grey stones
 	# bobbing on the water by him as he broke the surface; the ripples are its foam)
+
+
+## A splash's water, drawn as the fighters are: flat in two tones lit from the upper left, one ink line round it all.
+const SPLASH_TONES: Array[Color] = [Color(0.84, 0.95, 1.0), Color(0.45, 0.72, 0.89)]  ## lit, shade
+const SPLASH_LINE := 6.0  ## the crown's ink line, in its parent's units
+const SPLASH_HEIGHT := 150.0  ## the crown's height at its top, for a splash of size 1
+## the crown's foot, just under the surface (the water's line over it): nothing of it lower, where the lake's front would
+## show its ink through the water
+const SPLASH_CUT := 2.0
+const SPLASH_RISE := 0.15  ## seconds it takes to rise...
+const SPLASH_SINK := 0.3  ## ... and to sink back, leaning out (solid, never fading through)
+## the crown's tongues: lean (degrees from upright), length and half width (of its height)
+const SPLASH_TONGUES: Array[Vector3] = [Vector3(-40.0, 0.5, 0.11), Vector3(-18.0, 0.82, 0.14), Vector3(0.0, 1.0, 0.15),
+		Vector3(20.0, 0.78, 0.14), Vector3(42.0, 0.48, 0.11)]
+const DROP_LINE := 0.22  ## a drop's ink line, of its radius
+
+## The crown: tongues of water thrown up round the point where a body breaks the surface, their feet flat on it, under
+## the water's line; all the inks first, then the bodies over them, so the crown has one line round it.
+static func _crown(parent: Node, at: Vector2, size: float) -> void:
+	var node := Node2D.new()
+	node.position = at
+	parent.add_child(node)
+	var ink := MOON_DUST_INK if Worlds.is_moon() else DUST_INK
+	var full := SPLASH_HEIGHT * size
+	var state := [0.0]
+	node.draw.connect(func() -> void:
+		var k: float = state[0]
+		var rise := SPLASH_RISE / (SPLASH_RISE + SPLASH_SINK)
+		var h := 0.0
+		var lean := 1.0
+		if k < rise:
+			var u := k / rise
+			h = full * (0.2 + 0.8 * (1.0 - (1.0 - u) * (1.0 - u)))
+		else:
+			var u := (k - rise) / (1.0 - rise)
+			h = full * (1.0 - u * u)
+			lean = 1.0 + 0.5 * u
+		if h < 4.0:
+			return
+		var shapes: Array[PackedVector2Array] = []
+		var lits: Array[PackedVector2Array] = []
+		for t in SPLASH_TONGUES:
+			shapes.append(_tongue(t, h, full, lean, 1.0, 0.0))
+			lits.append(_tongue(t, h * 0.9, full, lean, 0.5, -0.45))
+		for s in shapes:
+			if s.size() >= 3:
+				node.draw_colored_polygon(s, ink)
+				node.draw_polyline(_above(s), ink, SPLASH_LINE * 2.0, true)
+		for s in shapes:
+			if s.size() >= 3:
+				node.draw_colored_polygon(s, SPLASH_TONES[1])
+		for s in lits:
+			if s.size() >= 3:
+				node.draw_colored_polygon(s, SPLASH_TONES[0]))
+	var tw := node.create_tween()
+	tw.tween_method(func(k: float) -> void:
+		state[0] = k
+		node.queue_redraw(), 0.0, 1.0, SPLASH_RISE + SPLASH_SINK)
+	tw.tween_callback(node.queue_free)
+
+
+## One tongue of the crown, `h` tall over the surface: wide at its foot (flat on the surface), bending out and narrowing
+## to a round end, as a jet of water; `thin` of its width, moved across by `shift` of it (the lit part: toward the
+## light, on its left).
+static func _tongue(t: Vector3, h: float, full: float, lean: float, thin: float, shift: float) -> PackedVector2Array:
+	var a := deg_to_rad(t.x * lean)
+	var d := Vector2(sin(a), -cos(a))
+	var n := Vector2(cos(a), sin(a))
+	var w0 := t.z * full * (0.6 + 0.4 * h / full)
+	var length := maxf(t.y * h - w0 * 0.45, 1.0)  # (to the round end's middle)
+	var foot := Vector2(sin(a) * full * 0.22, SPLASH_CUT)
+	var bend := signf(t.x) * length * 0.18
+	var left := PackedVector2Array()
+	var right := PackedVector2Array()
+	var c := foot
+	var w := w0
+	for i in 7:
+		var s := i / 6.0
+		w = w0 * (1.0 - 0.55 * s)
+		c = foot + d * length * s + n * (bend * s * s + shift * w)
+		if i == 0:  # its foot, flat on the surface
+			c.y = SPLASH_CUT
+			left.append(c - Vector2(w * thin / cos(a), 0.0))
+			right.append(c + Vector2(w * thin / cos(a), 0.0))
+			continue
+		left.append(c - n * w * thin)
+		right.append(c + n * w * thin)
+	var ahead := (d * length + n * 2.0 * bend).normalized()  # the end's heading
+	var side := Vector2(-ahead.y, ahead.x)
+	for i in range(1, 6):  # its round end, from the left side over to the right
+		var turn := PI * i / 6.0
+		left.append(c - side * cos(turn) * w * thin + ahead * sin(turn) * w * thin)
+	right.reverse()
+	var kept := Geometry2D.intersect_polygons(left + right, PackedVector2Array([Vector2(-9000, -9000),
+			Vector2(9000, -9000), Vector2(9000, SPLASH_CUT), Vector2(-9000, SPLASH_CUT)]))  # never under the water
+	return kept[0] if not kept.is_empty() else PackedVector2Array()
+
+
+## A tongue's outline without its foot along the surface (the water's own line is there): from the end of its foot
+## round to the other end.
+static func _above(shape: PackedVector2Array) -> PackedVector2Array:
+	var n := shape.size()
+	var start := -1
+	for j in n:
+		if _on_cut(shape[j]) and _on_cut(shape[(j + 1) % n]) and not _on_cut(shape[(j + 2) % n]):
+			start = (j + 1) % n
+			break
+	var line := PackedVector2Array()
+	if start < 0:  # (all above the surface)
+		line = shape.duplicate()
+		line.append(shape[0])
+		return line
+	for k in n:
+		line.append(shape[(start + k) % n])
+		if k > 0 and _on_cut(shape[(start + k) % n]):
+			break
+	return line
+
+
+static func _on_cut(p: Vector2) -> bool:
+	return p.y >= SPLASH_CUT - 0.01
+
+
+## A splash's drops: two emitters on one seed, the ink under (each drop a little bigger), the bodies over it; each
+## drop shrinks away at the end, never fading through.
+static func _drops(parent: Node, at: Vector2, amount: int, speed: Vector2, size: float) -> void:
+	var cloud := randi()
+	var ink := MOON_DUST_INK if Worlds.is_moon() else DUST_INK
+	for body in 2:
+		var p := CPUParticles2D.new()
+		p.position = at
+		p.one_shot = true
+		p.explosiveness = 0.92
+		p.amount = amount
+		p.lifetime = 0.85
+		p.use_fixed_seed = true
+		p.seed = cloud
+		p.texture = drop_texture(body == 1)
+		p.direction = Vector2.UP
+		p.spread = 32.0
+		p.initial_velocity_min = speed.x
+		p.initial_velocity_max = speed.y
+		p.gravity = Vector2(0, 2200)
+		p.damping_min = 10.0
+		p.damping_max = 40.0
+		p.scale_amount_min = 0.55 * size
+		p.scale_amount_max = size
+		var shrink := Curve.new()
+		shrink.add_point(Vector2(0, 1))
+		shrink.add_point(Vector2(0.7, 0.9))
+		shrink.add_point(Vector2(1, 0))
+		p.scale_amount_curve = shrink
+		var g := Gradient.new()
+		g.interpolation_mode = Gradient.GRADIENT_INTERPOLATE_CONSTANT
+		g.offsets = PackedFloat32Array([0.0, 0.5])
+		g.colors = PackedColorArray([Color.WHITE, Color(0.9, 0.97, 1.0)] if body == 1 else [ink, ink])
+		p.color_initial_ramp = g
+		parent.add_child(p)
+		p.emitting = true
+		p.finished.connect(p.queue_free)
+
+
+## A drop of a splash (_drops()): its ink, a disc, or its body, the disc drawn in by its line, in the splash's shade
+## with a glint of its lit tone at its upper left; hard-edged.
+static func drop_texture(body: bool) -> Texture2D:
+	var k := int(body)
+	if not _drop_tex[k]:
+		var img := Image.create_empty(32, 32, false, Image.FORMAT_RGBA8)
+		for y in 32:
+			for x in 32:
+				var u := Vector2(x + 0.5, y + 0.5) / 16.0 - Vector2.ONE
+				var d := u.length() - 0.94
+				if not body:
+					img.set_pixel(x, y, Color(1, 1, 1, clampf(-d * 12.0, 0.0, 1.0)))
+					continue
+				var lit := clampf(((u + Vector2(0.28, 0.32)).length() - 0.26) * 12.0, 0.0, 1.0)
+				img.set_pixel(x, y, Color(SPLASH_TONES[0].lerp(SPLASH_TONES[1], lit), clampf(-(d + DROP_LINE) * 12.0, 0.0, 1.0)))
+		img.generate_mipmaps()
+		_drop_tex[k] = ImageTexture.create_from_image(img)
+	return _drop_tex[k]
 
 
 ## Savanna dust kicked up at the feet: puffs that swell, spreading along the ground (`spread` px/s), rising a little,
