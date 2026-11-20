@@ -39,9 +39,9 @@ const RADIO_OUT := 0.22  ## and sinks back out under it, solid all the while (ro
 const LEAVE := 0.24  ## seconds the plates take to slide off at the end
 const SCORE_PUNCH := 0.3  ## (round 88) seconds a gain's punch of the score's digits takes to settle
 const EDGE_GAP := 86.0  ## (round 103) px between two jets' arrows on the right edge (each 75 tall at its throb's peak)
-const BANG_SIZE := 50  ## (round 104) the edge warnings' "!" font size (was 44)
 const EDGE_SLIDE := 1600.0  ## (round 103) px/s an edge arrow slides to its place as a bunch spreads or closes (no jump)
-const EDGE_PLATE := Vector2(116.0, 70.0)  ## (round 110) an edge warning's plate: its "!" and arrowhead on it
+const EDGE_PLATE := Vector2(140.0, 52.0)  ## (round 110) an edge warning's plate: its jet and arrowhead on it
+const EDGE_ICON := Vector2(86.0, 36.0)  ## (round 111) the jet's picture on it: at most this wide and tall, nose left
 const SCORE_KICK := 0.22  ## (round 88) the most it grows them by (so they stay inside the plate: tw < 200 px)
 
 var world: FlightWorld
@@ -664,7 +664,6 @@ func _draw_traffic_edge(safe: Rect2) -> void:
 		var id: int = marks[n][2]
 		eased[id] = move_toward(_edge_y[id], ys[n], EDGE_SLIDE * dt) if _edge_y.has(id) else float(ys[n])
 	_edge_y = eased
-	var bang_w := Ui.font_slant.get_string_size("!", HORIZONTAL_ALIGNMENT_LEFT, -1, BANG_SIZE).x
 	for n in marks.size():
 		var y: float = _edge_y[marks[n][2]]
 		var cargo: bool = marks[n][1] == &"cargo"
@@ -677,13 +676,19 @@ func _draw_traffic_edge(safe: Rect2) -> void:
 		var plate := Rect2(x + 30.0 - EDGE_PLATE.x, y - EDGE_PLATE.y / 2.0, EDGE_PLATE.x, EDGE_PLATE.y)
 		draw_style_box(_edge_plates[int(cargo)], plate)
 		var throb := 1.0 + 0.12 * sin(_clock * 14.0)
-		var pts := PackedVector2Array([Vector2(x + 18, y), Vector2(x - 12, y - 21), Vector2(x - 12, y + 21)])
+		var pts := PackedVector2Array([Vector2(x + 16, y), Vector2(x - 8, y - 17), Vector2(x - 8, y + 17)])
 		var arrow := PackedVector2Array()
 		for p in pts:
 			arrow.append(Vector2(x, y) + (p - Vector2(x, y)) * throb)
 		draw_colored_polygon(arrow, colour)
-		var bang := Vector2((plate.position.x + x - 12.0) / 2.0 - bang_w / 2.0, y + 18.0)
-		draw_string(Ui.font_slant, bang, "!", HORIZONTAL_ALIGNMENT_LEFT, -1, BANG_SIZE, colour)
+		# (the polish pass, round 111: a "!" on each plate, "Amber versus red is the only cue for cargo plane versus
+		# fighter", "with no jet icon, so a colour-blind player can't tell them apart", and "The plates are chunky": now
+		# the jet's own picture there, its nose to the left as it flies, on a slimmer plate with a smaller arrowhead)
+		var r: Array = view._reg[marks[n][1]]
+		var region: Rect2 = r[1]
+		var k := minf(EDGE_ICON.x / region.size.x, EDGE_ICON.y / region.size.y)
+		var mid := Vector2((plate.position.x + 8.0 + x - 14.0) / 2.0, y)
+		draw_texture_rect_region(view._tex[r[0]], Rect2(mid - region.size * k / 2.0, region.size * k), region)
 
 
 ## `ys` (sorted) moved apart the least, so that each is EDGE_GAP below the one above it: a bunch too close is spread
