@@ -586,7 +586,7 @@ func _draw_dial(dc: Vector2) -> void:
 
 
 const DART_CLEAR := 120.0  ## a star-eater's edge dart keeps this far (HUD units) from his body (feet to hair)
-const DART_RING := 50.0  ## (round 105) over a stone, its ringed disc's own radius more: the disc keeps off his raised hand
+const DART_RING := 50.0  ## (round 105) its ringed disc's own radius more: the disc keeps off his raised hand
 const DART_STICK := 160.0  ## (round 105) the side a dart last slid to keeps it unless the other is this much nearer
 const DART_SLIDE := 1400.0  ## (round 105) HUD units a second a dart slides to its new place (no jump)
 var _dart_way := {}  ## (round 105) each star-eater's dart (by its index): the way it last slid off him along its edge
@@ -638,14 +638,13 @@ func _draw_beasts_away(safe: Rect2) -> void:
 		var pulse := 1.0 + (0.18 if b.pounce else 0.08) * sin(_clock * (14.0 if b.pounce else 6.0))
 		# (the polish pass, round 17: on a stone at the frame's edge the red dart was lost in its painted face; slid
 		# along the edge off the stone it no longer pointed out of the frame and lost more: it keeps its place, a step
-		# in from the edge, on a disc of night sky ringed in its red, which comes in as it nears the stone)
-		var on := _on_stone(at)
-		if on > 0.0:
-			at = at.lerp(at.clamp(safe.position + Vector2(62.0, 62.0), safe.end - Vector2(62.0, 62.0)), on)
+		# in from the edge, on a disc of night sky ringed in its red. Round 113: that disc came in only as it neared a
+		# stone, see-through on the way, the dart stepping in with it: a bare dart one frame, a ringed one a step
+		# away the next. Now always on its disc, a step in (72: at 62 its swelling ring all but touched the edge), solid)
+		at = at.clamp(safe.position + Vector2(72.0, 72.0), safe.end - Vector2(72.0, 72.0))
 		BeadArt.glow(self, at, 70.0 * pulse, Color(OrbitView.HEAT, 0.5 + 0.4 * near))
-		if on > 0.0:
-			draw_circle(at + dir * 6.0, 50.0 * pulse, Color(INK, 0.88 * on))
-			draw_arc(at + dir * 6.0, 50.0 * pulse, 0.0, TAU, 40, Color(OrbitView.DANGER, 0.85 * on), 4.0, true)
+		draw_circle(at + dir * 6.0, 50.0 * pulse, Color(INK, 0.88))
+		draw_arc(at + dir * 6.0, 50.0 * pulse, 0.0, TAU, 40, Color(OrbitView.DANGER, 0.85), 4.0, true)
 		var tip := at + dir * 34.0 * pulse
 		var dart := PackedVector2Array([tip, at - dir * 20.0 * pulse + side * 22.0 * pulse, at - dir * 6.0 * pulse,
 				at - dir * 20.0 * pulse - side * 22.0 * pulse])
@@ -685,9 +684,9 @@ func _off_him(at: Vector2, inner: Rect2, on_side: bool, q: Vector2, keep: float)
 	return best
 
 
-## Whether a dart at `p` is DART_CLEAR from his body, its ringed disc's DART_RING more over a stone.
+## Whether a dart at `p` is DART_CLEAR from his body, its ringed disc's DART_RING more.
 func _clear_of_him(p: Vector2) -> bool:
-	return _gap_to_him(p) >= DART_CLEAR + DART_RING * _on_stone(p)
+	return _gap_to_him(p) >= DART_CLEAR + DART_RING
 
 
 func _gap_to_him(p: Vector2) -> float:
@@ -700,15 +699,6 @@ func banner_room() -> float:
 	if _banners.is_empty():
 		return 0.0
 	return get_rect().size.y - (_safe_rect().end.y - 96.0) + BANNER_GAP
-
-
-## How much `at` (in the HUD's units) lies on a stone, its tree's crown included: 1 on it, 0 clear by 40 or more.
-func _on_stone(at: Vector2) -> float:
-	var on := 0.0
-	for s in world.stones:
-		var e := at.distance_to(stage_at + s.at * stage_k) - s.r * stage_k * 1.3
-		on = maxf(on, 1.0 - clampf((e - 10.0) / 40.0, 0.0, 1.0))
-	return on
 
 
 ## Whether a good part of a star-eater's body is in the frame (4 of 10 points over its body: a sliver of its flames at
