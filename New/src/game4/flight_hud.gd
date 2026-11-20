@@ -42,6 +42,7 @@ const EDGE_GAP := 86.0  ## (round 103) px between two jets' arrows on the right 
 const EDGE_SLIDE := 1600.0  ## (round 103) px/s an edge arrow slides to its place as a bunch spreads or closes (no jump)
 const EDGE_PLATE := Vector2(140.0, 52.0)  ## (round 110) an edge warning's plate: its jet and arrowhead on it
 const EDGE_ICON := Vector2(86.0, 36.0)  ## (round 111) the jet's picture on it: at most this wide and tall, nose left
+const EDGE_ICON_RIM := 2.5  ## (round 112) px of the cream rim round that picture
 const SCORE_KICK := 0.22  ## (round 88) the most it grows them by (so they stay inside the plate: tw < 200 px)
 
 var world: FlightWorld
@@ -72,6 +73,7 @@ var _tally_back := -1.0  ## ... how far back over him it rides (level units; -1 
 var _tally_slid := 0.0  ## ... the clock when that last slid
 var _plates := StyleBoxFlat.new()
 var _edge_plates: Array[StyleBoxFlat] = []  ## (round 110) an edge warning's plate: a fighter's (red rim), the cargo's (amber)
+var _edge_icons := {}  ## (round 112) each jet kind's picture for its edge warning: [itself, its silhouette], small, mipmapped
 var _warn_box := StyleBoxFlat.new()
 var _lost_at := [-10.0, -10.0, -10.0]
 var _flash := 0.0  # a bolt's white
@@ -95,6 +97,8 @@ func setup(w: FlightWorld, v: FlightView) -> void:
 		st.border_color = rim
 		st.set_border_width_all(4)
 		_edge_plates.append(st)
+	for kind: StringName in [&"fighter", &"delta", &"cargo"]:
+		_edge_icons[kind] = _edge_icon(kind)
 	_warn_box.set_corner_radius_all(14)
 	_warn_box.set_border_width_all(4)
 	_warn_box.border_color = INK
@@ -688,8 +692,35 @@ func _draw_traffic_edge(safe: Rect2) -> void:
 		var region: Rect2 = r[1]
 		var k := minf(EDGE_ICON.x / region.size.x, EDGE_ICON.y / region.size.y)
 		var mid := Vector2((plate.position.x + 8.0 + x - 14.0) / 2.0, y)
-		draw_texture_rect_region(view._tex[r[0]], Rect2(mid - region.size * k / 2.0, region.size * k), region)
+		var icon := Rect2(mid - region.size * k / 2.0, region.size * k)
+		# (round 112: "The silhouette chips are small and low-contrast. The grey jets sit on a dark chip, and in the
+		# full-screen views the shapes shrink to near-blobs": the sheet's 460 px jet drawn at 86 px with no mipmaps
+		# broke into jagged pixels; now its own small picture, smoothly shrunk, in a cream rim as a sticker's)
+		var pics: Array = _edge_icons[marks[n][1]]
+		for d in FlightView.INK_RING:
+			draw_texture_rect(pics[1], Rect2(icon.position + d * EDGE_ICON_RIM, icon.size), false, CREAM)
+		draw_texture_rect(pics[0], icon, false)
 
+
+
+## A jet's picture for its edge warning, shrunk smoothly to twice its size there (mipmapped, the sheet is not), and
+## its silhouette, all white (round 112).
+func _edge_icon(kind: StringName) -> Array:
+	var r: Array = view._reg[kind]
+	var region: Rect2 = r[1]
+	var img := (view._tex[r[0]] as Texture2D).get_image().get_region(Rect2i(region))
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	var k := 2.0 * minf(EDGE_ICON.x / region.size.x, EDGE_ICON.y / region.size.y)
+	img.resize(roundi(region.size.x * k), roundi(region.size.y * k), Image.INTERPOLATE_LANCZOS)
+	var blank := img.duplicate() as Image
+	for y in blank.get_height():
+		for x in blank.get_width():
+			blank.set_pixel(x, y, Color(1, 1, 1, img.get_pixel(x, y).a))
+	img.generate_mipmaps()
+	blank.generate_mipmaps()
+	return [ImageTexture.create_from_image(img), ImageTexture.create_from_image(blank)]
 
 ## `ys` (sorted) moved apart the least, so that each is EDGE_GAP below the one above it: a bunch too close is spread
 ## about where its members were, all kept between `lo` and `hi` (two jets' edge arrows stacked, touching, their "!"
