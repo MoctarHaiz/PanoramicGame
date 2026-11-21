@@ -27,7 +27,7 @@ Commands run from `New/`. Steps are marked ✅ **Done YYYY-MM-DD** when finished
 1. ✅ **Done 2026-10-30** (key found in the 2019 history: alias `key0`, CN=Haiz Studio, kept in `signing/`, git-ignored).
    **Key**: `tools/build_android.sh` refuses a bundle not signed with SHA-256 `08:BE:42:CB:…:85:B2`. If Play Console says
    the upload key is different, request an upload key reset in Test and release › App integrity.
-2. ✅ **Done 2026-10-30**, rebuilt **2026-11-21** with the four worlds (126 MB bundle, about 100 MB to download;
+2. ✅ **Done 2026-10-30**, rebuilt **2026-11-21** with the four worlds, after the cleanup `56ccad9` (123 MB bundle, about 100 MB to download;
    checked: package `com.HaizStudio.ChakaZulu`, version code 10, min SDK 24, target SDK 36, signed with the 2019 key).
    This bundle still carries Google's sample AdMob app id: **rebuild after step "AdMob apps"** and upload that one.
    **Build**: `tools/build_android.sh` → `build/android/chakazulu-2.0.0.aab` (version code 10, target SDK 36).
