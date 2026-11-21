@@ -5,9 +5,11 @@ Commands run from `New/`. Steps are marked ✅ **Done YYYY-MM-DD** when finished
 
 ## Before either store
 
-1. **Privacy policy online.** `docs/privacy-policy.html` (EN + FR, contact studio.haiz@gmail.com) goes in the folder
-   `chaka-zulu/` of the existing site repo `HaizStudio/haizstudio.github.io` (next to `super-gassamanh/`). The address is
-   the one the game opens: `https://haizstudio.github.io/chaka-zulu/privacy-policy.html` (404 until published).
+1. ✅ **Done 2026-11-21** (pushed to the site repo as `e4dfa76`; the address answers 200).
+   **Privacy policy online.** `docs/privacy-policy.html` (EN + FR, contact studio.haiz@gmail.com) is in the folder
+   `chaka-zulu/` of the site repo `HaizStudio/haizstudio.github.io` (next to `super-gassamanh/`). The address is
+   the one the game opens: `https://haizstudio.github.io/chaka-zulu/privacy-policy.html`. After any change to the
+   policy here, copy it there again and push.
 2. **AdMob apps** (in the Haiz Studio account `ca-app-pub-6901166788369759`, as you chose):
    - Add an **Android** app "Chaka Zulu" and an **iOS** app "Chaka Zulu". To *Is the app listed on a supported app
      store?* answer **No** for both (checked 2026-11-21: the old Play page answers 404, so the search would not find
