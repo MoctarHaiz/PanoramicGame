@@ -1,6 +1,7 @@
 # Releasing Chaka Zulu 2.0.0
 
-The game builds for both stores. The steps below happen in your Google, Apple and AdMob accounts, so only you can do them.
+The game builds for both stores. The steps below happen in your Google, Apple and AdMob accounts: you do them, or I do
+them in the browser when you ask and are signed in (as for AdMob on 2026-11-21).
 Commands run from `New/`. Steps are marked ✅ **Done YYYY-MM-DD** when finished.
 
 ## Before either store
@@ -10,17 +11,28 @@ Commands run from `New/`. Steps are marked ✅ **Done YYYY-MM-DD** when finished
    `chaka-zulu/` of the site repo `HaizStudio/haizstudio.github.io` (next to `super-gassamanh/`). The address is
    the one the game opens: `https://haizstudio.github.io/chaka-zulu/privacy-policy.html`. After any change to the
    policy here, copy it there again and push.
-2. **AdMob apps** (in the Haiz Studio account `ca-app-pub-6901166788369759`, as you chose):
-   - Add an **Android** app "Chaka Zulu" and an **iOS** app "Chaka Zulu". To *Is the app listed on a supported app
-     store?* answer **No** for both (checked 2026-11-21: the old Play page answers 404, so the search would not find
-     it). Link each app to its store page later, in AdMob › App settings, once the store has published it.
-   - In each, two ad units: **Banner** and **Interstitial**.
-   - Send me the 2 app ids (with `~`) and the 4 unit ids (with `/`). They go in Project Settings › Admob and in
-     `config/game_config.cfg`. Until then, release builds have **no ads** (debug builds use Google's test ads).
-3. **Consent messages** (required, or there are no ads at all): AdMob › Privacy & messaging, for both new apps:
-   - **European regulations (GDPR)**: create and publish.
-   - **IDFA explainer** (iOS app).
-   - **US state regulations** (recommended).
+2. ✅ **Done 2026-11-21** (the six ids are in the game, both builds made again with them).
+   **AdMob apps** (in the Haiz Studio account `ca-app-pub-6901166788369759`, as you chose):
+
+   | | Android | iOS |
+   |---|---|---|
+   | App | `ca-app-pub-6901166788369759~8479893811` | `ca-app-pub-6901166788369759~3633941791` |
+   | Banner | `ca-app-pub-6901166788369759/2458084789` | `ca-app-pub-6901166788369759/3442370103` |
+   | Interstitial | `ca-app-pub-6901166788369759/7573186807` | `ca-app-pub-6901166788369759/9816206760` |
+
+   - The app ids are in Project Settings › Admob, the unit ids in `config/game_config.cfg`. Debug builds still use
+     Google's test ads.
+   - The **Android** app was already in AdMob (from the old game, linked to Google Play, status *Ready*); it got its
+     two new units. The **iOS** app is new and shows *Requires review / limited ad serving*: **link it to its App
+     Store page** (AdMob › Apps › Chaka Zulu iOS › App settings › *Add store*) once Apple has published the game.
+3. ✅ **Done 2026-11-21** (all three published; Super Gassamanh's messages untouched).
+   **Consent messages** (required, or there are no ads at all): AdMob › Privacy & messaging:
+   - **European regulations (GDPR)**: "Chaka Zulu – GDPR", both apps, English + French, privacy policy address
+     above, a **Do not consent** button on the first screen for every country (can be changed in the message).
+   - **US state regulations**: "Chaka Zulu – US states", both apps, English (AdMob offers only English and Spanish
+     there), opt-out on.
+   - **IDFA explainer**: "Chaka Zulu iOS – IDFA explainer", the iOS app, English + French, Google's wording. It
+     shows before Apple's tracking prompt.
 4. ✅ **Done 2026-10-29** (checked 2026-10-30: answers 200, `pub-6901166788369759`). **app-ads.txt** at
    `https://haizstudio.github.io/app-ads.txt` covers the new apps too.
 
@@ -31,7 +43,8 @@ Commands run from `New/`. Steps are marked ✅ **Done YYYY-MM-DD** when finished
    the upload key is different, request an upload key reset in Test and release › App integrity.
 2. ✅ **Done 2026-10-30**, rebuilt **2026-11-21** with the four worlds, after the cleanup `56ccad9` (123 MB bundle, about 100 MB to download;
    checked: package `com.HaizStudio.ChakaZulu`, version code 10, min SDK 24, target SDK 36, signed with the 2019 key).
-   This bundle still carries Google's sample AdMob app id: **rebuild after step "AdMob apps"** and upload that one.
+   Rebuilt again **2026-11-21 13:59** with the real AdMob ids (checked in the bundle's manifest and in the config
+   inside the APK; tests 109 checks, 0 failed): **this is the bundle to upload**.
    **Build**: `tools/build_android.sh` → `build/android/chakazulu-2.0.0.aab` (version code 10, target SDK 36).
    `--apk` adds a signed APK to try on a phone: `adb install -r build/android/chakazulu-2.0.0-release.apk`.
 3. **Upload** to *Internal testing*, install it from Play on your phone, then promote to Production.
@@ -51,7 +64,8 @@ Commands run from `New/`. Steps are marked ✅ **Done YYYY-MM-DD** when finished
    `tools/build_ios.sh --simulator "iPhone 18 Pro Max"` runs it in the Simulator.
    Checked **2026-11-21** with the four worlds: `tools/build_ios.sh --check` exports and compiles for iPhone
    (BUILD SUCCEEDED; bundle id, team, iOS 16, landscape, iPhone + iPad, tracking text in both languages).
-   It still carries Google's sample AdMob app id: **export again after step "AdMob apps"**, then archive.
+   Exported and compiled again **2026-11-21** with the real AdMob app id (`GADApplicationIdentifier` checked in
+   the Info.plist, BUILD SUCCEEDED): ready to archive once the App Store Connect record exists.
 3. **Screenshots** from `docs/store/appstore/` (6.3" and 6.9" iPhone, 13" iPad, landscape).
    Pictures ✅ **made 2026-11-21** (7 per language and size: `iphone_*` 2868×1320, `iphone63_*` 2622×1206,
    `ipad_*` 2752×2064). Still to upload on the version page.

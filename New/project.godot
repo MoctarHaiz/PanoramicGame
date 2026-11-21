@@ -10,7 +10,9 @@ config_version=5
 
 [admob]
 
+general/android/app_id="ca-app-pub-6901166788369759~8479893811"
 general/android/enable_r8_optimization=true
+general/ios/app_id="ca-app-pub-6901166788369759~3633941791"
 
 [application]
 
