@@ -70,9 +70,16 @@ Commands run from `New/`. Steps are marked ✅ **Done YYYY-MM-DD** when finished
    prevention); Data safety *no data* → the five data types above, encrypted in transit; target audience 9-12
    removed → **13-15, 16-17, 18+**; financial features none, health none, government app no. Unchanged and right:
    ads yes, sign in details "nothing restricted".
-   **Still to do: the content rating.** The 2019 rating (Everyone / PEGI 3, no descriptor) is still there; the new
-   game needs a new questionnaire (cartoon fights with bandits, shots at the plane). Completing it means agreeing
-   to IARC's terms of service: it waits for your yes.
+   Content rating ✅ **Done 2026-11-21** (your yes to IARC's terms; saved, "ready to send for review"): a new
+   questionnaire replaces the 2019 one (Everyone / PEGI 3, no descriptor). New ratings: ESRB Everyone 10+ (Fantasy
+   Violence), PEGI 7 (Mild Violence, Fear), USK 12, Australia PG, Brazil 10+, South Korea 12+, Taiwan PG 12, Saudi
+   Arabia 12, Indonesia 15+, rest of the world 7+. Answers: violence against humans (the bandits, the shots at the
+   plane) and against non-humans (spirits, star-eaters, a vulture struck by the plane), both in a fantastical
+   setting, unrealistic reactions, seen from a distance, no blood, with fierce sounds or intimidating characters
+   (musket shots, the Great Ghost); scary elements, often; everything else no (no purchases, no chat: the share
+   button uses the phone's own share sheet). The one answer open to debate is the *fantastical* setting (two worlds
+   of four look like real places): *realistic* would raise the ratings. If the game gets purchases or a chat one
+   day, the questionnaire must be done again.
 6. **Release notes** (below) ✅ in the draft release **2026-11-21**, then send for review: *Publishing overview ›
    Send changes for review*, once, when everything above is in (each new send cancels the pending one). I show you
    a summary and wait for your yes before that click.
