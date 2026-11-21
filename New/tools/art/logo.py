@@ -5,7 +5,7 @@
 
 - logo.png: the title in two lines, gold lettering with a dark brown outline, a lit bevel and an
   extruded depth; at its left, whole, a Zulu isihlangu shield (cowhide patches, the laced strip
-  down its middle, the stick behind it) with strings of beads, crossed with an assegai. Fredoka (assets/fonts, SIL OFL) is embedded in the
+  down its middle, the stick behind it) with strings of beads, crossed with an assegai. Fredoka (tools/art/fonts, SIL OFL) is embedded in the
   SVG, so Chrome draws the same letters as the game.
 - ribbon.png: the banner under the title (the subtitle is written on it by the game, translated):
   deep red cloth with a beadwork border; drawn 9-sliced.
@@ -25,7 +25,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "assets/art/ui"
 SVG_TOOL = ROOT / "tools/svg_to_png.py"
-FONT = ROOT / "assets/fonts/Fredoka.ttf"
+FONT = ROOT / "tools/art/fonts/Fredoka.ttf"
 
 INK = "#2e0d04"
 BEAD = ["#d8261a", "#f6efe2", "#2f6fd0", "#f2b52a", "#1c1410"]  # red, white, blue, gold, black

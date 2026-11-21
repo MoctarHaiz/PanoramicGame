@@ -9,12 +9,10 @@ left, warm rim, cool shade): they replace the 2017 stock decorations and dress t
   prop_aloe.png     an aloe: a rosette of fleshy toothed leaves and a red-orange flower spike
   prop_termite.png  a termite mound with chimneys (stands in the background rows)
 
-2 px per design unit; each picture stands on its bottom row, anchored at its middle (props.json
-lists sizes). Used by src/game/prop_view.gd and src/game/savanna_view.gd.
+2 px per design unit; each picture stands on its bottom row, anchored at its middle. Used by src/game/prop_view.gd and src/game/savanna_view.gd.
 
     python3 tools/art/props.py
 """
-import json
 import sys
 from pathlib import Path
 
@@ -266,11 +264,8 @@ def main() -> None:
         "prop_aloe": aloe(),
         "prop_termite": termite(),
     }
-    info = {}
     for name, img in out.items():
         save(img, name + ".png")
-        info[name] = {"size": [img.width / PX, img.height / PX]}
-    (WORLD / "props.json").write_text(json.dumps(info, indent=1))
     print("props written")
 
 

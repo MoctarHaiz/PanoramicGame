@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://blguhxnyotieh"
-path="res://.godot/imported/ribbon_plain.png-9575299e5feddf95a1e7376dcb0bd655.ctex"
+uid="uid://beccd4f5e7a2d"
+path="res://.godot/imported/portrait.png-e0f0b7eb91b40bf1772583796d0d551d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/ui/ribbon_plain.png"
-dest_files=["res://.godot/imported/ribbon_plain.png-9575299e5feddf95a1e7376dcb0bd655.ctex"]
+source_file="res://tools/art/ref/portrait.png"
+dest_files=["res://.godot/imported/portrait.png-e0f0b7eb91b40bf1772583796d0d551d.ctex"]
 
 [params]
 

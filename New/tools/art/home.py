@@ -476,7 +476,7 @@ def sign() -> Image.Image:
     # and height, drawn in a separate mask from the carved border
     paint_img = Image.new("L", (w * SS, h * SS), 0)
     dp = ImageDraw.Draw(paint_img)
-    font = ImageFont.truetype(str(ROOT / "assets/fonts/Fredoka.ttf"), int(27 * PX * SS))
+    font = ImageFont.truetype(str(ROOT / "tools/art/fonts/Fredoka.ttf"), int(27 * PX * SS))
     try:
         font.set_variation_by_axes([700])
     except Exception:

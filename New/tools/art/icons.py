@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""App icons from Panoramic's portrait (assets/art/hero/portrait.png, cut out of the art the user
+"""App icons from Panoramic's portrait (tools/art/ref/portrait.png, cut out of the art the user
 made) on the brand sunset: a warm radial glow behind his head.
 
   assets/art/icons/icon_1024.png                 iOS + App Store (opaque, square: Apple rounds it)
@@ -57,7 +57,7 @@ def fade_bottom(img: Image.Image, start: float) -> Image.Image:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    sub = subject(Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "assets/art/hero/portrait.png")
+    sub = subject(Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "tools/art/ref/portrait.png")
     # Square icon: head and shoulders, big, the head a little right of centre like the portrait.
     icon = sunset(1024)
     hero = place(1024, sub, 1.18, 0.02, 0.47)
@@ -71,7 +71,6 @@ def main() -> None:
     icon.save(OUT / "icon_1024.png")
     icon.resize((512, 512), Image.LANCZOS).save(OUT / "icon_512.png")
     icon.resize((192, 192), Image.LANCZOS).save(OUT / "icon_192.png")
-    icon.resize((48, 48), Image.LANCZOS).save(OUT / "preview_48.png")
     # Adaptive: 432 canvas, safe zone = central 288 (66 %).
     fg = fade_bottom(place(432, sub, 0.86, 0.12, 0.49), 0.7)
     fg.save(OUT / "adaptive_foreground_432.png")

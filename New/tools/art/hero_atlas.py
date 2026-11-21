@@ -627,12 +627,12 @@ def inner_lines(folder: Path) -> np.ndarray:
     return out
 
 
-def save(arr: np.ndarray, name: str, pad: int = 8) -> None:
+def save(arr: np.ndarray, name: str, pad: int = 8, folder: Path = OUT) -> None:
     h, w = arr.shape[:2]
     out = np.zeros((h + pad * 2, w + pad * 2, 4), np.float32)
     out[pad:pad + h, pad:pad + w] = arr
     out = bleed(out)
-    Image.fromarray((out * 255.0 + 0.5).astype(np.uint8), "RGBA").save(OUT / name, optimize=True)
+    Image.fromarray((out * 255.0 + 0.5).astype(np.uint8), "RGBA").save(folder / name, optimize=True)
     print(name, out.shape[1], out.shape[0])
 
 
@@ -763,7 +763,7 @@ def pictures() -> None:
     full = np.zeros((752, 660, 4), np.float32)
     full[:min(752, arr.shape[0]), :min(660, arr.shape[1])] = arr[:752, :660]
     if os.environ.get("PORTRAIT") == "1":  # (round 11: kept as it was unless asked: UX's badge is cut from it)
-        save(full, "portrait.png", pad=0)
+        save(full, "portrait.png", pad=0, folder=NEW / "tools/art/ref")  # the icons' and the HUD badge's source, not shipped
     # (round 15, "the disc shadow far below his feet": the leap with no shadow at all; the win card's glow is his ground)
     win = trimmed(ui / "win_front/000.png", 900, sunset=True)
     save(grounded(win, airborne=WIN_AIRBORNE) if WIN_SHADOW else win, "hero_win.png")

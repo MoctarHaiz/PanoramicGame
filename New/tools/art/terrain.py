@@ -894,7 +894,6 @@ def main() -> None:
     if want("cap"):
         save(grass_cap(), "grass_cap.png")
         save(grass_ends(), "grass_ends.png")
-        save(grass_drape(), "grass_drape.png")
     if want("under"):
         save(underside(), "underside.png")
         save(roots_strip(), "roots.png")

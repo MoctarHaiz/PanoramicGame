@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from bandit_palette import hsv, rgb_of  # noqa: E402
 
 ART = Path(__file__).resolve().parents[2] / "assets/art/world"
-PICTURES = ["grass_cap", "grass_ends", "grass_drape", "tufts"]
+PICTURES = ["grass_cap", "grass_ends", "tufts"]
 ## pass -> the hues it takes (degrees, from, to), the turn toward yellow, saturation x, value x
 PASSES = {
     "greens": (72.0, 150.0, -24.0, 0.86, 1.0),  # the lawn green of the blades and the mat: toward gold-green

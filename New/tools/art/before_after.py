@@ -36,7 +36,7 @@ def fill(img: Image.Image) -> Image.Image:
 
 
 def main() -> None:
-    font = ImageFont.truetype(str(ROOT / "assets/fonts/Fredoka.ttf"), 34)
+    font = ImageFont.truetype(str(ROOT / "tools/art/fonts/Fredoka.ttf"), 34)
     w = LABEL_W + len(COLUMNS) * (CELL_W + GAP) + GAP
     h = HEAD_H + len(ROWS) * (CELL_H + GAP) + GAP
     board = Image.new("RGB", (w, h), BG)

@@ -13,7 +13,7 @@ extends Node
 ## one is picked at random, never the same twice in a row, with a random pitch and level; a voice
 ## limit keeps a burst of one sound from stacking (its oldest voice starts again), and when every
 ## voice is busy a sound only takes the place of a less important one.
-## Everything is made by tools/sfx_synth.py and tools/music_synth.py (levels in docs/agent_audio.md).
+## Everything is made by tools/sfx_synth.py and tools/music_synth.py.
 
 const DIR := "res://assets/audio/"
 const MUSIC := {&"menu": "music_menu.ogg", &"game": "music_game.ogg"}

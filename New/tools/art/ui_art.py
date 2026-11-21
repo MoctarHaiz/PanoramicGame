@@ -13,7 +13,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[2]
-PORTRAIT = ROOT / "assets/art/hero/portrait.png"
+PORTRAIT = ROOT / "tools/art/ref/portrait.png"
 OUT = ROOT / "assets/art/ui"
 
 SIZE = 128  # px of the badge (hud.gd draws it 60 units wide, in its own gold ring)
