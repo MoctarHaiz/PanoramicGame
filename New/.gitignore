@@ -33,6 +33,8 @@ android/build/libs/
 android/build/res/values/strings.xml
 # Godot's Android export output (compiled scripts and assets), rebuilt on every export
 android/build/src/main/assets/
+android/build/assetPackInstallTime/build/
+android/build/assetPackInstallTime/src/
 
 # the store pictures (tools/store_art.py makes them; they go to the stores, not the history)
 docs/store/

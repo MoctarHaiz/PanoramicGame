@@ -9,7 +9,8 @@
 
 Each screenshot is a screen rendered by tests/capture.tscn (no ad banner) under a caption, on the
 game's sunset; the seven show the four worlds. The feature graphic is the menu's key art with the logo.
-Usage (from New/): python3 tools/store_art.py [--skip-capture]
+Usage (from New/): python3 tools/store_art.py [--fresh] [--skip-capture]
+(--fresh takes every screen again: use it after the game's pictures change; without it only missing screens are taken)
 """
 import subprocess
 import sys
@@ -27,12 +28,12 @@ MIDDLE = (217, 72, 28)
 BOTTOM = (255, 196, 110)
 SHADOW = (60, 14, 8)
 
-SHOTS = [(1, "game"), (2, "swim"), (3, "leap"), (4, "game"), (1, "throw"), (4, "folk"), (1, "menu")]  # (world, shot)
+SHOTS = [(1, "game"), (2, "swim"), (3, "leap"), (4, "game"), (1, "hang"), (4, "approach"), (1, "menu")]  # (world, shot)
 CAPTIONS = {
-    "en": ["Run across the savanna", "Swim the Moon Lake", "Weave loops between the stars", "Fly over Kabylie",
-           "Throw rings at the bandits", "Dodge the villagers' shots", "Four worlds, one hero"],
-    "fr": ["Cours à travers la savane", "Nage dans le lac de la Lune", "Tisse des boucles entre les étoiles",
-           "Survole la Kabylie", "Lance des anneaux aux bandits", "Esquive les tirs des villageois",
+    "en": ["Fight the bandits of the savanna", "Swim the Moon Lake", "Weave loops between the stars", "Fly over Kabylie",
+           "Swing on the vines", "Land at every airport", "Four worlds, one hero"],
+    "fr": ["Affronte les bandits de la savane", "Nage dans le lac de la Lune", "Tisse des boucles entre les étoiles",
+           "Survole la Kabylie", "Balance-toi aux lianes", "Pose-toi à chaque aéroport",
            "Quatre mondes, un héros"],
 }
 DEVICES = {  # capture device: (store folder, file prefix, final size)
@@ -117,11 +118,15 @@ def feature_graphic(lang: str) -> Image.Image:
 
 
 def main() -> None:
+    fresh = "--fresh" in sys.argv  # (take every screen again; without it, only the ones missing in build/store_captures)
     if "--skip-capture" not in sys.argv:
         for lang in CAPTIONS:
             for world in sorted({w for w, _ in SHOTS}):
-                shots = [shot for w, shot in SHOTS if w == world]
                 for device in DEVICES:  # (one device a run: a second one in the same run can come out blank)
+                    shots = [shot for w, shot in SHOTS if w == world
+                             and (fresh or not (CAPTURES / lang / str(world) / f"{device}__{shot}.png").exists())]
+                    if not shots:
+                        continue
                     subprocess.run([GODOT, "--path", str(NEW), "--fixed-fps", "60", "--resolution", "200x200",
                                     "--always-on-top", "res://tests/capture.tscn", "--", f"--out={CAPTURES / lang / str(world)}",
                                     f"--world={world}", f"--devices={device}", f"--shots={','.join(shots)}",

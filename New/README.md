@@ -1,10 +1,18 @@
 # Chaka Zulu 2.0
 
-The 2017 Android game, rebuilt with **Godot 4.7.2** (GDScript) for **Google Play and the App Store**:
-the same level and rules (run at the old 40 updates a second, so every jump reaches exactly as far as
-in 2017), Panoramic rendered from the user's 3D model, a painted savanna, new sounds, a real
-ending with stars, English and French, AdMob with Google's consent form and Apple's tracking prompt,
-and the phone's share sheet.
+The 2017 Android game, rebuilt with **Godot 4.7.2** (GDScript) for **Google Play and the App Store**,
+now with **four worlds**, each with its own way to play:
+
+| World | Play |
+| --- | --- |
+| 1. Savanna | the 2017 level and rules (run at the old 40 updates a second, so every jump reaches exactly as far as in 2017): run, vines, rings against the bandits, Red Bobs |
+| 2. Moon Kingdom | runes and springs, then the Moon Lake: swim, dive under the spirits, escape the Great Ghost |
+| 3. Star Weave | leap from planet to planet and weave loops of light round the star-eaters |
+| 4. Sky Pilot | fly a red racer over Kabylie, land at every airport |
+
+Panoramic is drawn in an inked anime style, the worlds are painted, the music and sounds are new, each
+world ends with up to three stars. English and French, AdMob with Google's consent form and Apple's
+tracking prompt, and the phone's share sheet.
 
 To publish, follow [docs/RELEASE.md](docs/RELEASE.md). The plan is [docs/PLAN.md](docs/PLAN.md).
 
