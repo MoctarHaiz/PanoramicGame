@@ -57,6 +57,9 @@ Commands run from `New/`. Steps are marked ✅ **Done YYYY-MM-DD** when finished
 
 ## App Store
 
+**On hold since 2026-11-21** (your word: "Do it for play store only, do not publish ios"). Nothing below is to be
+started until you say so. The Xcode project and the pictures stay ready.
+
 1. **App Store Connect**: create the app, bundle id `com.HaizStudio.ChakaZulu` (team ZUGMSRF5HZ). Send me its numeric
    Apple ID (App Information) for `config/game_config.cfg` › `app_store_id`.
 2. **Build**: `tools/build_ios.sh`, open `build/ios/ChakaZulu.xcodeproj` in Xcode, choose *Any iOS Device (arm64)*,

@@ -13,4 +13,4 @@ A 2D side-scrolling platformer by Haiz Studio, published on Google Play as **Cha
 | Store | Version | Status |
 |---|---|---|
 | Google Play | 2.0.0 (10) | Four-world bundle built and signed, store pictures and texts ready (2026-11-21). Privacy policy online, AdMob ids in the game and consent messages published, bundle rebuilt with them (2026-11-21). Play Console shows the old app "Removed by Google" with 1 policy issue: read and clear it, then upload. |
-| App Store | 2.0.0 (10) | Four-world Xcode project exports and compiles, store pictures and texts ready (2026-11-21). AdMob ids in the game and consent messages published, project exported again with them (2026-11-21). Waiting for the App Store Connect app record, then archive and upload. |
+| App Store | 2.0.0 (10) | Four-world Xcode project exports and compiles, store pictures and texts ready (2026-11-21). AdMob ids in the game and consent messages published, project exported again with them (2026-11-21). **On hold** by the owner's word (2026-11-21, Play Store only for now): not to be published until asked. |
