@@ -58,10 +58,11 @@ Commands run from `New/`. Steps are marked ✅ **Done YYYY-MM-DD** when finished
    English texts (emoji, promised features) replaced by the ones below, French (fr-FR) added.
    Category ✅ **Done 2026-11-21**: Game › Action (was Arcade); tags Action, Adventure, Arcade, Platformer, Runner
    (Shooter removed; Play applies tags at once, without review).
-   **Still to do: the pictures.** The page still shows the 2019 icon, feature graphic and 8 screenshots: replace them
-   with `assets/art/icons/icon_512.png`, `feature_graphic.png` and `phone_1..7.png` for English, then the French
-   feature graphic and screenshots (your drag-and-drop). The *Website* field is empty: Play publishes it at once,
-   so it waits for your yes.
+   **Still to do: the pictures.** The 2019 icon, feature graphic and 8 screenshots are to be replaced (they stay in
+   Play's asset library). The 17 new pictures are gathered under clear names in `build/play_upload/` (`icon_512.png`,
+   `en_feature_graphic.png`, `en_phone_1..7.png`, `fr_feature_graphic.png`, `fr_phone_1..7.png`): in the listing
+   editor, *Add assets* › **Upload**, select them all (a file from the disk: your step); I then put each one in its
+   place, English and French. The *Website* field is empty: Play publishes it at once, so it waits for your yes.
 5. **App content**: ads yes; advertising ID yes (AdMob uses it); target audience 13+ (not Families); Data safety as in the skill's table (approximate location,
    device IDs, app interactions, crash logs, diagnostics: collected and shared, required).
    ✅ **Done 2026-11-21**, all saved and "ready to send for review" (nothing sent). What Play Console showed: the
@@ -83,6 +84,11 @@ Commands run from `New/`. Steps are marked ✅ **Done YYYY-MM-DD** when finished
 6. **Release notes** (below) ✅ in the draft release **2026-11-21**, then send for review: *Publishing overview ›
    Send changes for review*, once, when everything above is in (each new send cancels the pending one). I show you
    a summary and wait for your yes before that click.
+   Found in Publishing overview (2026-11-21): 7 changes wait there, and one of them is the **old 2019 build
+   `2 (1.0)` in Production**, which Play's checks refuse (Google Mobile Ads SDK 18.3.0, out of date; a landscape
+   screen required). So the new bundle must also go to **Production** in the same send, not only to the internal
+   test: once it is uploaded, *Production › Create new release › Add from library* (no second upload). The new
+   bundle is clean on both points (checked inside the file: the new ads SDK, no landscape requirement).
 
 Your own step in the account, apart from this game: Play Console asks every developer to **declare their trader
 status by February 2027** (the banner at the top of every page).
