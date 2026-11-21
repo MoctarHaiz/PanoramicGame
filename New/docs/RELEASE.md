@@ -95,8 +95,9 @@ status by February 2027** (the banner at the top of every page).
 
 ## App Store
 
-**On hold since 2026-11-21** (your word: "Do it for play store only, do not publish ios"). Nothing below is to be
-started until you say so. The Xcode project and the pictures stay ready.
+**Under way since 2026-11-21, evening** (your word: "lets start publish the game on app store, do it in the browser
+here"; the morning's hold is lifted). I do App Store Connect in the built-in browser once you have signed in, and the
+archive and upload from the command line with Xcode's account.
 
 1. **App Store Connect**: create the app, bundle id `com.HaizStudio.ChakaZulu` (team ZUGMSRF5HZ). Send me its numeric
    Apple ID (App Information) for `config/game_config.cfg` › `app_store_id`.
