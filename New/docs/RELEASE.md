@@ -7,7 +7,7 @@ Commands run from `New/`. ✅ = done, with the date.
 | Store | State | Next |
 |---|---|---|
 | App Store | Submitted 2026-11-21 19:55, **Waiting for Review** | Wait for Apple's email, then link the iOS app in AdMob |
-| Google Play | Production release 2.0.0 (10) saved in Publishing overview, nothing sent | Your answer on the listing's AI asset declaration, then send for review |
+| Google Play | Release 2.0.0 (10), store listing and app content all in Publishing overview (13 changes), nothing sent | Your yes, then *Submit 13 changes for review* |
 
 ## Before either store
 
@@ -49,11 +49,14 @@ Commands run from `New/`. ✅ = done, with the date.
      warnings (658 devices of the 2019 build no longer covered; no debug symbols).
    - Internal test release `2.0.0 (10)`: a draft with the same bundle and notes, testers *Me*. *Save and publish*
      puts it on Play for the testers at once, so it waits for your yes.
-   - Still to do: the store listing's *Review* step asks for an **AI asset declaration**. It is your answer (the
-     pictures show art drawn with an image generator from your own art). Then *Save*: until then the listing is
-     not part of the send.
-   - Still to do: Publishing overview › *Send changes for review*, once, with your yes. Seven changes wait there,
-     plus the listing. Managed publishing is off: what Google approves goes live by itself.
+   - ✅ 2026-11-21 **AI asset declaration** on the store listing's *Review* step: *Label assets as created or edited
+     using AI*, ticked on the icon, both feature graphics and the 14 screenshots (their art was drawn with an image
+     generator from your own art); the 2019 TV banner is not ticked. Then *Save*: the listing is in Publishing
+     overview. To change it before the send: the listing's *Review* step › *Label AI-generated assets*.
+   - Still to do: Publishing overview › *Submit 13 changes for review*, once, with your yes. The 13: the Production
+     release, French added, five English listing changes (short and full description, icon, screenshots, feature
+     graphic), content rating, audience 13+, privacy policy, Data safety, Health apps, category. Managed publishing
+     is off: what Google approves goes live by itself.
    - Traps: a second upload of the same file says "Version code 10 has already been used" (use *Add from library*).
      The *Prepare release* page reopens with the English notes only, although both languages are saved: the
      *Preview and confirm* step shows what is stored.
