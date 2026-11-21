@@ -48,12 +48,37 @@ Commands run from `New/`. Steps are marked ✅ **Done YYYY-MM-DD** when finished
    **Build**: `tools/build_android.sh` → `build/android/chakazulu-2.0.0.aab` (version code 10, target SDK 36).
    `--apk` adds a signed APK to try on a phone: `adb install -r build/android/chakazulu-2.0.0-release.apk`.
 3. **Upload** to *Internal testing*, install it from Play on your phone, then promote to Production.
+   Prepared **2026-11-21**: the draft release `2.0.0 (10)` exists in Test and release › Internal testing, with the
+   release notes in English and French, and the tester list *Me* (2 people) is ticked. **Still to do: drop
+   `build/android/chakazulu-2.0.0.aab` on that page** (a file from the disk: your drag-and-drop).
 4. **Store listing**: phone screenshots, feature graphic and icon in `docs/store/` (made by `tools/store_art.py`).
    Pictures ✅ **made 2026-11-21** (7 per language in `docs/store/play/en` and `fr`, 1920×1080, plus
-   `feature_graphic.png` 1024×500; all four worlds). The listing page itself is still to fill.
+   `feature_graphic.png` 1024×500; all four worlds).
+   Texts ✅ **Done 2026-11-21** (saved as a draft in Grow users › Store listings › Default listing): the 2019
+   English texts (emoji, promised features) replaced by the ones below, French (fr-FR) added.
+   Category ✅ **Done 2026-11-21**: Game › Action (was Arcade); tags Action, Adventure, Arcade, Platformer, Runner
+   (Shooter removed; Play applies tags at once, without review).
+   **Still to do: the pictures.** The page still shows the 2019 icon, feature graphic and 8 screenshots: replace them
+   with `assets/art/icons/icon_512.png`, `feature_graphic.png` and `phone_1..7.png` for English, then the French
+   feature graphic and screenshots (your drag-and-drop). The *Website* field is empty: Play publishes it at once,
+   so it waits for your yes.
 5. **App content**: ads yes; advertising ID yes (AdMob uses it); target audience 13+ (not Families); Data safety as in the skill's table (approximate location,
    device IDs, app interactions, crash logs, diagnostics: collected and shared, required).
-6. **Release notes** (below), then send for review.
+   ✅ **Done 2026-11-21**, all saved and "ready to send for review" (nothing sent). What Play Console showed: the
+   app **removed by Google** because the privacy policy link was dead (the old address), the only policy issue.
+   Fixed: the new policy address; Advertising ID *No* → **Yes** (analytics, advertising or marketing, fraud
+   prevention); Data safety *no data* → the five data types above, encrypted in transit; target audience 9-12
+   removed → **13-15, 16-17, 18+**; financial features none, health none, government app no. Unchanged and right:
+   ads yes, sign in details "nothing restricted".
+   **Still to do: the content rating.** The 2019 rating (Everyone / PEGI 3, no descriptor) is still there; the new
+   game needs a new questionnaire (cartoon fights with bandits, shots at the plane). Completing it means agreeing
+   to IARC's terms of service: it waits for your yes.
+6. **Release notes** (below) ✅ in the draft release **2026-11-21**, then send for review: *Publishing overview ›
+   Send changes for review*, once, when everything above is in (each new send cancels the pending one). I show you
+   a summary and wait for your yes before that click.
+
+Your own step in the account, apart from this game: Play Console asks every developer to **declare their trader
+status by February 2027** (the banner at the top of every page).
 
 ## App Store
 
