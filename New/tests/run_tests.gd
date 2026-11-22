@@ -987,8 +987,23 @@ func _test_no_leaks() -> void:
 		await _open("menu")
 		await _frames(10)
 		counts.append(_counts())
+	# (the owner's iPhone, 2026-11-22: the menu's ad banner stayed up over worlds 3 and 4, and its strip along the
+	# bottom took the taps meant for the Sun Gate card's home button)
+	var banner_kept := []
+	var world_was := Worlds.current
+	for k: int in [2, 3]:
+		Worlds.current = k
+		Services.ads._banner_wanted = true  # as the menu leaves it on a phone
+		Nav.go(Worlds.screen())
+		while Nav.is_busy():
+			await get_tree().process_frame
+		if Services.ads._banner_wanted:
+			banner_kept.append(Worlds.screen())
+	Worlds.current = world_was
+	Services.ads._banner_wanted = false
 	await _close(vp)
 	Engine.time_scale = 1.0
+	_check(banner_kept.is_empty(), "worlds 3 and 4 put the menu's ad banner away: nothing over their cards' buttons %s" % [banner_kept])
 	_check(counts[1].nodes <= counts[0].nodes and counts[1].orphans <= counts[0].orphans,
 			"back on the menu after a run, no node is left behind (%s)" % [counts])
 	_check(counts[2].nodes <= counts[1].nodes and counts[2].orphans <= counts[1].orphans and counts[2].objects - counts[1].objects < 50,

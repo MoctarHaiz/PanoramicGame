@@ -118,6 +118,10 @@ func enter(data: Dictionary) -> void:
 	resized.connect(_layout)
 	_layout()
 	Audio.play_music(&"game")
+	# (the owner's iPhone, 2026-11-22: the menu's ad banner stayed up over this world, and its strip along the bottom
+	# took the taps meant for the end card's home button) no banner in this world: its play and its cards use the
+	# whole screen. The menu shows it again.
+	Services.ads.show_banner(false)
 
 
 func _layout() -> void:
