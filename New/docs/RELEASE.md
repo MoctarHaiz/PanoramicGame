@@ -7,8 +7,8 @@ Commands run from `New/`. ✅ = done, with the date.
 | Store | State | Next |
 |---|---|---|
 | App Store | **Rejected** 2026-11-22: guideline 2.1, information needed (no fault found in the game). Build 11 is on the version page (saved 2026-11-22) | Record the game on your iPhone, then paste the notes, attach the video and resubmit (step 7) |
-| Google Play | Sent 2026-11-21 20:36, **In review** (release 2.0.0 (10), store listing, app content: 13 changes) | Drop build 11 into the draft production release; sent, it replaces 10 in the review |
-| Build 11 | 2.0.0 (11) from `e3c0051`: the 2017 theme `chaka.mp3`, no Godot logo at launch, the iPhone fixes. ✅ 2026-11-22 on TestFlight; the `.aab` is built | Play upload (your drag) |
+| Google Play | **In review**: release 2.0.0 (11) sent 2026-11-22 by you (it replaced 10 in the review; no release notes on it), with the listing and app content sent 2026-11-21 | Wait for Google's email (up to 7 days), it goes live by itself once approved |
+| Build 11 | 2.0.0 (11) from `e3c0051`: the 2017 theme `chaka.mp3`, no Godot logo at launch, the iPhone fixes. ✅ 2026-11-22 on TestFlight and sent to Play | App Store: the recording, then resubmit |
 
 ## Before either store
 
@@ -60,6 +60,7 @@ Commands run from `New/`. ✅ = done, with the date.
      screenshots, feature graphic), content rating, audience 13+, privacy policy, Data safety, Health apps, category.
      Managed publishing is off: what Google approves goes live by itself. To pull it back: Publishing overview ›
      *Remove changes*.
+   - ✅ 2026-11-22 **Build 11** (`chakazulu-2.0.0.aab`, code 11) uploaded and sent by you: it replaced 10 in the review.
    - Traps: a second upload of the same file says "Version code 10 has already been used" (use *Add from library*).
      The *Prepare release* page reopens with the English notes only, although both languages are saved: the
      *Preview and confirm* step shows what is stored.
@@ -86,7 +87,7 @@ Your own step: declare your trader status in Play Console by February 2027.
    - Record on the iPhone: latest iOS first (Apple asks for it; the phone has 26.5, Xcode's newest is 27.1), delete
      the game, install build 11 from TestFlight, then record from the launch (privacy screens, the four worlds,
      a results screen, Settings). AirDrop the video to the Mac.
-   - Before the notes go in: say who made `chaka.mp3` (the notes' `MUSIC_ORIGIN`).
+   - ✅ 2026-11-22 `chaka.mp3` is your own work (now in the notes' answer 6).
    - Version page › *App Review Information*: paste the notes, *Choose File* the video, *Save*, then *Resubmit to
      App Review*.
 
