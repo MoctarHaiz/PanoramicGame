@@ -182,7 +182,9 @@ var _need := Rect2()  # what must be seen (World.camera_must_see()), eased
 var _dt := 0.0  # this frame's seconds (_process's delta: a test may step it by hand)
 const NEED_LET := 19.0  ## 1/s: how fast the camera lets go of what needn't be seen any more (critically damped: ~0.25 s) ...
 const NEED_LET_MOST := 1.2  ## ... (pacing) and no faster than this share of what it shows a second (2% a 60 Hz frame)
-const NEED_GROW := 60.0  ## 1/s: how fast it takes in more (critically damped from rest: ~0.1 s, all of it by 0.15 s)
+## 1/s: how fast it takes in more (critically damped from rest: ~0.2 s, all of it by 0.3 s). (2026-11-22, the iPhone
+## run: at 60 the first 60 Hz frame took a quarter of the way at once, a vine coming into reach drew back 13% in one frame)
+const NEED_GROW := 24.0
 var _need_v := [0.0, 0.0, 0.0, 0.0]  # (pacing) how fast each side (left, top, right, bottom) is taking in more, per s
 const NEED_HOLD := 0.4  ## (pacing) s a side of it must have asked for less before the camera lets it go (a hop's fall)
 var _let_go := [0.0, 0.0, 0.0, 0.0]  # seconds each side (left, top, right, bottom) has asked for less

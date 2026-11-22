@@ -8,7 +8,7 @@ Commands run from `New/`. ✅ = done, with the date.
 |---|---|---|
 | App Store | **Rejected** 2026-11-22: guideline 2.1, information needed (no fault found in the game) | Record the game on your iPhone, then paste the notes, attach the video and resubmit (step 7) |
 | Google Play | Sent 2026-11-21 20:36, **In review** (release 2.0.0 (10), store listing, app content: 13 changes) | Wait for Google's email (up to 7 days), it goes live by itself once approved |
-| Next build | 2.0.0 (11) made 2026-11-22, **not uploaded**: the 2017 theme `chaka.mp3`, no Godot logo at launch | Fix the flicker, zoom jitter and crash seen on the iPhone 16 Pro Max, rebuild, then upload on your yes |
+| Next build | 2.0.0 (11), **not uploaded**: the 2017 theme `chaka.mp3`, no Godot logo at launch, the iPhone fixes (see *Checks on the iPhone*) | Rebuild from the last commit, then upload on your yes |
 
 ## Before either store
 
@@ -87,6 +87,18 @@ Your own step: declare your trader status in Play Console by February 2027.
    - Before the notes go in: say who made `chaka.mp3` (the notes' `MUSIC_ORIGIN`).
    - Version page › *App Review Information*: paste the notes, *Choose File* the video, *Save*, then *Resubmit to
      App Review*.
+
+## Checks on the iPhone
+
+- ✅ 2026-11-22 `tools/device_run.sh` (phone plugged in and unlocked): the game plays itself for 10 minutes, every
+  frame timed; results and tables in `build/quality/device/`. It leaves a test copy on the phone: put the real build back.
+- ✅ 2026-11-22 Fixed (`7e3f180`): the crash on every quit (the ads plugin's callbacks), the frame rate hunting between
+  60, 80 and 120 Hz, the fight camera's in-out snaps, the end card's freeze, the menu's gear under the banner,
+  pictures over 80 MB.
+- ✅ 2026-11-22 Second phone run (`build/quality/device/after_7e3f180`): end card freeze 189 → none, zoom reversals
+  about halved, pictures in memory 128 → 110 MB. Then fixed: a 172 ms menu freeze (shaders now warmed on the launch
+  screen) and the camera's last 13% one-frame zoom-outs (now 6.5% at most).
+- Before each build, on the Mac: `tests/run_tests.tscn`, `tests/perf.tscn`, `tests/soak.tscn` (all must pass).
 
 ## Optional services (off until set up)
 

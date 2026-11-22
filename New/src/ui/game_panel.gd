@@ -43,17 +43,13 @@ var _u := 0.7  # the entrance's pop
 var _clear := Rect2()  # the part of the screen the group stays beside (stay_clear_of)
 
 
-## Draws the cards' own shaders once, unseen (a pixel in a corner, nearly transparent, for half a second), so the
-## first pause or end card of a session does not compile them in the frame it opens (on this Mac, fresh: 7-70 ms
-## for the scrim, 7-18 for the still's mask, 7-13 for the picture's copy). GameArt calls it from the menu as its
-## first picture comes in; drawn a second later (not in the menu's first frames, under the wipe).
-static func warm_up() -> void:
-	var tree := Engine.get_main_loop() as SceneTree
-	if not tree or not tree.root:
-		return
+## Draws the cards' own shaders once, unseen (a pixel in a corner, nearly transparent, for a third of a second), so
+## the first pause or end card of a session does not compile them in the frame it opens (on this Mac, fresh: 7-70 ms
+## for the scrim, 7-18 for the still's mask, 7-13 for the picture's copy). The launch screen calls it in its first
+## frames, before its logo fades in (drawn from the menu instead, the iPhone 16 Pro Max froze the menu 172 ms).
+static func warm_up(parent: Control) -> void:
 	var holder := Node2D.new()
 	holder.name = &"PanelShaderWarmUp"
-	holder.visible = false
 	for shader: Shader in [SOFT_BLUR, Ui.SCREEN_COPY, preload("res://src/ui/still_mask.gdshader")]:
 		var r := ColorRect.new()
 		r.size = Vector2.ONE
@@ -63,10 +59,9 @@ static func warm_up() -> void:
 		r.material = m
 		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		holder.add_child(r)
-	tree.root.add_child.call_deferred(holder)
+	parent.add_child(holder)
 	var t := holder.create_tween()  # (dies with it: no timer)
-	t.tween_callback(holder.show).set_delay(1.0)
-	t.tween_callback(holder.queue_free).set_delay(0.5)
+	t.tween_callback(holder.queue_free).set_delay(0.3)
 
 
 ## Opens a panel over `host` (the game screen). `veil`: the colour the game behind is washed with

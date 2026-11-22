@@ -68,6 +68,7 @@ func enter(_data: Dictionary) -> void:
 	# shaders compile meanwhile, so the first pickup doesn't stutter.
 	Prefs.apply_volumes()
 	Fx.warm_up(self)
+	GamePanel.warm_up(self)  # (the pause's and end card's, too: here, unseen, not on the menu)
 	GameArt.preload_art()  # the game's pictures load on background threads meanwhile
 	Services.ads.start()
 	await get_tree().create_timer(HOLD).timeout

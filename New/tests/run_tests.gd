@@ -1673,7 +1673,7 @@ func _gp_sky_pilot() -> void:
 ##   raises it ~200 units at once, more than a second before he gets there).
 const CAMERA_STEP := 1.0 / 30.0
 const CAMERA_STEPS := 90
-const CAMERA_GRACE := 0.15
+const CAMERA_GRACE := 0.3
 
 
 func _gp_camera() -> void:
