@@ -24,6 +24,7 @@ const MOON_ONLY := ["hero_swim"]
 
 static var _pending := PackedStringArray()
 static var _kept: Array[Resource] = []
+static var _cards_warmed := false  # (collect_preloaded: the pause's and end card's shaders, once a session)
 
 
 static func preload_art() -> void:
@@ -88,6 +89,7 @@ static func switch_world() -> void:
 	_pending.clear()
 	_kept.clear()
 	BanditView.drop_other_world(Worlds.is_moon())
+	TerrainView._spires = null  # (the last world's pinnacles, 3 MB: a world without them kept them all session)
 	preload_art()
 
 
@@ -111,6 +113,9 @@ static func collect_preloaded() -> void:
 		if status == ResourceLoader.THREAD_LOAD_LOADED:
 			_kept.append(ResourceLoader.load_threaded_get(path))
 			_pending.remove_at(_pending.find(path))
+			if not _cards_warmed:  # (every world's first picture in: the menu has settled)
+				_cards_warmed = true
+				load("res://src/ui/game_panel.gd").call(&"warm_up")
 			if path == LEVEL_SCRIPT:  # (env) and the level's shaders compiled, unseen, before it opens
 				load("res://src/game/world_view.gd").call(&"warm_up")
 		elif status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:

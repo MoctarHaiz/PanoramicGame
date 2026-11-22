@@ -72,8 +72,11 @@ const FRONT_ROOM := 24.0  ## screen px it keeps clear past who he fights (the ba
 const FIGHT_BODY := 80.0  ## units past the bandit's middle that count as it: its back, the burst of the blow on it
 const FIGHT_FALL := 90.0  ## ... and this many more once it is knocked out: the stretch it is thrown back over
 const HIT_PUNCH_FEET := 6.0  ## units over the ground they stand on: the height it closes in about
-const HIT_PUNCH_IN := 0.05  ## seconds in,
-const HIT_PUNCH_HOLD := 0.2  ## ... held,
+## (2026-11-22, the owner on the iPhone: "when the screen zoom in and out there are some jitters") in over 0.1 s, not
+## 0.05: three frames of +4.4, +8 and +4.4% read as a cut on the phone; six of 4.1% at most are still a punch. The hold
+## gives the time back (the blow's beat is as long)
+const HIT_PUNCH_IN := 0.1  ## seconds in,
+const HIT_PUNCH_HOLD := 0.15  ## ... held,
 const HIT_PUNCH_OUT := 0.45  ## ... and back
 const HOME_ABOUT := 160.0  ## units over the level's bottom the home's push closes in about
 const FIGHT_REACH := 300.0  ## a bandit this near ahead of him (units), on his level
@@ -154,12 +157,17 @@ var _spring_due := false  # the spring's sound waits for the end of the fall's b
 var _heart_clock := 0.0  # (world 2) seconds to his next heartbeat while the Great Ghost is close
 const GHOST_HEART_FROM := 0.55  ## (world 2) how near the Great Ghost is (World.ghost_near) when his heart starts beating
 var _zoom := 0.0  # the camera's zoom (1: the 640 units fill the screen's height); 0: not placed yet
+var _zoom_on := 0.0  # (pacing) the first of its two eases
 var _support := 0.0  # play y of the feet he last stood on (in the air only a fall moves it)
 var _high := 0.0  # 0..1: how far the camera has risen with him on a high ledge
 var _push := 1.0  # the camera pushed in at home (HOME_PUSH), or on him when caught (DEATH_PUSH)
 var _start_push := 1.0  # the camera pushed in on him on the start card (START_PUSH .. 1)
 var _fight := 0.0  # 0..1: how far the camera has closed in on a fight (FIGHT_PUSH)
+var _fight_on := 0.0  # (pacing) the first of its two eases
+const FIGHT_TWO := 1.58  ## (pacing) each of the two eases this much faster than FIGHT_IN / FIGHT_OUT: 95% at the same time
 var _fight_x := 0.0  # the play x it closes in about (between him and the bandit)
+var _fight_feet := 0.0  # (pacing) the play y of the feet it closes in about: _support, eased up onto a higher ground
+var _punch_room := -1.0  # (pacing) the most the punch closes in and keeps who he fights on screen, eased (< 0: at once)
 var _fight_hold := 0.0  # seconds left of the push after a blow
 var _fight_cap := FIGHT_PUSH  # the most the push closes in now: what keeps his head under the HUD (_push_under), eased back
 var _fight_far := 0.0  # the play x of the far side of the bandit he fights (FIGHT_BODY past its middle; kept after its fall)
@@ -172,8 +180,12 @@ var _pit_time := 0.0  # seconds since it began holding
 var _pit_seen := false  # the hold began while he was still in the picture, dropping in
 var _need := Rect2()  # what must be seen (World.camera_must_see()), eased
 var _dt := 0.0  # this frame's seconds (_process's delta: a test may step it by hand)
-const NEED_EASE := 12.0  ## 1/s: how fast the camera lets go of what needn't be seen any more (~0.2 s)
-const NEED_GROW := 40.0  ## 1/s: how fast it takes in more (~0.06 s)
+const NEED_LET := 19.0  ## 1/s: how fast the camera lets go of what needn't be seen any more (critically damped: ~0.25 s) ...
+const NEED_LET_MOST := 1.2  ## ... (pacing) and no faster than this share of what it shows a second (2% a 60 Hz frame)
+const NEED_GROW := 60.0  ## 1/s: how fast it takes in more (critically damped from rest: ~0.1 s, all of it by 0.15 s)
+var _need_v := [0.0, 0.0, 0.0, 0.0]  # (pacing) how fast each side (left, top, right, bottom) is taking in more, per s
+const NEED_HOLD := 0.4  ## (pacing) s a side of it must have asked for less before the camera lets it go (a hop's fall)
+var _let_go := [0.0, 0.0, 0.0, 0.0]  # seconds each side (left, top, right, bottom) has asked for less
 ## Caught: his last beat is framed with him this far across the screen (he fell near its left edge),
 ## brought there over DEATH_FRAME_TIME seconds of the ending.
 const DEATH_FRAME := 0.4
@@ -415,10 +427,14 @@ func _place_camera(delta: float) -> void:
 	var goal := lerpf(minf(base, follow_zoom(world, p)), base, _high)
 	if _zoom <= 0.0:  # the first frame: framed at once, no drift in from nowhere
 		_zoom = goal
+		_zoom_on = goal
 		_high = high
 		_zoom_placed_ready = _ready_to_start  # (round 19) framed on the start card: pushed in on him
 	_high = lerpf(_high, high, 1.0 - exp(-delta * (HIGH_RATE if fits else (HIGH_AHEAD if fits_now else HIGH_DROP))))
-	_zoom = lerpf(_zoom, goal, 1.0 - exp(-delta * (ZOOM_OUT_RATE if goal < _zoom else ZOOM_IN_RATE)))
+	# (pacing, 2026-11-22) two eases one after the other, as fast in all (FIGHT_TWO): a jump's apex, known as he leaves the
+	# ground, drew the camera back 4.5% in the first 60 Hz frame, at once
+	_zoom_on = lerpf(_zoom_on, goal, 1.0 - exp(-delta * FIGHT_TWO * (ZOOM_OUT_RATE if goal < _zoom_on else ZOOM_IN_RATE)))
+	_zoom = lerpf(_zoom, _zoom_on, 1.0 - exp(-delta * FIGHT_TWO * (ZOOM_OUT_RATE if _zoom_on < _zoom else ZOOM_IN_RATE)))
 	var home := world.state == World.State.WON
 	var caught := world.state == World.State.DEAD and world.death_reason == &"bandit"
 	var push := maxf(_home_push() / _zoom, 1.0) if home else (DEATH_PUSH if caught else 1.0)
@@ -485,7 +501,7 @@ func _place_camera(delta: float) -> void:
 		# (the polish pass, round 3: jumping at a bandit, the push and the blow's punch-in lifted his head behind the
 		# HUD's portrait) each closes in only as far as keeps the top of his hair under the HUD band: less while he
 		# is high in the air, so the ground they stand on stays in the shot too
-		var about := at + Vector2(fought, _support - FIGHT_CHEST) * zoom_k
+		var about := at + Vector2(fought, _fight_feet - FIGHT_CHEST) * zoom_k
 		var cap := _push_under(FIGHT_PUSH, about.y, at.y + hair * zoom_k, under_hud)
 		# (the polish pass, round 84) closing in about the fight's middle, ahead of him, the push and the punch drove him
 		# left: struck at his leftmost, his raised arm, back boot and hair went past the screen's left edge, cut. Each
@@ -506,15 +522,23 @@ func _place_camera(delta: float) -> void:
 		at = about + (at - about) * f
 		zoom_k *= f
 		# the blow's punch-in closes in about the ground under them: their feet and the turf stay in the shot
-		about = at + Vector2(fought, _support - HIT_PUNCH_FEET) * zoom_k
+		about = at + Vector2(fought, _fight_feet - HIT_PUNCH_FEET) * zoom_k
 		punch = _push_under(punch, about.y, at.y + hair * zoom_k, under_hud)
 		about.x = _about_behind(about.x, at.x + back * zoom_k, left, punch)
-		punch = _push_inside(punch, about.x, at.x + _fight_far * zoom_k, right)
+		# (pacing, 2026-11-22) its room eased as the push's: a knock-out moves the far side on FIGHT_FALL at once, and a
+		# punch held on through a second blow (_punch_again) was cut 16% in one frame
+		var punch_room := _push_inside(1.0 + HIT_PUNCH, about.x, at.x + _fight_far * zoom_k, right)
+		_punch_room = punch_room if _punch_room < 0.0 else lerpf(_punch_room, punch_room,
+				1.0 - exp(-delta * (FIGHT_IN if punch_room < _punch_room else FIGHT_OUT)))
+		punch = minf(punch, _punch_room)
+		if _punch_time < 0.0:
+			_punch_room = -1.0
 		at = about + (at - about) * punch
 		zoom_k *= punch
 	else:
 		_fight_cap = FIGHT_PUSH
 		_fight_room = FIGHT_PUSH
+		_punch_room = -1.0
 	var z := 1.0 + 2.0 * shake / (World.VIEW_H * _k)
 	zoom_k *= z
 	at = at * z + _clip.size / 2.0 * (1.0 - z)
@@ -539,6 +563,18 @@ func _punch(delta: float) -> float:
 		return 0.0
 	var back := smoothstep(0.0, 1.0, (_punch_time - HIT_PUNCH_IN - HIT_PUNCH_HOLD) / HIT_PUNCH_OUT)
 	return smoothstep(0.0, 1.0, _punch_time / HIT_PUNCH_IN) * (1.0 - back)
+
+
+## (pacing, 2026-11-22) The punch's time for a blow that comes while the last one's punch is still on: it goes on from
+## where it is to full, and holds again. (Started again from 0, a knock-out a tick after the ring's blow dropped the
+## camera 14% in one frame, in the hit-stop, then closed it in again: a snap.)
+func _punch_again() -> float:
+	if _punch_time < 0.0:
+		return 0.0
+	if _punch_time <= HIT_PUNCH_IN + HIT_PUNCH_HOLD:
+		return minf(_punch_time, HIT_PUNCH_IN)
+	var now := 1.0 - smoothstep(0.0, 1.0, (_punch_time - HIT_PUNCH_IN - HIT_PUNCH_HOLD) / HIT_PUNCH_OUT)
+	return HIT_PUNCH_IN * (0.5 - sin(asin(1.0 - 2.0 * now) / 3.0))  # (the time its punch-in is at `now`: smoothstep's inverse)
 
 
 ## (the polish pass, round 84) The screen x to close in about by `s`, at most `about`: no further ahead than keeps `back`
@@ -588,7 +624,17 @@ func _fight_at(p: Vector2, delta: float) -> float:
 		_fight_x = goal  # (it starts where the fight is: no slide in from the last one)
 	elif on > 0.0 and _fight_hold <= 0.0:
 		_fight_x = lerpf(_fight_x, goal, 1.0 - exp(-delta * 6.0))
-	_fight = lerpf(_fight, on, 1.0 - exp(-delta * (FIGHT_IN if on > _fight else FIGHT_OUT)))
+	# (pacing, 2026-11-22) landing on higher ground in a fight (out of the lake onto an islet: 290 units up), the push
+	# and the punch closed in about his new feet at once: the picture dropped 87 px in one frame. Up, it eases there;
+	# down (a fall) it follows at once, as before.
+	if _fight < 0.01 or _support > _fight_feet:
+		_fight_feet = _support
+	else:
+		_fight_feet = lerpf(_fight_feet, _support, 1.0 - exp(-delta * FIGHT_IN))
+	# (pacing, 2026-11-22) two eases one after the other, as fast in all (95% at the same time): it starts from rest (one
+	# ease closed in 4.5% in the first 60 Hz frame, at once)
+	_fight_on = lerpf(_fight_on, on, 1.0 - exp(-delta * FIGHT_TWO * (FIGHT_IN if on > _fight_on else FIGHT_OUT)))
+	_fight = lerpf(_fight, _fight_on, 1.0 - exp(-delta * FIGHT_TWO * (FIGHT_IN if _fight_on > _fight else FIGHT_OUT)))
 	return _fight_x
 
 
@@ -622,13 +668,44 @@ func _keep_fair(zoom: float, at: Vector2) -> Array:
 	var need := world.camera_must_see()
 	if _need.size != Vector2.ZERO:  # eased: quickly where more must be seen, gently where less (no snap)
 		var dt := _dt
-		var grow := 1.0 - exp(-dt * NEED_GROW)
-		var shrink := 1.0 - exp(-dt * NEED_EASE)
-		var lo := Vector2(lerpf(_need.position.x, need.position.x, grow if need.position.x < _need.position.x else shrink),
-				lerpf(_need.position.y, need.position.y, grow if need.position.y < _need.position.y else shrink))
-		var hi := Vector2(lerpf(_need.end.x, need.end.x, grow if need.end.x > _need.end.x else shrink),
-				lerpf(_need.end.y, need.end.y, grow if need.end.y > _need.end.y else shrink))
-		need = Rect2(lo, hi - lo)
+		# (pacing, 2026-11-22) a side is let go only once it has asked for less NEED_HOLD seconds: in a jump the rules
+		# asked for less for one tick (no Red Bob left within reach) then for the vine, and the camera closed in 7%
+		# for three frames then drew back 23%, in and out; and hopping in a fight they ask for less on each hop's way
+		# down (nothing a jump from there reaches) and for more again on landing: the camera breathed in and out 13%
+		var was := [_need.position.x, _need.position.y, _need.end.x, _need.end.y]
+		var now := [need.position.x, need.position.y, need.end.x, need.end.y]
+		for i in 4:
+			var more: bool = now[i] < was[i] if i < 2 else now[i] > was[i]
+			_let_go[i] = 0.0 if more or is_equal_approx(now[i], was[i]) else _let_go[i] + dt
+			if more:  # (pacing, 2026-11-22) from rest, critically damped: it took half the way in one 60 Hz frame (-13%)
+				var e := exp(-NEED_GROW * dt)
+				var off: float = was[i] - now[i]
+				var push: float = (_need_v[i] + NEED_GROW * off) * dt
+				var to: float = now[i] + (off + push) * e
+				_need_v[i] = (_need_v[i] - NEED_GROW * push) * e
+				if (to - now[i]) * off <= 0.0:  # (never past it)
+					to = now[i]
+					_need_v[i] = 0.0
+				now[i] = to
+			elif _let_go[i] < NEED_HOLD:
+				_need_v[i] = 0.0
+				now[i] = was[i]
+			else:  # (pacing, 2026-11-22) let go from rest too, and never more than NEED_LET_MOST of the frame a second: it
+				# closed in at once 18% of the way in one 60 Hz frame, up to 11% of zoom (a jump's vine let go after the hold)
+				var e := exp(-NEED_LET * dt)
+				var off: float = was[i] - now[i]
+				var push: float = (_need_v[i] + NEED_LET * off) * dt
+				var to: float = now[i] + (off + push) * e
+				_need_v[i] = (_need_v[i] - NEED_LET * push) * e
+				var most: float = NEED_LET_MOST * dt * ((was[2] - was[0]) if i % 2 == 0 else (was[3] - was[1]))
+				if absf(to - was[i]) > most:
+					to = was[i] + signf(to - was[i]) * most
+					_need_v[i] = (to - was[i]) / dt
+				if (to - now[i]) * off <= 0.0:
+					to = now[i]
+					_need_v[i] = 0.0
+				now[i] = to
+		need = Rect2(now[0], now[1], now[2] - now[0], now[3] - now[1])
 	_need = need
 	var insets := Device.insets()
 	# (to the screen's right edge, not its safe margin: what comes in there is a bandit on the ground)
@@ -985,7 +1062,7 @@ func _on_bandit_hit(b: World.Bandit, knocked_out: bool) -> void:
 	# stretch its knock-out throws it back over: _place_camera
 	_fight_far = b.x - world.draw_scroll() + FIGHT_BODY + (FIGHT_FALL if knocked_out else 0.0)
 	if Prefs.shake() > 0.0:
-		_punch_time = 0.0
+		_punch_time = _punch_again()
 	Audio.play_sfx(&"knock_out" if knocked_out else &"ring_hit")
 	if knocked_out:
 		Haptics.knock()
@@ -1108,6 +1185,7 @@ func _end_run(wait: float) -> void:
 	_end_wait = wait
 	_reader.clear()
 	_news = Save.record_run(world)
+	ResultsPanel.prefetch(world.state == World.State.WON)  # (its card's pictures decoded on threads while the ending plays)
 	Services.analytics.log_event("level_end", {"won": world.state == World.State.WON, "bobs": world.bobs,
 			"progress": snappedf(world.progress(), 0.01)})
 	Services.leaderboards.submit(world.bobs)

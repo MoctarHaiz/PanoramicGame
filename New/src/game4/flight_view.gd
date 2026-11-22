@@ -55,6 +55,7 @@ const PARKED_GEAR: Array[Vector3] = [Vector3(96, 108, 9), Vector3(282, 139, 11),
 const GRADE_TONES := {&"butter": Color("ffd84a"), &"smooth": Color("7fe07a"), &"firm": Color("ffab3a"),
 		&"hard": Color("ff5a3a"), &"belly": Color("ff5a3a")}
 
+const TELEPORT := 400.0  ## (pacing) units in a tick past which a thing jumped (came on): drawn there at once
 var world: FlightWorld
 var alpha := 1.0
 var phase := &"ready"
@@ -228,6 +229,46 @@ func _seen(f: float, grow := 400.0) -> Rect2:
 
 func plane_at() -> Vector2:
 	return world.prev_pos.lerp(world.pos, alpha)
+
+
+## (pacing, 2026-11-22) Where a jet, a vulture or a shot is drawn in this frame: between its place a tick before and
+## now (alpha), as he is (plane_at()). Drawn at their ticks they moved every other frame on a 120 Hz screen (the rules
+## run at 60) and stood still between, shuddering past his smooth racer.
+func jet_at(j: FlightWorld.Jet) -> Vector2:
+	return _drawn_at(j, j.at)
+
+
+func bird_at(b: FlightWorld.Bird) -> Vector2:
+	return _drawn_at(b, b.at)
+
+
+func shot_at(sh: FlightWorld.Shot) -> Vector2:
+	return _drawn_at(sh, sh.at)
+
+
+var _ticks := {}  # (pacing) a thing -> [the world's time it was last seen at, its place then, its place a tick before]
+var _ticks_pruned := 0.0
+
+
+func _drawn_at(o: Object, now: Vector2) -> Vector2:
+	var t := world.time
+	var rec: Array = _ticks.get(o, [])
+	if rec.is_empty():
+		_ticks[o] = [t, now, now]
+		return now
+	if t != rec[0]:
+		var n := maxf(roundf((t - float(rec[0])) / FlightWorld.TICK), 1.0)
+		var was: Vector2 = rec[1]
+		# a tick before (more than one went by in this frame: along the way it came); a jump (it came on) is not drawn
+		rec[2] = now - (now - was) / n if now.distance_to(was) < TELEPORT * n else now
+		rec[0] = t
+		rec[1] = now
+	if t - _ticks_pruned > 1.0 or t < _ticks_pruned:  # (those gone a second: let go)
+		_ticks_pruned = t
+		for k: Object in _ticks.keys():
+			if t - float(_ticks[k][0]) > 1.0:
+				_ticks.erase(k)
+	return (rec[2] as Vector2).lerp(now, alpha)
 
 
 func plane_pitch() -> float:
@@ -1069,25 +1110,26 @@ func _draw_air() -> void:
 			_feathers(ci, b, world.time - b.struck)
 			continue
 		var up := fposmod(b.phase * 2.2, 1.0) < 0.5
-		_inked(ci, &"vulture_up" if up else &"vulture_down", b.at, 0.55, Vector2(0.5, 0.5), 6.0, b.flee >= 0.0 and b.away.x > 0.0)
+		_inked(ci, &"vulture_up" if up else &"vulture_down", bird_at(b), 0.55, Vector2(0.5, 0.5), 6.0, b.flee >= 0.0 and b.away.x > 0.0)
 	# the jets, the cargo planes, the helicopters
 	for j in world.jets:
 		if not j.on or j.at.x < seen.position.x - 600.0 or j.at.x > seen.end.x + 400.0:
 			continue
+		var at := jet_at(j)
 		match j.kind:
 			&"heli":
-				_inked(ci, &"heli", j.at + Vector2(0, -10), 0.7, Vector2(0.5, 0.5))
-				var rotor := j.at + Vector2(-10, -58)
+				_inked(ci, &"heli", at + Vector2(0, -10), 0.7, Vector2(0.5, 0.5))
+				var rotor := at + Vector2(-10, -58)
 				var sweep := absf(sin(_clock * 40.0))
 				ci.draw_line(rotor - Vector2(150 * sweep, 0), rotor + Vector2(150 * sweep, 0), Color(0.15, 0.15, 0.12, 0.6), 4.0)
 			&"cargo":
-				_contrail(ci, j.at + Vector2(240, -30), 700.0)
-				_inked(ci, &"cargo", j.at, 0.95, Vector2(0.5, 0.5))
+				_contrail(ci, at + Vector2(240, -30), 700.0)
+				_inked(ci, &"cargo", at, 0.95, Vector2(0.5, 0.5))
 			_:
-				_contrail(ci, j.at + Vector2(150, 4), 900.0)
-				_inked(ci, j.kind, j.at, 0.72, Vector2(0.5, 0.5))
+				_contrail(ci, at + Vector2(150, 4), 900.0)
+				_inked(ci, j.kind, at, 0.72, Vector2(0.5, 0.5))
 				var burn := 0.6 + 0.4 * sin(_clock * 47.0)
-				ci.draw_circle(j.at + Vector2(168, 2), 16.0 * burn, Color(1.0, 0.7, 0.3, 0.55))
+				ci.draw_circle(at + Vector2(168, 2), 16.0 * burn, Color(1.0, 0.7, 0.3, 0.55))
 	# the villagers' sights (dotted from the weapon to him, firmer as the aim ends) and their shots
 	var me := plane_at()
 	for s in world.shooters:
@@ -1101,18 +1143,19 @@ func _draw_air() -> void:
 		for k in n:
 			_dot(ci, m + to.normalized() * (k + flow) * 64.0, 9.0, Color(0.95, 0.25, 0.15, 0.3 + 0.5 * u))
 	for sh in world.shots:
+		var at := shot_at(sh)
 		if sh.stone:
-			ci.draw_line(sh.at - sh.vel * 0.05, sh.at, Color(1, 1, 1, 0.35), 8.0)
-			ci.draw_circle(sh.at, 21.0, INK)
-			ci.draw_circle(sh.at, 16.0, Color("8f877a"))
-			ci.draw_circle(sh.at + Vector2(-4, -5), 6.0, Color("c9c1b2"))
+			ci.draw_line(at - sh.vel * 0.05, at, Color(1, 1, 1, 0.35), 8.0)
+			ci.draw_circle(at, 21.0, INK)
+			ci.draw_circle(at, 16.0, Color("8f877a"))
+			ci.draw_circle(at + Vector2(-4, -5), 6.0, Color("c9c1b2"))
 		else:
-			var tail := sh.at - sh.vel.normalized() * minf(170.0, sh.age * 1000.0)
-			ci.draw_line(tail, sh.at, Color(1.0, 0.5, 0.12, 0.5), 24.0)
-			ci.draw_line(tail.lerp(sh.at, 0.35), sh.at, Color(1.0, 0.92, 0.6, 0.85), 10.0)
-			ci.draw_circle(sh.at, 22.0, INK)
-			ci.draw_circle(sh.at, 17.0, Color("ff8a1e"))
-			ci.draw_circle(sh.at, 8.0, Color("fff0b8"))
+			var tail := at - sh.vel.normalized() * minf(170.0, sh.age * 1000.0)
+			ci.draw_line(tail, at, Color(1.0, 0.5, 0.12, 0.5), 24.0)
+			ci.draw_line(tail.lerp(at, 0.35), at, Color(1.0, 0.92, 0.6, 0.85), 10.0)
+			ci.draw_circle(at, 22.0, INK)
+			ci.draw_circle(at, 17.0, Color("ff8a1e"))
+			ci.draw_circle(at, 8.0, Color("fff0b8"))
 	# the puffs behind (exhaust, smoke, spray, tyre smoke), gone before the HUD's left column: the small ones wisps
 	# that fade, the big ones clouds of smoke, inked, swelling then shrinking away
 	var clouds: Array = []

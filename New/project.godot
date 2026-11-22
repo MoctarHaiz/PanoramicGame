@@ -50,6 +50,7 @@ window/size/window_height_override=540
 window/stretch/mode="canvas_items"
 window/stretch/aspect="keep_height"
 window/handheld/orientation=4
+window/ios/allow_high_refresh_rate=false
 
 [editor_plugins]
 

@@ -34,6 +34,8 @@ const HAND_U := 0.548
 const RING_U := 0.17
 const DUST := Rect2(0.0, 0.6, 0.24, 0.38)
 const COLUMN_W := 480.0  ## the title column's width (PLAY and the best run)
+const LOGO_MIN := 110.0  ## the logo's least height (four worlds: it was 150) ...
+const FIT_LEAST := 0.5  ## ... and the least the column is shrunk to keep above a tall banner (_layout)
 ## (round 33, the j9_11 judge of the menu, its play 4.6: "nothing on screen says what you actually do: the hero lunges
 ## at empty air; put a readable threat in the right-hand midground") world 1's bandit braced for him in the plain past
 ## his fist, painted as the key art is (menu_foe.png: kie.ai from the game's bandit and this key art; the game's own
@@ -688,18 +690,29 @@ func _layout() -> void:
 	_board.size = Vector2(PLAY_W, _board.get_combined_minimum_size().y)
 	# PLAY and the best run on one axis: each plate's middle is its box's less its lean's and its shadow's reach
 	_play_pop.position.x = (_board.size.x - PLAY_W) / 2.0
-	_board.scale = Vector2(_fit, _fit)
-	_board_fit.custom_minimum_size = _board.size * _fit
 	# the logo takes the height left (round 28: the settings on the row under PLAY, nothing over the title to keep
 	# clear of)
 	var top := insets.y + 18.0
 	var bottom := v.y - Device.bottom_with_banner() - Device.ad_gap() - 18.0
-	var rest := _board.size.y * _fit + 18.0
-	var rk := minf(1.0, PLATE_W * _fit / _ribbon.size.x)  # the band exactly as wide across as PLAY's plate
-	_ribbon_fit.scale = Vector2(rk, rk)
-	var ribbon_size := _ribbon.size * rk
+	var rest := 0.0
+	var ribbon_size := Vector2.ZERO
+	# (2026-11-22: the iPhone 16 Pro Max's banner is 96 units, not the 78 these layouts were checked at; the column ran
+	# past the room above it and the settings' gear lay under the ad, against AdMob's rule) where even the smallest
+	# logo leaves too little room, the column is shrunk as one until it fits
+	for i in 3:
+		_board.scale = Vector2(_fit, _fit)
+		_board_fit.custom_minimum_size = _board.size * _fit
+		rest = _board.size.y * _fit + 18.0
+		var rk := minf(1.0, PLATE_W * _fit / _ribbon.size.x)  # the band exactly as wide across as PLAY's plate
+		_ribbon_fit.scale = Vector2(rk, rk)
+		ribbon_size = _ribbon.size * rk
+		var short := LOGO_MIN + ribbon_size.y * 0.55 + rest - (bottom - top)
+		if short <= 0.5 or _fit <= FIT_LEAST:
+			break
+		_fit = maxf(_fit * (1.0 - short / (rest - 18.0 + ribbon_size.y * 0.55)), FIT_LEAST)
+	w = COLUMN_W * _fit
 	var centre_x := col_left + col_w / 2.0
-	var logo_h := clampf(bottom - top - rest - ribbon_size.y * 0.55, 110.0, 330.0)  # (four worlds: it was 150 at least)
+	var logo_h := clampf(bottom - top - rest - ribbon_size.y * 0.55, LOGO_MIN, 330.0)  # (four worlds: it was 150 at least)
 	var logo_w := logo_h * _logo_tex.get_width() / _logo_tex.get_height()
 	if logo_w > w * 1.02:
 		logo_w = w * 1.02

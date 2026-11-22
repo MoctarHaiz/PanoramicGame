@@ -11,6 +11,7 @@ const AIR_THROW := 0.25
 const HURT_TIME := 0.33
 const PUSH_TIME := 0.08
 const TURN_IN := 10.0  ## 1/s: how fast he turns in the air to the stone under him
+const LAND_TURN := 20.0  ## (pacing) 1/s: how fast the turn he has left when he lands is taken out, his feet on the stone
 const SQUASH_IN := 12.0
 const UPRIGHT_NEAR := 80.0  ## in the air he is turned to the stone he lands on this near it ...
 const UPRIGHT_FAR := 260.0  ## ... and upright (the screen's up) this far from it (the judge: "tumbling upside down")
@@ -33,6 +34,8 @@ var _face := 1
 var _squash := Vector2.ONE
 var _end := 0.0
 var _lean := 0.0
+var _land_off := 0.0  # (pacing) the turn he had left when he landed (radians), taken out at LAND_TURN
+var _turning := false  # (pacing) he was turning in the air last frame
 
 
 func _init() -> void:
@@ -186,12 +189,19 @@ func show_state(alpha: float, delta: float, phase: StringName) -> void:
 			index = mini(int((1.0 - _throw / THROW_TIME) * n), n - 1)
 		else:
 			index = int(_run)
-	# his up: at once on a stone, turned smoothly in the air
+	# his up: turned smoothly in the air; on a stone his feet on it, (pacing, 2026-11-22) what was left of the air's turn
+	# taken out over a few frames (a quick leap landed up to 70 degrees short: he turned that in one frame, and the
+	# camera keeping his hair in the frame jumped 100 px with him)
 	if w.in_air() and phase == &"play":
 		want = lerp_angle(want, -PI / 2.0, upright)
 		_turn = lerp_angle(_turn, want, 1.0 - exp(-delta * TURN_IN))
+		_turning = true
 	else:
-		_turn = want
+		if _turning:
+			_land_off = angle_difference(_turn, want)
+			_turning = false
+		_land_off *= exp(-delta * LAND_TURN)
+		_turn = want - _land_off
 	_lean = lerp_angle(_lean, lean_want, 1.0 - exp(-delta * 8.0))
 	position = feet
 	rotation = _turn + PI / 2.0 + _lean

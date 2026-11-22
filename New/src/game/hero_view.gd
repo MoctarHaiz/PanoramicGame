@@ -197,6 +197,7 @@ const LEAN_OUT := 18.0  ## out of it
 const WALL_STAND := 0.3  ## seconds a wall holds him on the ground before he stops running against it and stands ready
 const LEAN_REACH := 16.0  ## units his front (the fist, the face) reaches further at full lean (held back from walls)
 const BEND_MARGIN := 60.0  ## atlas px his quad is drawn past the frame while bent: room for the turned parts
+const BACK_EASE := 10.0  ## (/s, pacing) the camera's hold on his back edge, from one pose's reach to the next's
 const BEND_BLEND := 48.0  ## atlas px round his hips over which the bend blends
 ## (round 22, the judges: "the hang a limp hung doll") hanging, he swings: a pendulum from his hands kept going (pumped
 ## towards SWING_AMP once the catch's momentum is spent), his legs trailing the swing (bent back about his hips against
@@ -248,6 +249,8 @@ var waiting := false  ## before the first touch (the start card): the mercy's fl
 var _walled := 0.0  # seconds a wall has held him on the ground
 var _knock := 0.0  # 1 -> 0: the knock back of a blow
 var _back := 0.0  # (for the camera) the play x of his picture's back edge (its frame, as drawn now)
+var _back_reach := INF  # (for the camera) how far that edge is behind where he is drawn, eased (INF: not yet)
+static var _reach_of := {}  # "anim/anchor" -> the furthest back its drawings reach of their anchor (atlas px)
 var _flash := 0.0  # seconds left of the blow's white flash (real time: it ends inside the hit-stop, as a bandit's)
 var _crouch_time := 0.0
 var _climb_time := 0.0
@@ -480,6 +483,26 @@ func hurt() -> void:
 ## For the camera: the play x of his picture's back edge as drawn now (his frame's box, thrown back by a blow, tilted).
 func back_edge() -> float:
 	return _back
+
+
+## (pacing) The furthest back of its anchor (atlas px) any drawing of `anim` reaches, held by an `anchor` (Anchor).
+static func _reach_back(anim: StringName, anchor: int) -> float:
+	var key := "%s/%d" % [anim, anchor]
+	if _reach_of.has(key):
+		return _reach_of[key]
+	var most := 0.0
+	for f: Dictionary in frames(anim):
+		var x: float = f.origin[0]
+		if anchor == Anchor.HIPS and f.has("hips"):
+			x = f.hips[0]
+		elif anchor == Anchor.HANDS and f.has("fists") and (f.fists as Array).size() == 2:
+			x = (float(f.fists[0][0]) + float(f.fists[1][0])) / 2.0
+		elif anchor == Anchor.HANDS and f.has("hand_r"):
+			x = (float(f.hand_r[0]) + float(f.hand_l[0])) / 2.0
+		most = maxf(most, x)
+	if anim != &"swim" and anim != &"ride":  # (those two are each world's own: not kept)
+		_reach_of[key] = most
+	return most
 
 
 func pose() -> StringName:
@@ -897,9 +920,15 @@ func show_state(w: World, p: Vector2, delta: float) -> void:
 	# (the polish pass, round 84: the fight's push-in about the middle of the fight cut his back off the screen's left
 	# edge as he was struck; GameScreen keeps this edge on screen)
 	var box := Rect2(_sprite.offset, _sprite.region_rect.size)  # (bent, his quad's margin: the bend draws him past his frame)
-	_back = INF
+	# (pacing, 2026-11-22) its back as far back as this pose's drawings reach, eased between poses: kept to each drawing's
+	# own frame, the camera moved the whole shot with his scarf's tail, ~10 units at each of the idle's drawings (10 fps)
+	# on the start card and with the run's (30 fps) in a fight's push, and a frame late: he jumped and came back
+	box = box.grow_side(SIDE_LEFT, maxf(_reach_back(_anim, anchor) - anchor_px.x, 0.0))
+	var reach := INF
 	for c: Vector2 in [box.position, Vector2(box.position.x, box.end.y), Vector2(box.end.x, box.position.y), box.end]:
-		_back = minf(_back, (transform * c).x)
+		reach = minf(reach, transform.basis_xform(c).x)
+	_back_reach = reach if is_inf(_back_reach) else lerpf(_back_reach, reach, 1.0 - exp(-dt * BACK_EASE))
+	_back = position.x + _back_reach
 	_update_shadow(w, p)
 	if is_instance_valid(_under):
 		_under.queue_redraw()

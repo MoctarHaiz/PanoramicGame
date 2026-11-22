@@ -52,6 +52,10 @@ var fx := Node2D.new()
 var hero := OrbitHero.new()
 var phase := &"ready"
 var alpha := 1.0
+const TELEPORT := 400.0  ## (pacing) units in a tick past which a thing jumped (thrown again): drawn there at once
+var _ticks := {}  # (pacing) a star-eater or the chakram -> [the world's time last seen, place, a tick before, turn, a tick before]
+var _ticks_world: OrbitWorld
+var _chakram_time := 0.0  # (pacing) its throw's age last frame: younger now, it was thrown again
 var _stone_info := {}
 var _beast_info := {}
 var _stone_sprites: Array[Sprite2D] = []
@@ -170,11 +174,16 @@ func update(delta: float) -> void:
 		hero.show_state(alpha, delta, phase)
 	else:
 		hero.show_state(alpha, delta, phase)
+	# just thrown: not drawn from where the last throw ended (thrown again while it skimmed the stone he left, it slid
+	# 400 px across the screen in one tick)
+	var thrown := w.chakram_on and (not _chakram.visible or w.chakram_time < _chakram_time)
+	_chakram_time = w.chakram_time
 	_chakram.visible = w.chakram_on
 	if w.chakram_on:
 		var f := int(_clock * 24.0) % 8
 		_chakram.region_rect = Rect2(f * 96, 0, 96, 96)
-		_chakram.position = w.chakram_at
+		var at := _between(_chakram, w.chakram_at, 0.0, thrown)
+		_chakram.position = Vector2(at.x, at.y)
 	_clear_at = w.feet + w.up * OrbitWorld.HEAD
 	_preview = {}
 	_promise = {}
@@ -240,6 +249,7 @@ func _promise_loop(target: int, pts: PackedVector2Array) -> void:
 
 
 func _place_beast(b: OrbitWorld.Beast, sp: Sprite2D) -> void:
+	var fresh := not sp.visible  # (pacing: come back, it is drawn where it is, not slid there from where it died)
 	sp.visible = b.alive
 	if not b.alive:
 		return
@@ -251,9 +261,42 @@ func _place_beast(b: OrbitWorld.Beast, sp: Sprite2D) -> void:
 	var k := BEAST_LONG / 250.0
 	var face := 1.0 if b.w > 0.0 else -1.0
 	sp.scale = Vector2(k * face, k)
-	sp.position = world.beast_at(b)
+	var at := _between(b, world.beast_at(b), b.ang + PI / 2.0, fresh)
+	sp.position = Vector2(at.x, at.y)
 	sp.modulate = Color(1.3, 1.18, 1.1)  # (lifted off the night: "dark red on dark purple")
-	sp.rotation = b.ang + PI / 2.0
+	sp.rotation = at.z
+
+
+## (pacing, 2026-11-22) Where a star-eater (or the chakram) is drawn in this frame, and its turn: between a tick before
+## and now (alpha), as he is (his feet's prev_feet to feet). Drawn at their ticks they moved every other frame on a
+## 120 Hz screen (the rules run at 60) and stood still between: they shuddered round the stones. (x, y, turn)
+func _between(key: Object, now: Vector2, turn: float, fresh: bool) -> Vector3:
+	if _ticks_world != world:
+		_ticks.clear()
+		_ticks_world = world
+	var t := world.time
+	var rec: Array = _ticks.get(key, [])
+	if rec.is_empty() or fresh:
+		rec = [t, now, now, turn, turn]
+		_ticks[key] = rec
+	elif t != rec[0]:
+		var n := maxf(roundf((t - float(rec[0])) / OrbitWorld.TICK), 1.0)
+		var was: Vector2 = rec[1]
+		var jumped := now.distance_to(was) > TELEPORT * n
+		# a tick before (more than one went by in this frame: along the way it came)
+		rec[2] = now if jumped else now - (now - was) / n
+		rec[4] = turn if jumped else turn - angle_difference(float(rec[3]), turn) / n
+		rec[0] = t
+		rec[1] = now
+		rec[3] = turn
+	var at := (rec[2] as Vector2).lerp(now, alpha)
+	return Vector3(at.x, at.y, lerp_angle(float(rec[4]), turn, alpha))
+
+
+## Where a star-eater is drawn now (its sprite: _between()).
+func _beast_drawn(b: OrbitWorld.Beast) -> Vector2:
+	var i := world.beasts.find(b)
+	return _beast_sprites[i].position if i >= 0 and i < _beast_sprites.size() else world.beast_at(b)
 
 
 # --- behind the stones -----------------------------------------------------------------------------------------------
@@ -383,7 +426,7 @@ func _draw_warn() -> void:
 		if not b.alive:
 			continue
 		var s := w.stones[b.stone]
-		var at := w.beast_at(b)
+		var at := _beast_drawn(b)
 		var up := (at - s.at).normalized()
 		var body := at + up * 42.0
 		var near := not w.in_air() and w.stone == b.stone
@@ -444,7 +487,7 @@ func _draw_front() -> void:
 	# a star-eater about to pounce: the bandits' red "!" over it
 	for b in w.beasts:
 		if b.alive and b.pounce:
-			var at := w.beast_at(b)
+			var at := _beast_drawn(b)
 			var up := (at - w.stones[b.stone].at).normalized()
 			BanditView.draw_alert(c, at + up * 150.0, 3.2 * (1.0 + 0.12 * sin(_clock * 18.0)), 1.0)
 	# a loop's netted star-beads, drawn in to its middle, then their count bursting out of it

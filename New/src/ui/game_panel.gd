@@ -43,6 +43,32 @@ var _u := 0.7  # the entrance's pop
 var _clear := Rect2()  # the part of the screen the group stays beside (stay_clear_of)
 
 
+## Draws the cards' own shaders once, unseen (a pixel in a corner, nearly transparent, for half a second), so the
+## first pause or end card of a session does not compile them in the frame it opens (on this Mac, fresh: 7-70 ms
+## for the scrim, 7-18 for the still's mask, 7-13 for the picture's copy). GameArt calls it from the menu as its
+## first picture comes in; drawn a second later (not in the menu's first frames, under the wipe).
+static func warm_up() -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	if not tree or not tree.root:
+		return
+	var holder := Node2D.new()
+	holder.name = &"PanelShaderWarmUp"
+	holder.visible = false
+	for shader: Shader in [SOFT_BLUR, Ui.SCREEN_COPY, preload("res://src/ui/still_mask.gdshader")]:
+		var r := ColorRect.new()
+		r.size = Vector2.ONE
+		r.modulate.a = 0.02
+		var m := ShaderMaterial.new()
+		m.shader = shader
+		r.material = m
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		holder.add_child(r)
+	tree.root.add_child.call_deferred(holder)
+	var t := holder.create_tween()  # (dies with it: no timer)
+	t.tween_callback(holder.show).set_delay(1.0)
+	t.tween_callback(holder.queue_free).set_delay(0.5)
+
+
 ## Opens a panel over `host` (the game screen). `veil`: the colour the game behind is washed with
 ## (its alpha: how much); `glow`: the light the character stands in; `rays`: a warm light blooming
 ## behind the card (a win); `hide`: what to leave out of the picture behind (the HUD, the effects).
@@ -186,7 +212,7 @@ func _snapshot_then_enter(hide: Array) -> void:
 	# to mud"). The pause's picture is taken at a third (1.3 MB, not 3: world 1's texture peak is the pause), its taps
 	# drawn closer (spread 0.41 texel, not 1.05) so the blur on screen stays that of the 1/2 one (polish round 37)
 	var third := _mood == &""
-	_picture.texture = Ui.blurred_snapshot(get_viewport(), 1 if third else 2, 2.0 / 3.0 if third else 1.0)
+	_picture.texture = Ui.blurred_snapshot(get_viewport(), self, 1.0 / 3.0 if third else 0.25)
 	(_picture.material as ShaderMaterial).set_shader_parameter(&"spread", 0.41 if third else 1.05)
 	for n: CanvasItem in _out_of_picture:  # back at once: only the picture leaves them out
 		if is_instance_valid(n):

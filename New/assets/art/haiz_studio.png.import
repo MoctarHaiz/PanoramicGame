@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bngwi56pn7b6q"
-path="res://.godot/imported/haiz_studio.png-176b4ba0e59e62fda4ade57e62e1d8c3.ctex"
+path.bptc="res://.godot/imported/haiz_studio.png-176b4ba0e59e62fda4ade57e62e1d8c3.bptc.ctex"
+path.astc="res://.godot/imported/haiz_studio.png-176b4ba0e59e62fda4ade57e62e1d8c3.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/art/haiz_studio.png"
-dest_files=["res://.godot/imported/haiz_studio.png-176b4ba0e59e62fda4ade57e62e1d8c3.ctex"]
+dest_files=["res://.godot/imported/haiz_studio.png-176b4ba0e59e62fda4ade57e62e1d8c3.bptc.ctex", "res://.godot/imported/haiz_studio.png-176b4ba0e59e62fda4ade57e62e1d8c3.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

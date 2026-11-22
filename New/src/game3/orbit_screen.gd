@@ -8,12 +8,18 @@ extends Screen
 ## The camera is not turned: it frames the stone he is on, where a leap now would take him (or, in the air, the stone
 ## pulling him and the next), easing between them, closer on a small sky (CAM_ZOOM).
 
-const SKY := preload("res://assets/art/world3/sky.png")
+## Fetched in enter() (GameArt has it ready while this world is chosen): a preload here kept this 5.5 MB picture
+## alive all session, in every world, once the world had been played (the script stays loaded).
+const SKY := "res://assets/art/world3/sky.png"
 const SKY_DRIFT := 0.05  ## the sky moves this share of the camera's moves
 const CAM_ZOOM := Vector2(0.55, 1.0)  ## the camera's zoom at its widest and its closest (1: 640 units tall)
 const CAM_MARGIN := 120.0  ## units kept round what it frames
 const CAM_EASE := 3.2  ## 1/s
 const ZOOM_EASE := 2.0
+## (pacing, 2026-11-22) 1/s: what it frames is eased first (then the camera eases to that): running round a stone, where
+## a leap would take him changed every tick (stone 5, 4, 7, none, 6 ...) and the camera's pace and zoom with it, a pulse
+## of up to 25 px a frame and back
+const AIM_EASE := 10.0
 const KEEP_IN := 0.62  ## his body stays within this share of the way from the frame's middle to its edges
 const HAIR := 200.0  ## his feet to the top of his hair (drawn OrbitHero.SIZE big): all of him stays in the frame ...
 const EDGE := 24.0  ## ... this far in from its sides ...
@@ -46,6 +52,7 @@ var _countdown := 0.0  # after Resume: seconds before the world moves again (Res
 var _count_id := 0  # which Resume the countdown's numbers belong to
 var _cam := Vector2.ZERO
 var _zoom := 0.6
+var _aim := Vector3.ZERO  # (pacing) what the camera goes to, eased (AIM_EASE): its middle (x, y) and zoom (z)
 var _foot_room := EDGE_FOOT  # (EDGE_FOOT, or over a goal's banner while one shows)
 var _cam_placed := false
 var _shake := 0.0
@@ -57,7 +64,7 @@ func enter(data: Dictionary) -> void:
 	world = data.get("world", null)
 	if not world:
 		world = OrbitWorld.load_level(Worlds.level_path())
-	_sky.texture = SKY
+	_sky.texture = GameArt.fetch(SKY)
 	_sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_sky.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -195,9 +202,11 @@ func _place_camera(delta: float) -> void:
 	if not _cam_placed:
 		_cam = want
 		_zoom = want_zoom
+		_aim = Vector3(want.x, want.y, want_zoom)
 		_cam_placed = true
-	_cam = _cam.lerp(want, 1.0 - exp(-delta * CAM_EASE))
-	_zoom = lerpf(_zoom, want_zoom, 1.0 - exp(-delta * ZOOM_EASE))
+	_aim = _aim.lerp(Vector3(want.x, want.y, want_zoom), 1.0 - exp(-delta * AIM_EASE))
+	_cam = _cam.lerp(Vector2(_aim.x, _aim.y), 1.0 - exp(-delta * CAM_EASE))
+	_zoom = lerpf(_zoom, _aim.z, 1.0 - exp(-delta * ZOOM_EASE))
 	# he never leaves the frame: his feet kept KEEP_IN of the way from the middle to each edge (his body over them)
 	var half := v / (2.0 * _zoom * v.y / 640.0)
 	var body := feet + w.up * 60.0

@@ -50,9 +50,37 @@ const STAR := 132.0  ## a star of the three
 const GO_H := 100.0  ## PLAY AGAIN's height with its shadow
 
 
+static var _asked := PackedStringArray()  # (prefetch) the card's pictures asked of the loader's threads
+static var _fetched: Array[Resource] = []  # ... and collected, held until the card holds them
+
+
+## The card's largest pictures (his still, its title) asked of the loader's threads as the run ends (GameScreen._end_run),
+## while the ending plays: decoded in the frame the card opened they cost it ~17 ms on this Mac (the knocked-out still
+## and the titles are lossless), more on a phone.
+static func prefetch(won: bool) -> void:
+	_collect()  # (anything a run that never showed its card asked for)
+	_fetched.clear()
+	var title := "res://assets/art/ui/title_%s.png" % Ui.slug(TranslationServer.translate("HOME_REACHED" if won else "GAME_OVER"))
+	for path: String in [HERO_WIN if won else HERO_LOSE, title]:
+		if ResourceLoader.exists(path) and not ResourceLoader.has_cached(path) \
+				and ResourceLoader.load_threaded_request(path) == OK:
+			_asked.append(path)
+
+
+## Takes what prefetch() asked for (waiting for any still on its thread): a plain load() of a path still loading on a
+## thread gave a blank white picture (GameArt.fetch); collected first, the card's own load() finds it in the cache.
+static func _collect() -> void:
+	for path in _asked:
+		var res := ResourceLoader.load_threaded_get(path)
+		if res:
+			_fetched.append(res)
+	_asked.clear()
+
+
 ## Opens the results over `game` (the game screen). `news`: what Save.record_run found new.
 static func open(game: Control, world: World, news: Dictionary, home: Callable, again: Callable,
 		share: Callable, hide: Array = [], go_on := Callable(), next := Callable()) -> GamePanel:
+	_collect()
 	var won := world.state == World.State.WON
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override(&"separation", 16)
@@ -157,6 +185,7 @@ static func open(game: Control, world: World, news: Dictionary, home: Callable, 
 		# framed his head in the picture behind: left out of it (the home stays: its huts, fence and fire)
 		panel.leave_out_of_picture(_home_sign(game))
 	_reveal(game, panel, world, stars, bobs, total, bar, slot, news.get("best_bobs", false), buttons, go, hint)
+	_fetched.clear()  # (the card holds them now: they go with it)
 	return panel
 
 

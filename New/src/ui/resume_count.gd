@@ -19,12 +19,17 @@ const TOP_ROOM := 84.0  ## units at the screen's top the badge leaves to the HUD
 static func run(host: Control, lead: float, z: int, still: Callable, disc := Hud.DARK, ring := Color("ffc928"),
 		ink := Hud.INK, hero := Callable()) -> float:
 	var tree := host.get_tree()
+	# (the timers hold the screen weakly: one left during the count is freed before they ring, and a lambda holding
+	# a freed object logs an engine error each time; the stability soak, 2026-11-22)
+	var weak: WeakRef = weakref(host)
 	for i in COUNT:
 		tree.create_timer(lead + i * STEP).timeout.connect(func() -> void:
-			if is_instance_valid(host) and host.is_inside_tree() and still.call():
-				pop(host, COUNT - i, z, disc, ring, ink, hero.call() if hero.is_valid() else Rect2()))
+			var h := weak.get_ref() as Control
+			if h and h.is_inside_tree() and still.call():
+				pop(h, COUNT - i, z, disc, ring, ink, hero.call() if hero.is_valid() else Rect2()))
 	tree.create_timer(lead + COUNT * STEP).timeout.connect(func() -> void:
-		if is_instance_valid(host) and host.is_inside_tree() and still.call():
+		var h := weak.get_ref() as Control
+		if h and h.is_inside_tree() and still.call():
 			Audio.play_tuned(&"count", COUNT))  # GO: the countdown's chord
 	return lead + COUNT * STEP
 

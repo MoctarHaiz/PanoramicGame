@@ -631,9 +631,15 @@ func _test_translations() -> void:
 
 
 func _test_config() -> void:
-	_check(Config.value("ads", "interstitial_every_game_overs", 0) == 5, "an interstitial every 5 game overs")
-	_check(ProjectSettings.get_setting("rendering/renderer/rendering_method.mobile") == "gl_compatibility",
-			"Compatibility renderer on phones")
+	# (2.0.0 (10) aborted on every quit: the AdMob plugin keeps the callbacks it is handed in statics, freed after the
+	# scripts are gone, and a lambda of ours freed then crashes the app) the ads hand it methods, never lambdas
+	var ads_code := FileAccess.get_file_as_string("res://src/services/ads_service.gd")
+	_check(Config.value("ads", "interstitial_every_game_overs", 0) == 5 and not ads_code.is_empty()
+			and not ads_code.contains("func("), "an interstitial every 5 game overs; no lambda handed to the ads plugin")
+	# (the iPhone 16 Pro Max hunted between 60, 80 and 120 Hz at the 120 Hz key: the device run of 2026-11-22)
+	_check(ProjectSettings.get_setting("rendering/renderer/rendering_method.mobile") == "gl_compatibility"
+			and ProjectSettings.get_setting("display/window/ios/allow_high_refresh_rate") == false,
+			"Compatibility renderer on phones, a steady 60 Hz on iPhones")
 	_check(ProjectSettings.get_setting("display/window/handheld/orientation") == 4, "landscape, both ways")
 	var presets := ConfigFile.new()
 	if presets.load("res://export_presets.cfg") == OK:

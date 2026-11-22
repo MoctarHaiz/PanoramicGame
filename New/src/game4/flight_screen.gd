@@ -7,7 +7,9 @@ extends Screen
 ## The camera runs with him, him a third of the way in from the left (what comes is on the right), the land kept in
 ## the frame's lower part while he is low, closer on the way in and on the runway.
 
-const SKY := preload("res://assets/art/world4/sky.png")
+## Fetched in enter() (GameArt has it ready while this world is chosen): a preload here kept this 5.5 MB picture
+## alive all session, in every world, once the world had been played (the script stays loaded).
+const SKY := "res://assets/art/world4/sky.png"
 const CAM_EASE := 5.0  ## 1/s
 const ZOOM_EASE := 1.6
 const FRAME_H := 860.0  ## units the screen is tall in the air ...
@@ -59,7 +61,7 @@ func enter(data: Dictionary) -> void:
 	world = data.get("world", null)
 	if not world:
 		world = FlightWorld.load_level(Worlds.level_path())
-	_sky.texture = SKY
+	_sky.texture = GameArt.fetch(SKY)
 	_sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_sky.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	_sky.mouse_filter = Control.MOUSE_FILTER_IGNORE

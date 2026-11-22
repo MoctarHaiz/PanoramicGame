@@ -3,20 +3,22 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cc5scqn222k34"
-path="res://.godot/imported/menu_keyart_stars.png-171d70a492486932db13c2ee6c94da89.ctex"
+path.bptc="res://.godot/imported/menu_keyart_stars.png-171d70a492486932db13c2ee6c94da89.bptc.ctex"
+path.astc="res://.godot/imported/menu_keyart_stars.png-171d70a492486932db13c2ee6c94da89.astc.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/art/ui/menu_keyart_stars.png"
-dest_files=["res://.godot/imported/menu_keyart_stars.png-171d70a492486932db13c2ee6c94da89.ctex"]
+dest_files=["res://.godot/imported/menu_keyart_stars.png-171d70a492486932db13c2ee6c94da89.bptc.ctex", "res://.godot/imported/menu_keyart_stars.png-171d70a492486932db13c2ee6c94da89.astc.ctex"]
 
 [params]
 
-compress/mode=0
-compress/high_quality=false
+compress/mode=2
+compress/high_quality=true
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0

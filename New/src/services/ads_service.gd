@@ -35,6 +35,20 @@ func _ready() -> void:
 		enable_fake_banner()
 
 
+## The app is closing (this node leaves the tree only then). The AdMob wrapper keeps the last listener and
+## callbacks it was handed in static variables, which the engine frees after this script is gone: a lambda of
+## this script freed then aborts the app (2.0.0 (10) crashed so on every exit, in GDScriptLanguage::finish). What
+## it is handed is now this node's methods, never a lambda; and it is let go of here, before the scripts go.
+func _exit_tree() -> void:
+	MobileAds._current_on_initialization_complete_listener = null
+	UserMessagingPlatform._on_consent_form_load_success_listener_callback = null
+	UserMessagingPlatform._on_consent_form_load_failure_listener_callback = null
+	UserMessagingPlatform._on_privacy_options_form_dismissed_callback = null
+	UserMessagingPlatform.active_consent_form = null
+	UserMessagingPlatform.consent_information._on_consent_info_updated_success_callback = null
+	UserMessagingPlatform.consent_information._on_consent_info_updated_failure_callback = null
+
+
 ## Shows a grey stand-in for the banner, to check layouts on a computer (debug builds only: a release
 ## shows AdMob's own banner or nothing, never this box).
 func enable_fake_banner(viewport: Viewport = null) -> void:
@@ -63,7 +77,7 @@ func privacy_options_required() -> bool:
 
 func show_privacy_options() -> void:
 	if Config.is_mobile:
-		UserMessagingPlatform.show_privacy_options_form(func(_error: FormError) -> void: _after_consent())
+		UserMessagingPlatform.show_privacy_options_form(_on_consent_form_done)
 
 
 ## Asks for consent where the law requires it, then starts the ads. Emits consent_finished.
@@ -85,8 +99,7 @@ func start() -> void:
 		if geography != DebugGeography.Values.DISABLED:
 			params.consent_debug_settings = ConsentDebugSettings.new()
 			params.consent_debug_settings.debug_geography = geography
-	UserMessagingPlatform.consent_information.update(params, _on_consent_info,
-			func(_error: FormError) -> void: _after_consent())
+	UserMessagingPlatform.consent_information.update(params, _on_consent_info, _on_consent_form_done)
 
 
 func show_banner(show := true) -> void:
@@ -111,14 +124,14 @@ func maybe_show_interstitial() -> void:
 	_interstitial = null
 	var master := AudioServer.get_bus_index(&"Master")
 	AudioServer.set_bus_mute(master, true)  # the ad has its own sound
-	var done := func() -> void: _interstitial_done.emit()
-	ad.full_screen_content_callback.on_ad_dismissed_full_screen_content = done
-	ad.full_screen_content_callback.on_ad_failed_to_show_full_screen_content = func(_e: AdError) -> void: done.call()
+	# (this node's methods, not lambdas: see _exit_tree)
+	ad.full_screen_content_callback.on_ad_dismissed_full_screen_content = _on_interstitial_closed
+	ad.full_screen_content_callback.on_ad_failed_to_show_full_screen_content = _on_interstitial_show_failed
 	var safety := get_tree().create_timer(90.0, true)  # never stay stuck behind a broken ad
-	safety.timeout.connect(done)
+	safety.timeout.connect(_on_interstitial_closed)
 	ad.show()
 	await _interstitial_done
-	safety.timeout.disconnect(done)
+	safety.timeout.disconnect(_on_interstitial_closed)
 	AudioServer.set_bus_mute(master, false)
 	ad.destroy()
 	_load_interstitial()
@@ -148,11 +161,17 @@ func unit(kind: String) -> String:
 func _on_consent_info() -> void:
 	var info := UserMessagingPlatform.consent_information
 	if info.get_is_consent_form_available() and info.get_consent_status() == ConsentInformation.ConsentStatus.REQUIRED:
-		UserMessagingPlatform.load_consent_form(
-				func(form: ConsentForm) -> void: form.show(func(_error: FormError) -> void: _after_consent()),
-				func(_error: FormError) -> void: _after_consent())
+		UserMessagingPlatform.load_consent_form(_on_consent_form_loaded, _on_consent_form_done)
 	else:
 		_after_consent()
+
+
+func _on_consent_form_loaded(form: ConsentForm) -> void:
+	form.show(_on_consent_form_done)
+
+
+func _on_consent_form_done(_error: FormError) -> void:
+	_after_consent()
 
 
 ## Google's rule: ads may be requested once consent is obtained or not needed.
@@ -173,11 +192,14 @@ func _after_consent() -> void:
 	if _sdk_ready or not enabled() or not (_can_request_ads() or Config.is_debug):
 		return
 	var listener := OnInitializationCompleteListener.new()
-	listener.on_initialization_complete = func(_status: InitializationStatus) -> void:
-		_sdk_ready = true
-		_refresh_banner()
-		_load_interstitial()
+	listener.on_initialization_complete = _on_sdk_ready
 	MobileAds.initialize(listener)
+
+
+func _on_sdk_ready(_status: InitializationStatus) -> void:
+	_sdk_ready = true
+	_refresh_banner()
+	_load_interstitial()
 
 
 func _finish_consent() -> void:
@@ -220,12 +242,26 @@ func _load_interstitial() -> void:
 		return
 	_interstitial_loading = true
 	var callback := InterstitialAdLoadCallback.new()
-	callback.on_ad_loaded = func(ad: InterstitialAd) -> void:
-		_interstitial_loading = false
-		_interstitial = ad
-	callback.on_ad_failed_to_load = func(_error: LoadAdError) -> void:
-		_interstitial_loading = false
+	callback.on_ad_loaded = _on_interstitial_loaded
+	callback.on_ad_failed_to_load = _on_interstitial_failed
 	InterstitialAdLoader.new().load(unit("interstitial"), AdRequest.new(), callback)
+
+
+func _on_interstitial_loaded(ad: InterstitialAd) -> void:
+	_interstitial_loading = false
+	_interstitial = ad
+
+
+func _on_interstitial_failed(_error: LoadAdError) -> void:
+	_interstitial_loading = false
+
+
+func _on_interstitial_closed() -> void:
+	_interstitial_done.emit()
+
+
+func _on_interstitial_show_failed(_error: AdError) -> void:
+	_interstitial_done.emit()
 
 
 func _make_fake_banner() -> CanvasLayer:

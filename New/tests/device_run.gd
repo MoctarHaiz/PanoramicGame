@@ -133,6 +133,16 @@ func _play(k: int, pass_name: String, seconds: float) -> void:
 		var g: Node = Nav.current
 		g.set(&"autopilot", _bot(k, run))
 		var began := Time.get_ticks_usec()
+		if _pictures and run == 1:  # the pause panel, its picture of the game behind made on the GPU: seen on the phone
+			await _wait(minf(6.0, left * 0.3))
+			if is_instance_valid(g) and not _over(g, k) and g.has_method(&"pause_game"):
+				_note("w%d pause" % (k + 1))
+				g.call(&"pause_game")
+				await _wait(1.4)
+				await _shot("pause_w%d" % (k + 1))
+				if is_instance_valid(g):
+					g.call(&"resume_game")
+					_note("w%d resume" % (k + 1))
 		await _wait_for(func() -> bool: return _over(g, k), left)
 		left -= (Time.get_ticks_usec() - began) / 1e6
 		if is_instance_valid(g) and _over(g, k):
@@ -140,6 +150,7 @@ func _play(k: int, pass_name: String, seconds: float) -> void:
 			await _wait_for(func() -> bool: return g.get(&"_results_shown") == true or g.get(&"_results") == true, 14.0)
 			_note("w%d end card" % (k + 1))
 			await _wait(2.5)
+			await _shot("card_%s_w%d_%d" % [pass_name, k + 1, run])
 			left -= 4.0
 			Save.game_overs_since_ad = 0
 	_note("w%d leaving" % (k + 1))
@@ -147,6 +158,18 @@ func _play(k: int, pass_name: String, seconds: float) -> void:
 	await _wait_for(func() -> bool: return not Nav.is_busy() and Nav.current_name == &"menu", 20.0)
 	await _wait(1.5)
 	await _end()
+
+
+## One picture of the screen as it is now (a quarter of its size); its frame is left out of the pacing.
+func _shot(shot_name: String) -> void:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	if img and not img.is_empty():
+		img.shrink_x2()
+		img.shrink_x2()
+		img.save_jpg("%s/%s.jpg" % [DIR, shot_name], 0.85)
+	_capture_flag = true
+	_note("picture " + shot_name)
 
 
 func _bot(k: int, run: int) -> Object:

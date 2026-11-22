@@ -25,6 +25,7 @@ const WHITE := Color.WHITE
 const BLACK := Color.BLACK
 const SHADOW := Color(0.2, 0.08, 0.02, 0.22)
 const MAX_TOAST_WIDTH := 700.0
+const SCREEN_COPY := preload("res://src/ui/screen_copy.gdshader")  ## (blurred_snapshot)
 ## Smallest touch target in design units: 48 dp on a 360 dp-tall phone (Android), 52 pt on an iPhone
 ## (Apple asks for 44). Buttons drawn smaller still take touches this far (JuicyButton._has_point).
 const MIN_TOUCH := 86.0
@@ -760,26 +761,41 @@ func chip(text: String, tone := Tone.CRIMSON, font_size := 38, icon_name := "", 
 	return p
 
 
-## The last frame of `vp` as a small, soft picture: shrunk `halvings` times (each a 2x2 average: the
-## blur; 3 is 1/8 of the screen, 6 is 1/64). Drawn stretched over the screen through soft_blur.gdshader,
-## which smooths its texels away (a bicubic resize back up kept each block's step along a slanted edge:
-## blind round 12, "blocky low-resolution artefacts"). For the panels over the game; taken once, so
-## nothing is copied every frame. `scale` shrinks it further after the halvings (Lanczos): the pause's
-## 1/2 then 2/3, a third of the screen (polish round 37: 1.3 MB where 1/2 held 3 MB, the blur the same:
-## its shader's `spread` set to match). Null where nothing is drawn (headless runs).
-func blurred_snapshot(vp: Viewport, halvings := 4, scale := 1.0) -> Texture2D:
-	if DisplayServer.get_name() == "headless" or not vp:
+## The last frame of `vp` (the screen) as a small, soft picture, `share` of its size (1/4: each pixel the
+## average of a 4x4 block, the blur). Drawn stretched over the screen through soft_blur.gdshader, which
+## smooths its texels away (a bicubic resize back up kept each block's step along a slanted edge: blind
+## round 12, "blocky low-resolution artefacts"). For the panels over the game; taken once, so nothing is
+## copied every frame. The pause's is a third (polish round 37: 1.3 MB where 1/2 held 3 MB, the blur the
+## same: its shader's `spread` set to match). Call it after the frame to keep is drawn (frame_post_draw).
+## Made on the GPU (screen_copy.gdshader into a small SubViewport added to `holder`, which keeps it: free
+## `holder`, the picture goes): a read back of the whole screen to the CPU, then shrunk there, held the
+## iPhone's frame about 80 ms (the device run of 2026-11-22: the end card's 159-189 ms freeze). The same
+## picture (a 4x4 box; the third a 3x3 tent where it was a Lanczos resize). Null where nothing is drawn
+## (headless runs).
+func blurred_snapshot(vp: Viewport, holder: Node, share := 0.25) -> Texture2D:
+	if DisplayServer.get_name() == "headless" or not vp or not holder or not vp.get_texture():
 		return null
-	var tex := vp.get_texture()
-	var img := tex.get_image() if tex else null
-	if not img or img.is_empty():
-		return null
-	for i in halvings:
-		if img.get_width() > 8 and img.get_height() > 8:
-			img.shrink_x2()
-	if scale < 1.0:
-		img.resize(maxi(8, roundi(img.get_width() * scale)), maxi(8, roundi(img.get_height() * scale)), Image.INTERPOLATE_LANCZOS)
-	return ImageTexture.create_from_image(img)
+	var screen := Vector2((vp as Window).size if vp is Window else (vp as SubViewport).size)
+	var copy := SubViewport.new()
+	copy.size = Vector2i((screen * share).round()).maxi(8)
+	copy.disable_3d = true
+	copy.transparent_bg = false
+	# drawn once, at the next frame's start: a SubViewport is drawn before the screen, so it copies the frame
+	# just drawn (the screen's texture holds it until the screen draws again)
+	copy.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var rect := TextureRect.new()
+	rect.texture = vp.get_texture()
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_SCALE
+	rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR  # (its taps land between the screen's pixels)
+	rect.size = Vector2(copy.size)
+	var box := ShaderMaterial.new()
+	box.shader = SCREEN_COPY
+	box.set_shader_parameter(&"reach", 0.25 / share)  # a quarter of the screen pixels a picture pixel covers
+	rect.material = box
+	copy.add_child(rect)
+	holder.add_child(copy)
+	return copy.get_texture()
 
 
 ## Fills a Control with a white card style background.

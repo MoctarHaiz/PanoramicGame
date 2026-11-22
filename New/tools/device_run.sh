@@ -92,9 +92,16 @@ fi
 APP=$C/build/ios/dd/Build/Products/Release-iphoneos/ChakaZulu.app
 [ -d "$APP" ] || { echo "no build at $APP"; exit 1; }
 
-[ -n "$DEVICE" ] || DEVICE=$(xcrun devicectl list devices 2>/dev/null | grep physical | grep -E "connected|available" \
-    | grep -oE "[0-9A-F]{8}-[0-9A-F]{16}" | head -1)
-[ -n "$DEVICE" ] || { echo "no iPhone plugged in"; exit 1; }
+# (the phone plugged in: "available" or "connected"; "unavailable" is unplugged or asleep, and waited for)
+for i in {1..100}; do
+  [ -n "$DEVICE" ] && break
+  DEVICE=$(xcrun devicectl list devices 2>/dev/null | grep physical | grep -E " (connected|available) " \
+      | grep -oE "[0-9A-F]{8}-[0-9A-F]{16}" | head -1)
+  [ -n "$DEVICE" ] && break
+  [ $i = 1 ] && echo "== waiting for the iPhone (plug it in and unlock it)"
+  [ $i = 100 ] && { echo "no iPhone plugged in"; exit 1; }
+  sleep 6
+done
 echo "== installing on $DEVICE"
 xcrun devicectl device install app --device "$DEVICE" "$APP" > "$COPY/install.log" 2>&1 || { tail -5 "$COPY/install.log"; exit 1; }
 
