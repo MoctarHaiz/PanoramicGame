@@ -1306,8 +1306,8 @@ func _test_audio() -> void:
 			var limit := 0.75 if name in [&"footstep", &"jump", &"land", &"throw", &"step", &"tick", &"button", &"hang"] else 4.0
 			_check(s.get_length() > 0.03 and s.get_length() < limit, "%s is %.2f s (frequent sounds stay short)" % [s.resource_path, s.get_length()])
 	for name: StringName in [&"menu", &"game"]:
-		var m: AudioStreamOggVorbis = Audio._music_streams.get(name)
-		_check(m != null and m.loop and m.get_length() > 30.0, "the %s theme exists and loops" % name)
+		var m: AudioStream = Audio._music_streams.get(name)
+		_check(m != null and m.get(&"loop") and m.get_length() > 30.0, "the %s theme exists and loops" % name)
 	_check(Audio._ambience.stream != null and Audio._ambience.stream.loop, "the savanna ambience loops")
 	for name: StringName in Audio.STINGERS:
 		_check(Audio.has_sfx(name), "the %s stinger exists" % name)
@@ -1435,15 +1435,15 @@ func _test_audio() -> void:
 		_check(Audio._streams[name].size() >= 4, "%s has 4 takes or more" % name)
 	for name: StringName in [&"streak", &"heart_break", &"last_heart", &"bump", &"grab", &"mantle", &"vine_creak", &"door", &"coins"]:
 		_check(Audio.has_sfx(name), "the %s sound exists" % name)
-	_check(Audio._drive.stream != null and is_equal_approx(Audio._drive.stream.get_length(), Audio._music_streams[&"game"].get_length()),
-			"the game theme's drive layer is there, as long as the theme (they loop in sync)")
+	# one tune, as in 2017: it plays on from the menu into the game, and a stinger cut short doesn't stop it
 	Audio.play_music(&"menu")
+	var tune := Audio._music
 	Audio.play_music(&"game")
-	_check(Audio._drive.playing and Audio._music.playing, "the drive layer starts with the game theme")
-	Audio.set_intensity(1.0)
-	Audio._process(0.5)
-	_check(Audio._drive.volume_db > Audio.SILENT_DB + 10.0, "on the home stretch the drive layer comes in")
-	Audio.set_intensity(0.0)
+	_check(Audio._music == tune and tune.playing and Audio._current == &"game", "the theme plays on from the menu into the game")
+	Audio.stinger(&"win")
+	Audio.play_music(&"game")
+	Audio._fade.custom_step(2.0)
+	_check(tune.playing and is_equal_approx(tune.volume_db, Audio.MUSIC_DB[&"game"]), "the theme asked for again under a stinger's fade keeps playing")
 	# the impacts: 3-5 frames of hit-stop, small < medium < fatal; a knock springs back
 	var last := 0.0
 	for kind: StringName in [&"small", &"medium", &"fatal"]:
@@ -1469,7 +1469,7 @@ func _test_audio() -> void:
 		n.free()
 	# round 3: fireworks have a sound; the confetti has streamers
 	_check(Audio.has_sfx(&"firework") and Confetti.SIZES.has(Confetti.Shape.STREAMER), "fireworks sound; the confetti has streamers")
-	for p: AudioStreamPlayer in Audio._sfx + Audio._ui + [Audio._music, Audio._music_out, Audio._drive, Audio._ambience]:
+	for p: AudioStreamPlayer in Audio._sfx + Audio._ui + [Audio._music, Audio._music_out, Audio._ambience]:
 		p.stop()
 
 

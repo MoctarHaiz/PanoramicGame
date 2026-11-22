@@ -10,7 +10,7 @@ now with **four worlds**, each with its own way to play:
 | 3. Star Weave | leap from planet to planet and weave loops of light round the star-eaters |
 | 4. Sky Pilot | fly a red racer over Kabylie, land at every airport |
 
-Panoramic is drawn in an inked anime style, the worlds are painted, the music and sounds are new, each
+Panoramic is drawn in an inked anime style, the worlds are painted, the music is the 2017 theme and the sounds are new, each
 world ends with up to three stars. English and French, AdMob with Google's consent form and Apple's
 tracking prompt, and the phone's share sheet.
 

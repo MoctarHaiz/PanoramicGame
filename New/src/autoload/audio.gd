@@ -7,18 +7,19 @@ extends Node
 ## and volume (Prefs) cover them; Master ends in a limiter at -1 dB, so a pile of sounds never
 ## clips. The player's volumes set the Music and SFX faders (Prefs.apply_volumes): this script
 ## never touches them.
-## In play the theme sits about 7 dB under the menu's (-23 LUFS: the effects lead), dips 4-6 dB
-## for 0.3 s under a hit, a knock-out or the death, and its drive layer (music_game_drive.ogg,
-## in sync) comes in with set_intensity() on the home stretch. A sound name maps to several takes:
+## The music is the 2017 game's own theme (music_chaka.mp3: the old chaka.mp3, its silent ends cut
+## off, not re-encoded), one tune for the menu and the game as in 2017: it plays on from one screen
+## to the next, and after a stinger it picks up where it left off.
+## In play the theme sits about 7 dB under the menu's (-23 LUFS: the effects lead) and dips 4-6 dB
+## for 0.3 s under a hit, a knock-out or the death. A sound name maps to several takes:
 ## one is picked at random, never the same twice in a row, with a random pitch and level; a voice
 ## limit keeps a burst of one sound from stacking (its oldest voice starts again), and when every
 ## voice is busy a sound only takes the place of a less important one.
-## Everything is made by tools/sfx_synth.py and tools/music_synth.py.
+## The sounds are made by tools/sfx_synth.py, the stingers and the ambience by tools/music_synth.py.
 
 const DIR := "res://assets/audio/"
-const MUSIC := {&"menu": "music_menu.ogg", &"game": "music_game.ogg"}
-const MUSIC_DB := {&"menu": -1.0, &"game": -7.0}  ## the themes are mastered at -16 LUFS
-const DRIVE := "music_game_drive.ogg"  ## the game theme's drive layer (-22 LUFS, same length)
+const MUSIC := {&"menu": "music_chaka.mp3", &"game": "music_chaka.mp3"}
+const MUSIC_DB := {&"menu": -1.0, &"game": -7.0}  ## the theme measures -16 LUFS
 const AMBIENCE := "amb_savanna.ogg"  ## mastered at -30 LUFS: a bed, under the music
 ## The mood of the music: its level (dB) and the cutoff of its low-pass (Hz).
 const MOODS := {&"play": [0.0, 20500.0], &"paused": [-9.0, 900.0], &"results": [-5.0, 20500.0]}
@@ -153,7 +154,6 @@ var _streams := {}  # name -> Array[AudioStream]
 var _music_streams := {}
 var _music: AudioStreamPlayer
 var _music_out: AudioStreamPlayer
-var _drive: AudioStreamPlayer  # the game theme's drive layer, started with it, in sync
 var _ambience: AudioStreamPlayer
 var _current := &""
 var _sfx: Array[AudioStreamPlayer] = []
@@ -165,8 +165,8 @@ var _mood_db := 0.0  # the music's level for its mood (moves towards MOODS)
 var _cutoff := 20500.0
 var _duck := 0.0  # dB the music is dipped by under a big sound (recovers)
 var _duck_hold := 0.0
-var _intensity := 0.0  # 0..1: how much of the drive layer plays (set_intensity)
-var _drive_db := SILENT_DB
+var _fade: Tween  # the fade the music is in (one at a time: a new one takes its place)
+var _left_at := {}  # theme (AudioStream) -> where it was when it last stopped (seconds)
 var _stinger_left := 0.0  # seconds of stinger still playing (the music waits)
 var _after_stinger := &""
 var _bus := {}  # name -> index
@@ -194,16 +194,11 @@ func _ready() -> void:
 			_streams[name] = [load(DIR + STINGERS[name])] as Array[AudioStream]
 	for name: StringName in MUSIC:
 		if ResourceLoader.exists(DIR + MUSIC[name]):
-			var stream: AudioStreamOggVorbis = load(DIR + MUSIC[name])
-			stream.loop = true
+			var stream: AudioStream = load(DIR + MUSIC[name])
+			stream.set(&"loop", true)
 			_music_streams[name] = stream
 	_music = _player(&"Music")
 	_music_out = _player(&"Music")
-	_drive = _player(&"Music")
-	if ResourceLoader.exists(DIR + DRIVE):
-		var layer: AudioStreamOggVorbis = load(DIR + DRIVE)
-		layer.loop = true
-		_drive.stream = layer
 	_ambience = _player(&"Ambience")
 	if ResourceLoader.exists(DIR + AMBIENCE):
 		var bed: AudioStreamOggVorbis = load(DIR + AMBIENCE)
@@ -270,14 +265,11 @@ func _process(delta: float) -> void:
 	_lowpass.cutoff_hz = _cutoff
 	AudioServer.set_bus_effect_enabled(_bus[&"Music"], 1, _cutoff < 20000.0)
 	AudioServer.set_bus_volume_db(_bus[&"Ambience"], minf(_mood_db, 0.0) * 0.6)
-	if _drive.playing:  # the drive layer follows the intensity (2 s to come in, 1 s to go)
-		var target := MUSIC_DB[&"game"] + linear_to_db(maxf(_intensity, 0.001)) if _intensity > 0.01 else SILENT_DB
-		_drive_db = move_toward(_drive_db, target, (30.0 if target > _drive_db else 60.0) * delta)
-		_drive.volume_db = _drive_db
 
 
-## Starts a theme (cross-faded from the one playing) and the savanna under it; the same theme again
-## just comes back to its full level. The game theme starts its drive layer with it, silent.
+## Starts a theme and the savanna under it. A tune already playing plays on and only moves to this
+## screen's level (the menu and the game share one tune); another tune is cross-faded in; a tune
+## that had stopped (after a stinger) picks up where it left off.
 func play_music(name: StringName, fade := 0.6) -> void:
 	if _ambience.stream and not _ambience.playing:
 		_ambience.volume_db = SILENT_DB
@@ -285,33 +277,32 @@ func play_music(name: StringName, fade := 0.6) -> void:
 		create_tween().tween_property(_ambience, "volume_db", 0.0, 2.0)
 	_after_stinger = &""
 	set_mood(&"play")
-	if name == _current or not _music_streams.has(name):
-		if _music.playing and _music.stream == _music_streams.get(name):
-			create_tween().tween_property(_music, "volume_db", MUSIC_DB[name], fade)
+	if not _music_streams.has(name):
 		return
+	var stream: AudioStream = _music_streams[name]
+	if _fade:
+		_fade.kill()  # a fade-out under way (a stinger's) would stop the tune asked for here
+	_fade = create_tween().set_parallel(true)
+	if not (_music.playing and _music.stream == stream):  # another tune, or none: it comes in on the other player
+		var old := _music
+		_music = _music_out
+		_music_out = old
+		var from: float = _left_at.get(stream, 0.0)
+		_music.stream = stream
+		_music.volume_db = SILENT_DB
+		_music.play(from if from < stream.get_length() else 0.0)
 	_current = name
-	var old := _music
-	_music = _music_out
-	_music_out = old
-	var t := create_tween().set_parallel(true)
+	_fade.tween_property(_music, "volume_db", MUSIC_DB[name], fade).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	if _music_out.playing:
-		t.tween_property(_music_out, "volume_db", SILENT_DB, fade)
-		t.chain().tween_callback(_music_out.stop)
-	_music.stream = _music_streams[name]
-	_music.volume_db = SILENT_DB
-	_music.play()
-	t.tween_property(_music, "volume_db", MUSIC_DB[name], fade).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
-	_intensity = 0.0
-	_drive_db = SILENT_DB
-	_drive.stop()
-	if name == &"game" and _drive.stream:
-		_drive.volume_db = SILENT_DB
-		_drive.play()  # in the same mix step as the theme: they stay in sync (same length, both loop)
+		_fade.tween_property(_music_out, "volume_db", SILENT_DB, fade)
+		_fade.chain().tween_callback(_halt.bind(_music_out))
 
 
-## How much of the game theme's drive layer plays: 0 (none) to 1 (all of it).
-func set_intensity(amount: float) -> void:
-	_intensity = clampf(amount, 0.0, 1.0)
+## Stops a music player and remembers where its tune was.
+func _halt(player: AudioStreamPlayer) -> void:
+	if player.playing and player.stream:
+		_left_at[player.stream] = player.get_playback_position()
+	player.stop()
 
 
 ## How the music sits: &"play" (full), &"paused" (lower and muffled, as if heard through a wall),
@@ -337,11 +328,13 @@ func stinger(name: StringName, then := &"menu") -> void:
 	var stream := _pick(name)
 	if not stream:
 		return
-	for m: AudioStreamPlayer in [_music, _drive]:
-		if m.playing:
-			var t := create_tween()
-			t.tween_property(m, "volume_db", SILENT_DB, STINGER_FADE)
-			t.tween_callback(m.stop)
+	if _fade:
+		_fade.kill()
+	_music_out.stop()
+	if _music.playing:
+		_fade = create_tween()
+		_fade.tween_property(_music, "volume_db", SILENT_DB, STINGER_FADE)
+		_fade.tween_callback(_halt.bind(_music))
 	_current = &""
 	_stinger_left = stream.get_length() - 0.4
 	_after_stinger = then

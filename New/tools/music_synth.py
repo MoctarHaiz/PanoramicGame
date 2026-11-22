@@ -21,7 +21,11 @@ and a choir; all in A major, the key of the sound effects.
 Masters: music at -16 LUFS integrated, stingers -14, ambience -30, true peak under -1 dBTP;
 Ogg Vorbis (quality 3 for music, 0 for the ambience: noise, quiet, under the music).
 
-Usage: python3 tools/music_synth.py [assets/audio] [game|menu|win|lose|ambience ...]
+Since 2026-11-22 the game plays the 2017 theme (assets/audio/music_chaka.mp3) on the menu and in
+play: the two themes and the drive layer above are made only when named (game, drive, menu), and
+the game no longer loads them.
+
+Usage: python3 tools/music_synth.py [assets/audio] [win|lose|ambience|game|drive|menu ...]
 """
 import sys
 from pathlib import Path
@@ -732,7 +736,7 @@ def main() -> None:
     out = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("assets/audio")
     global REPORT
     REPORT = "--report" in sys.argv
-    which = [a for a in sys.argv[2:] if not a.startswith("--")] or ["game", "drive", "menu", "win", "lose", "ambience"]
+    which = [a for a in sys.argv[2:] if not a.startswith("--")] or ["win", "lose", "ambience"]
     out.mkdir(parents=True, exist_ok=True)
     jobs = {
         "game": ("music_game.ogg", game_theme, 3),

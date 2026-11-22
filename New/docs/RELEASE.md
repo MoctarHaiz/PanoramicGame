@@ -8,6 +8,7 @@ Commands run from `New/`. ✅ = done, with the date.
 |---|---|---|
 | App Store | **Rejected** 2026-11-22: guideline 2.1, information needed (no fault found in the game) | Record the game on your iPhone, then paste the notes, attach the video and resubmit (step 7) |
 | Google Play | Sent 2026-11-21 20:36, **In review** (release 2.0.0 (10), store listing, app content: 13 changes) | Wait for Google's email (up to 7 days), it goes live by itself once approved |
+| Next build | 2.0.0 (11) made 2026-11-22, **not uploaded**: the 2017 theme `chaka.mp3`, no Godot logo at launch | Fix the flicker, zoom jitter and crash seen on the iPhone 16 Pro Max, rebuild, then upload on your yes |
 
 ## Before either store
 
@@ -30,8 +31,9 @@ Commands run from `New/`. ✅ = done, with the date.
 ## Google Play
 
 1. ✅ 2026-10-30 **Key**: the 2019 key (`signing/`, git-ignored, alias `key0`). `tools/build_android.sh` refuses any other key.
-2. ✅ 2026-11-21 **Bundle**: `tools/build_android.sh` makes `build/android/chakazulu-2.0.0.aab` (version code 10,
-   target SDK 36, the real AdMob ids). Add `--apk` for an APK to install on a phone.
+2. ✅ 2026-11-21 **Bundle**: `tools/build_android.sh` makes `build/android/chakazulu-2.0.0.aab` (target SDK 36, the
+   real AdMob ids). Add `--apk` for an APK to install on a phone. Version code 10 is in Play; the file is now
+   code 11 (the code-10 files are kept as `chakazulu-2.0.0-code10*`).
 3. ✅ 2026-11-21 **App content**:
    - The new policy link, ads yes, Advertising ID yes.
    - Data safety: 5 types.
@@ -69,7 +71,8 @@ Your own step: declare your trader status in Play Console by February 2027.
 1. ✅ 2026-11-21 **App record**: Apple ID 6837785974 (in `config/game_config.cfg`), SKU `ChakaZulu`, English and French.
 2. ✅ 2026-11-21 **Build 2.0.0 (10)**: run `tools/build_ios.sh`, then `xcodebuild archive` and
    `xcodebuild -exportArchive`. Keep the ExportOptions.plist outside `build/ios/`: the script wipes that folder.
-   To test: `--simulator "iPhone 18 Pro Max"` or `--check`.
+   To test: `--simulator "iPhone 18 Pro Max"` or `--check`. The build-10 archive (its symbols read that build's
+   crash reports) is kept in `build/release/ChakaZulu-2.0.0-10.xcarchive`.
 3. ✅ 2026-11-21 **App info**: Games › Action + Adventure, age 13+, free in 174 countries. China mainland is left out:
    it needs an AIGC declaration and a Security Assessment.
 4. ✅ 2026-11-21 **App Privacy** published: 6 data types, none linked to the player, 4 used for tracking.
@@ -79,7 +82,9 @@ Your own step: declare your trader status in Play Console by February 2027.
 7. **Answer to the rejection of 2026-11-22** (guideline 2.1, "Information Needed - New App Submission"):
    - Apple asks for six answers in the review notes and a screen recording made on a real iPhone.
    - The answers are ready in `docs/store/app_review_notes.txt`; fill in the iPhone model and iOS version.
-   - Record on the iPhone (TestFlight build 2.0.0 (10), from the launch, the four worlds), as `.mp4`.
+   - Record on the iPhone (the fixed build 2.0.0 (11) once it is on TestFlight; from the launch, the four worlds),
+     as `.mp4`.
+   - Before the notes go in: say who made `chaka.mp3` (the notes' `MUSIC_ORIGIN`).
    - Version page › *App Review Information*: paste the notes, *Choose File* the video, *Save*, then *Resubmit to
      App Review*.
 

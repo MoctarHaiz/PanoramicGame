@@ -5,13 +5,10 @@ extends Node
 ## - the knockbacks of the impacts (Fx.knock) drawn on Panoramic and the bandits; their clock holds
 ##   during a hit-stop and the pause, so a blow freezes, then knocks;
 ## - the climb: a hand grabbing the stone as he starts up a ledge, the pull over its top;
-## - the vine creaking now and then while he hangs;
-## - the music's drive layer coming in on the home stretch (Audio.set_intensity).
+## - the vine creaking now and then while he hangs.
 ## (The views may apply Fx.knock_offset() themselves one day: then set APPLY_KNOCKS to false.)
 
 const APPLY_KNOCKS := true
-const INTENSITY_FROM := 0.62  ## progress where the drive layer starts to come in ...
-const INTENSITY_FULL := 0.8  ## ... and where it plays in full
 const CREAK_EVERY := Vector2(1.1, 2.2)  ## seconds between the vine's creaks while he hangs
 
 var world: World
@@ -47,7 +44,6 @@ func _process(delta: float) -> void:
 			_creak = randf_range(CREAK_EVERY.x, CREAK_EVERY.y)
 	else:
 		_creak = randf_range(0.8, 1.3)  # the catch has its own creak: the next one comes later
-	Audio.set_intensity(smoothstep(INTENSITY_FROM, INTENSITY_FULL, world.progress()))
 
 
 ## Adds each knock to where the views have just placed Panoramic and the bandits.
