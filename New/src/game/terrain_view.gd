@@ -186,11 +186,16 @@ func prepare(lvl: Level, first_col: int, end_col: int) -> void:
 	_solid.resize(_cols * (Level.ROWS + 2))
 	_solid.fill(0)
 	var kinds := lvl.kinds  # (read straight from the map: ~10 ms faster than _solid_at() per cell)
+	# (world 2, polish round 65) a moon bridge's cells are MoonView's slabs, never this ground, built or not: a run
+	# resumed from a camp fire past a lit bridge (its cells TOP by then) drew the island's top square at the bridge, its
+	# lit plain ending in a ruled cut over the water, where a fresh run rounds it off
+	var ids := lvl.ids
 	for i in _cols:
 		var col := clampi(_c0 + i, 0, Level.COLS - 1)
 		for r in range(0, Level.ROWS + 1):
-			var k := kinds[mini(r, Level.ROWS - 1) * Level.COLS + col]
-			_solid[(r + 1) * _cols + i] = 1 if k == Level.Kind.TOP or k == Level.Kind.SIDE else 0
+			var at := mini(r, Level.ROWS - 1) * Level.COLS + col
+			var k := kinds[at]
+			_solid[(r + 1) * _cols + i] = 1 if (k == Level.Kind.TOP or k == Level.Kind.SIDE) and ids[at] != Level.BRIDGE else 0
 	# (2026-11-13: a single empty cell walled in on its four sides is drawn as rock: a hole in a ledge showed as a
 	# dark box with a strip of turf on its floor; drawing only, nothing can reach it)
 	for i in range(1, _cols - 1):
