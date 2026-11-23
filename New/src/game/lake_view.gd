@@ -66,9 +66,13 @@ func _init(w: World) -> void:
 			var isle := c
 			while c <= last and w.level.lake_row(c) < 0:
 				c += 1
+			# (polish round 61) a narrow one is a spire, drawn wider than its cells: the island's deeper tint, cut to its
+			# cells, darkened only the middle of its rock, a dark band with straight edges down a lit pillar. It takes the
+			# lake's own tint, as its flanks out in the lake's cells already did.
+			var wide := (c - isle) * Level.TILE >= CRAG_W
 			_add_rect(front, isle * Level.TILE, c * Level.TILE, surface, preload("res://src/game/lake_front.gdshader"), {
 				"soft_top": ISLE_LIGHT, "tint_top": ISLE_TINT.x, "tint_bed": ISLE_TINT.y, "tint": Color(0.05, 0.13, 0.24),
-				"crag": 1.0 if (c - isle) * Level.TILE >= CRAG_W else 0.0})
+				"crag": 1.0} if wide else {})
 			_spans.append([isle * Level.TILE, c * Level.TILE, surface])
 			continue
 		var start := c
