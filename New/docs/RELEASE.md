@@ -7,7 +7,7 @@ Commands run from `New/`. ✅ = done, with the date.
 | Store | State | Next |
 |---|---|---|
 | App Store | Submitted 2026-11-21 19:55, **Waiting for Review** | Wait for Apple's email, then link the iOS app in AdMob |
-| Google Play | Listing, app content and rating saved as drafts | Upload the bundle, add it to Production, send for review |
+| Google Play | Production release 2.0.0 (10) saved in Publishing overview, nothing sent | Your answer on the listing's AI asset declaration, then send for review |
 
 ## Before either store
 
@@ -42,11 +42,21 @@ Commands run from `New/`. ✅ = done, with the date.
    - Category Game › Action; tags Action, Adventure, Arcade, Platformer, Runner.
    - Icon, feature graphic and 7 screenshots per language, from `build/play_upload/`.
    - The Website field is empty: Play publishes it at once, so it waits for your yes.
-5. **Release**, still to do:
-   - Upload the `.aab` to the draft internal release (the notes and testers are already in).
-   - Production › Create new release › *Add from library*, same bundle. Without this, the old 2019 build in Production
-     blocks the send.
-   - Publishing overview › *Send changes for review*, once, with your yes.
+5. **Release**:
+   - ✅ 2026-11-21 The bundle is in Play's library (`10 (2.0.0)`), your upload.
+   - ✅ 2026-11-21 Production release `2.0.0 (10)`: that bundle (*Add from library*), notes in English and French,
+     full rollout, the 2019 build left out. Saved in Publishing overview, not sent. Play's preview: no error, two
+     warnings (658 devices of the 2019 build no longer covered; no debug symbols).
+   - Internal test release `2.0.0 (10)`: a draft with the same bundle and notes, testers *Me*. *Save and publish*
+     puts it on Play for the testers at once, so it waits for your yes.
+   - Still to do: the store listing's *Review* step asks for an **AI asset declaration**. It is your answer (the
+     pictures show art drawn with an image generator from your own art). Then *Save*: until then the listing is
+     not part of the send.
+   - Still to do: Publishing overview › *Send changes for review*, once, with your yes. Seven changes wait there,
+     plus the listing. Managed publishing is off: what Google approves goes live by itself.
+   - Traps: a second upload of the same file says "Version code 10 has already been used" (use *Add from library*).
+     The *Prepare release* page reopens with the English notes only, although both languages are saved: the
+     *Preview and confirm* step shows what is stored.
 
 Your own step: declare your trader status in Play Console by February 2027.
 

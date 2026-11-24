@@ -12,5 +12,5 @@ A 2D side-scrolling platformer by Haiz Studio, published on Google Play as **Cha
 
 | Store | Version | Status |
 |---|---|---|
-| Google Play | 2.0.0 (10) | Listing, app content and rating are saved as drafts. Next: upload the bundle, add it to Production, send for review. |
+| Google Play | 2.0.0 (10) | Bundle uploaded; the Production release is saved in Publishing overview, nothing sent (2026-11-21). Next: the owner's answer on the listing's AI asset declaration, then send for review. |
 | App Store | 2.0.0 (10) | Submitted 2026-11-21, waiting for review. Released automatically once approved. |
