@@ -72,7 +72,7 @@ static func moving_pieces(host: Control) -> Array:
 	var level := host.find_child("Level", true, false)
 	if level:
 		for n in level.get_children():
-			if n is BobView:
+			if n is BobView or n.name == BobView.LAYERS:  # (their parts are drawn in the Bob layers: BobView.layers_in)
 				out.append(n)
 	return out
 

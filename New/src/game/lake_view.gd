@@ -168,11 +168,22 @@ func _bubble_at(b: Array, age: float) -> Vector2:
 	return b[0] + Vector2(sin(age * 5.0 + float(b[4])) * 2.5, -BUBBLE_RISE * age * (0.7 + float(b[3]) * 0.1))
 
 
+## Each bubble a thin smoothed ring with a dot of light, all in one triangle array: one draw call (an arc and a circle
+## each were two, up to 120 a frame: perf.tscn --draws, 2026-11-24).
 func _draw_bubbles() -> void:
+	var tris := Tris.new()
 	for b: Array in _bubbles:
 		var age := _time - float(b[1])
 		var pos := _bubble_at(b, age)
 		var k := clampf(1.0 - age / float(b[2]), 0.0, 1.0)
 		var r: float = b[3]
-		_dots.draw_arc(pos, r, 0.0, TAU, 10, Color(0.82, 0.93, 1.0, 0.75 * k), 0.9, true)
-		_dots.draw_circle(pos + Vector2(-r * 0.35, -r * 0.35), r * 0.3, Color(1, 1, 1, 0.8 * k))
+		var ring := PackedVector2Array()
+		var dot := PackedVector2Array()
+		var light := pos + Vector2(-r * 0.35, -r * 0.35)
+		for i in 9:
+			var u := Vector2.from_angle(i * TAU / 9.0)
+			ring.append(pos + u * r)
+			dot.append(light + u * r * 0.3)
+		tris.loop(ring, Color(0.82, 0.93, 1.0, 0.75 * k), 0.9)
+		tris.poly(dot, Color(1, 1, 1, 0.8 * k))
+	tris.flush(_dots.get_canvas_item())

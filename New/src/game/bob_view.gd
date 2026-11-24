@@ -70,10 +70,18 @@ static var _shine_material: ShaderMaterial  # round 21: the sweep of light (one 
 static var _bandits_frame := -1  # the frame _bandit_rects was worked out in (one look per frame for every Bob)
 static var _bandit_rects: Array[Rect2] = []  # round 20: the bandits' drawn bodies this frame, in level units
 
+## The level's layers every Red Bob draws into (layers_in()).
+const LAYERS := &"Bobs"
+
 var _sprite: Sprite2D
 var _glow: Sprite2D
 var _pace := 3.4  # radians per second of its float
 var _shine: Node2D  # the glint, added onto the ball
+var _spec: Sprite2D  # the steady spark on its glint
+var _apart := false  # its parts drawn in the level's Bob layers (layers_in()), not as its own children
+var _ball := Transform2D()  # the ball's float, sway and squash, about its place
+var _ball_scale := Vector2.ONE
+var _shown := true
 var _clock := 0.0
 var _phase := 0.0
 var _blink_at := 0.0
@@ -137,6 +145,24 @@ static func _warm_up_world() -> void:
 	_additive.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
 
 
+## The layers every Red Bob in `host` draws into, made once: their glows, their rims, their balls, their sparks, each
+## layer one draw call for all the Bobs in sight (a Bob drawn as its own glow, rim, ball and spark broke the batch four
+## times: ~4 draw calls a Bob, 60-100 a frame along the rows; perf.tscn --draws, 2026-11-24). Made before the Bobs are
+## added; a Bob in a host without them draws its parts as its own children. Drawn in the order of the Bobs: a Bob's
+## glow now lies under its neighbour's ball where they touch, not over it (their edges overlap by a unit or two).
+static func layers_in(host: Node) -> Node2D:
+	var layers := host.get_node_or_null(NodePath(String(LAYERS))) as Node2D
+	if not layers:
+		layers = Node2D.new()
+		layers.name = LAYERS
+		for part: StringName in [&"Glows", &"Rims", &"Balls", &"Sparks"]:
+			var layer := Node2D.new()
+			layer.name = part
+			layers.add_child(layer)
+		host.add_child(layers)
+	return layers
+
+
 ## The Red Bob picture (HUD, results, share card): one face of the sheet.
 static func texture(face := Face.SMILE) -> Texture2D:
 	load_art()
@@ -185,36 +211,28 @@ func _init(column := 0, row := 0) -> void:
 	_glow = Sprite2D.new()
 	_glow.texture = _halo
 	_glow.modulate = GLOW
-	add_child(_glow)
 	_rim = Sprite2D.new()  # round 20: the cream ring round its rim (under the ball)
 	_rim.texture = _ring
 	_rim.modulate = RIM
-	add_child(_rim)
 	_sprite = Sprite2D.new()
 	_sprite.texture = _faces[Face.SMILE]
 	_sprite.scale = Vector2.ONE * _scale
 	_sprite.material = _shine_material
 	_sprite.self_modulate = Color(1, 1, fposmod(column * 0.137 + row * 0.071, 1.0))  # (its shine's beat: SHINE)
-	add_child(_sprite)
-	var spec := Sprite2D.new()  # the steady spark on its glint, turning and floating with it
-	spec.texture = _glint
-	spec.material = _additive
-	spec.modulate = Color(1, 1, 1, SPEC_K)
-	spec.position = SPEC_AT / _unit
-	spec.scale = Vector2.ONE * (0.1 * SIZE / 24.0) / _unit
-	_sprite.add_child(spec)
+	_spec = Sprite2D.new()  # the steady spark on its glint, turning and floating with it
+	_spec.texture = _glint
+	_spec.material = _additive
+	_spec.modulate = Color(1, 1, 1, SPEC_K)
 	_shine = Node2D.new()
 	_shine.material = _additive
 	_shine.draw.connect(_draw_glint)
-	add_child(_shine)
 	# round 6 ("stamped tomatoes"): each a little bigger or smaller and leaning its own way
 	var h := fposmod(sin(column * 12.9898 + row * 78.233) * 43758.5453, 1.0)
 	# its own beat (round 13, "13 identical gems": a smooth wave along a row read as one bar): a scattered phase
 	_phase = fposmod(h * 91.7 + column * 2.399, TAU)
 	_scale *= 0.88 + 0.22 * h
 	_tilt = (fposmod(h * 7.31, 1.0) - 0.5) * 0.7
-	_glow.scale = Vector2.ONE * (SIZE * GLOW_R * 2.0 / 64.0) * (_scale / _unit)
-	_rim.scale = Vector2.ONE * ((SIZE + 5.0) / 64.0) * (_scale / _unit)
+	_ball_scale = Vector2.ONE * _scale
 	_face = [Face.SMILE, Face.JOY, Face.SMILE, Face.WINK, Face.JOY][int(h * 97.0) % 5]
 	_pace = 2.6 + 1.4 * fposmod(h * 37.1, 1.0)
 	_clock = 0.0
@@ -222,23 +240,35 @@ func _init(column := 0, row := 0) -> void:
 	_glint_at = 0.2 + 3.0 * fposmod(h * 13.7, 1.0)  # (its glint on its own beat too: round 14, "identical stamps")
 
 
+## Its parts, in the level's Bob layers if it has them (layers_in()), else as its own children.
+func _ready() -> void:
+	var layers := get_parent().get_node_or_null(NodePath(String(LAYERS))) if get_parent() else null
+	_apart = layers != null
+	var parts: Array[Node2D] = [_glow, _rim, _sprite, _spec, _shine]
+	for i in parts.size():
+		(layers.get_child(mini(i, 3)) if _apart else self).add_child(parts[i])
+	_place()
+
+
+func _exit_tree() -> void:
+	if _apart:
+		for part: Node in [_glow, _rim, _sprite, _spec, _shine]:
+			if is_instance_valid(part):
+				part.queue_free()
+
+
 func _process(delta: float) -> void:
 	_clock += delta
 	# float: up and down, squashed a little at the bottom, stretched going up
 	var s := sin(_clock * _pace - _phase)
-	_sprite.position.y = -6.0 * s  # (a deep float, staggered along a row by _phase: a ripple even in a still)
 	var squash := 0.05 * -s
 	var pulse := 1.0 + 0.045 * maxf(sin(_clock * 3.1 - _phase * 1.3), 0.0)  # a slight beat of size
-	_sprite.scale = Vector2(_scale * (1.0 + squash), _scale * (1.0 - squash)) * pulse
-	_sprite.rotation = _tilt + 0.09 * sin(_clock * 2.1 - _phase * 0.7)
-	_glow.position = _sprite.position
-	_rim.position = _sprite.position
-	_rim.scale = Vector2.ONE * ((SIZE + 5.0) / 64.0) * (_sprite.scale.x / _unit)
+	_ball_scale = Vector2(_scale * (1.0 + squash), _scale * (1.0 - squash)) * pulse
+	# (a deep float, staggered along a row by _phase: a ripple even in a still)
+	_ball = Transform2D(_tilt + 0.09 * sin(_clock * 2.1 - _phase * 0.7), _ball_scale, 0.0, Vector2(0.0, -6.0 * s))
 	# round 23: behind a bandit's head or body it is hidden (the bandit reads whole over it), clear of it drawn in full;
 	# the switch eased quickly, so no frame holds a see-through Bob
 	_behind = move_toward(_behind, _behind_bandit(), delta * HIDE_RATE)
-	modulate.a = (1.0 - _behind) * edge
-	visible = _behind < 0.999 and edge > 0.001
 	# blink every few seconds; once in a while a wink
 	var face := _face
 	if _clock >= _blink_at:
@@ -253,6 +283,29 @@ func _process(delta: float) -> void:
 	if _glint_k > 0.0:
 		_glint_k = maxf(_glint_k - delta * 1.8, 0.0)
 		_shine.queue_redraw()
+	_place()
+
+
+## Its parts where its ball is now, at its place and size (its own, a tween's when it is loosed), seen as it is: hidden
+## behind a bandit, cut by the frame's bottom edge (edge).
+func _place() -> void:
+	var base := transform if _apart else Transform2D.IDENTITY
+	var a := (1.0 - _behind) * edge
+	var shown := _behind < 0.999 and edge > 0.001 and visible
+	_glow.transform = base * Transform2D(0.0, Vector2.ONE * (SIZE * GLOW_R * 2.0 / 64.0) * (_scale / _unit), 0.0, _ball.origin)
+	_rim.transform = base * Transform2D(0.0, Vector2.ONE * ((SIZE + 5.0) / 64.0) * (_ball_scale.x / _unit), 0.0, _ball.origin)
+	_sprite.transform = base * _ball
+	_spec.transform = _sprite.transform * Transform2D(0.0, Vector2.ONE * (0.1 * SIZE / 24.0) / _unit, 0.0, SPEC_AT / _unit)
+	_shine.transform = base
+	_glow.modulate.a = GLOW.a * a
+	_rim.modulate.a = RIM.a * a
+	_sprite.modulate.a = a
+	_spec.modulate.a = SPEC_K * a
+	_shine.modulate.a = a
+	if shown != _shown:
+		_shown = shown
+		for part: CanvasItem in [_glow, _rim, _sprite, _spec, _shine]:
+			part.visible = shown
 
 
 ## Round 20: whether a bandit's drawn body is over this Bob now (the bandits are looked up once a frame, for
@@ -304,7 +357,7 @@ func _draw_glint() -> void:
 	if _glint_k <= 0.0:
 		return
 	var k := sin(_glint_k * PI)  # flares up then down
-	var at := _sprite.position + SPEC_AT.rotated(_sprite.rotation) * _sprite.scale.x / _unit
+	var at := _ball.origin + SPEC_AT.rotated(_ball.get_rotation()) * _ball_scale.x / _unit
 	_shine.draw_set_transform(at, _glint_k * 1.4, Vector2.ONE * (0.12 + 0.22 * k))
 	_shine.draw_texture(_glint, -Vector2(24, 24), Color(1, 1, 1, k))
 	_shine.draw_set_transform(Vector2.ZERO)

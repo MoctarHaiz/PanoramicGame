@@ -1,0 +1,177 @@
+class_name Tris
+extends RefCounted
+## Flat shapes and smoothed lines gathered into one triangle array, sent as one draw call. Each canvas_item_add_polygon
+## and each antialiased polyline is a draw call of its own in the compatibility renderer: the HUD's plates, drawn that
+## way, cost ~35 calls each, its three plates and bar ~140 of a frame's ~260 (perf.tscn --draws, 2026-11-24).
+## Drawn in the order added: a later shape over an earlier one, as separate calls would be.
+##
+## A smoothed line is drawn as Godot draws an antialiased polyline: a solid core, then a band on each side fading to
+## nothing (fitted to Godot 4.7's own lines drawn off screen: the band is FEATHER of the line's width, at most of
+## FEATHER_CAP units, centred SPREAD past its edge; an open line's core stops at its ends, then fades over the same band;
+## the old and the new HUD plate, pressed and lit plates too, differ by 0.04 at most on any pixel at a phone's scale).
+
+const FEATHER := 0.625
+const FEATHER_CAP := 2.0
+const SPREAD := 0.06
+
+var points := PackedVector2Array()
+var colours := PackedColorArray()
+var indices := PackedInt32Array()
+## (optional) A picture the triangles are drawn with (Brush: its pieces; a flat shape takes the colour of the picture's
+## `white_uv`, a texel of solid white in it), and a transform every point added is put through (draw_set_transform's).
+var texture: Texture2D
+var white_uv := Vector2(0.5, 0.5)
+var uvs := PackedVector2Array()
+var xform := Transform2D.IDENTITY
+
+
+## A polygon in one colour (any simple polygon; convex ones as a fan).
+func poly(pts: PackedVector2Array, colour: Color) -> void:
+	if pts.size() < 3:
+		return
+	var tri := Geometry2D.triangulate_polygon(pts)
+	if tri.is_empty():
+		return
+	var base := points.size()
+	points.append_array(xform * pts)
+	for i in pts.size():
+		colours.append(colour)
+		uvs.append(white_uv)
+	for i in tri:
+		indices.append(base + i)
+
+
+## A polygon with a colour at each point, blended across it (draw_polygon's).
+func shade(pts: PackedVector2Array, cols: PackedColorArray) -> void:
+	if pts.size() < 3 or cols.size() != pts.size():
+		return
+	var tri := Geometry2D.triangulate_polygon(pts)
+	var base := points.size()
+	points.append_array(xform * pts)
+	colours.append_array(cols)
+	for i in pts.size():
+		uvs.append(white_uv)
+	for i in tri:
+		indices.append(base + i)
+
+
+## A quad of the picture: `pts` (4 corners, in order round it) showing `uv` (the same corners in it, 0..1), tinted.
+func quad(pts: PackedVector2Array, uv: PackedVector2Array, colour: Color) -> void:
+	var base := points.size()
+	points.append_array(xform * pts)
+	uvs.append_array(uv)
+	for i in 4:
+		colours.append(colour)
+	indices.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+
+
+## A convex polygon with a colour at each point, blended across it (a fan from its first point).
+func fan(pts: PackedVector2Array, cols: PackedColorArray) -> void:
+	var base := points.size()
+	points.append_array(xform * pts)
+	colours.append_array(cols)
+	for i in pts.size():
+		uvs.append(white_uv)
+	for i in range(1, pts.size() - 1):
+		indices.append_array([base, base + i, base + i + 1])
+
+
+## A straight bar from `a` to `b`, `width` wide, its edges hard (as draw_line unsmoothed).
+func bar(a: Vector2, b: Vector2, colour: Color, width: float) -> void:
+	var n := (b - a).normalized().orthogonal() * width * 0.5
+	poly(PackedVector2Array([a + n, b + n, b - n, a - n]), colour)
+
+
+## A polygon in one colour, its edge smoothed by a thin line of the same colour (SlantStyle's plates: polygons are not
+## antialiased).
+func smooth_poly(pts: PackedVector2Array, colour: Color, edge := 1.0) -> void:
+	poly(pts, colour)
+	loop(pts, colour, edge)
+
+
+## A smoothed line `width` wide round the closed outline `pts` (its last point joins its first, mitred).
+func loop(pts: PackedVector2Array, colour: Color, width: float) -> void:
+	_stroke(pts, colour, width, true)
+
+
+## A smoothed line `width` wide through `pts`, open at both ends.
+func line(pts: PackedVector2Array, colour: Color, width: float) -> void:
+	_stroke(pts, colour, width, false)
+
+
+## A line `width` wide through `pts` with hard edges (an unsmoothed polyline's: mitred joints, square ends at the points).
+func hard_line(pts: PackedVector2Array, colour: Color, width: float) -> void:
+	_stroke(pts, colour, width, false, false)
+
+
+func is_empty() -> bool:
+	return indices.is_empty()
+
+
+func flush(ci: RID) -> void:
+	if not indices.is_empty():
+		if texture:
+			RenderingServer.canvas_item_add_triangle_array(ci, indices, points, colours, uvs, PackedInt32Array(),
+					PackedFloat32Array(), texture.get_rid())
+		else:
+			RenderingServer.canvas_item_add_triangle_array(ci, indices, points, colours)
+	points = PackedVector2Array()
+	colours = PackedColorArray()
+	indices = PackedInt32Array()
+	uvs = PackedVector2Array()
+
+
+func _stroke(pts: PackedVector2Array, colour: Color, width: float, closed: bool, smooth := true) -> void:
+	var n := pts.size()
+	if closed and n > 2 and pts[0].is_equal_approx(pts[n - 1]):
+		n -= 1  # (an outline closed by repeating its first point)
+	if n < 2:
+		return
+	var half := width * 0.5 + (SPREAD if smooth else 0.0)
+	var feather := minf(width, FEATHER_CAP) * FEATHER * 0.5 if smooth else 0.0
+	var offsets := [-(half + feather), -(half - feather), half - feather, half + feather]
+	var faded := Color(colour, 0.0) if smooth else colour
+	var base := points.size()
+	for i in n:
+		var miter := _miter(pts, n, i, closed)
+		for k in 4:
+			points.append(xform * (pts[i] + miter * offsets[k]))
+			colours.append(colour if k == 1 or k == 2 else faded)
+			uvs.append(white_uv)
+	var segments := n if closed else n - 1
+	for i in segments:
+		var a := base + i * 4
+		var b := base + ((i + 1) % n) * 4
+		for k in 3:
+			indices.append_array([a + k, b + k, b + k + 1, a + k, b + k + 1, a + k + 1])
+	if closed:
+		return
+	for end: Array in [[0, 1], [n - 1, n - 2]]:  # an open line's ends: its core stops there, then fades over the band
+		var at: Vector2 = pts[end[0]]
+		var out := (at - pts[end[1]]).normalized() * feather * 2.0
+		var miter := _miter(pts, n, end[0], false)
+		var row: int = base + end[0] * 4
+		if not smooth:
+			continue
+		var cap := points.size()
+		for k in 4:
+			points.append(xform * (at + out + miter * offsets[k]))
+			colours.append(faded)
+			uvs.append(white_uv)
+		for k in 3:
+			indices.append_array([row + k, cap + k, cap + k + 1, row + k, cap + k + 1, row + k + 1])
+
+
+## The offset of point i, out to its left: the mean of its two edges' normals, lengthened at a corner (a mitre, capped).
+func _miter(pts: PackedVector2Array, n: int, i: int, closed: bool) -> Vector2:
+	var prev := i - 1 if i > 0 else (n - 1 if closed else -1)
+	var next := i + 1 if i < n - 1 else (0 if closed else -1)
+	var n_in := (pts[i] - pts[prev]).normalized().orthogonal() if prev >= 0 else Vector2.ZERO
+	var n_out := (pts[next] - pts[i]).normalized().orthogonal() if next >= 0 else Vector2.ZERO
+	if n_in == Vector2.ZERO:
+		return n_out
+	if n_out == Vector2.ZERO:
+		return n_in
+	var m := (n_in + n_out).normalized()
+	var d := m.dot(n_out)
+	return m / maxf(d, 0.25) if m != Vector2.ZERO else n_out

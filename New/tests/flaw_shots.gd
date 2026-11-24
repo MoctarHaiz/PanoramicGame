@@ -54,6 +54,7 @@ func _ready() -> void:
 	view._add_ground()
 	view._add_water_front()
 	view._level_root.add_child(view._home.yard)
+	BobView.layers_in(view._level_root)
 	for c in Level.COLS:
 		for r in Level.ROWS:
 			if level.kind_at(c, r) == Level.Kind.BOB:

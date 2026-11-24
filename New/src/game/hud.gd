@@ -757,19 +757,23 @@ class _Track extends Control:
 		# (left of the bar early in the run: held on it, a far ghost sat on his face and read as upon him)
 		var gx := c.x - ring - 3.0 - GHOST_R + 8.0 - clampf(_ghost_drawn, 0.0, 1.0) * CHASE
 		var dark := Color(0.17, 0.04, 0.26, 0.82 * a)
+		var tris := Tris.new()
 		if gx > r.position.x + 2.0:  # its dark over the way he has run
-			draw_colored_polygon(piece(r, r.position.x, gx), dark)
+			tris.poly(piece(r, r.position.x, gx), dark)
 		elif gx < r.position.x - 2.0:  # behind the bar's start: its own dark way into it, in the bar's ink line
 			var way := piece(r, gx, r.position.x + 2.0)
-			draw_colored_polygon(piece(r, gx, r.position.x + 2.0, 2.0), Color(Hud.INK, a))
-			draw_colored_polygon(way, Color(dark, a))
+			tris.poly(piece(r, gx, r.position.x + 2.0, 2.0), Color(Hud.INK, a))
+			tris.poly(way, Color(dark, a))
+		tris.flush(ci)
 		var hot := smoothstep(0.5, 0.85, near) * (0.75 + 0.25 * sin(_clock * 10.0))
 		var gr := GHOST_R * (1.0 + 0.1 * hot)  # it throbs as it nears
 		var gc := Vector2(gx, c.y + 3.0)
+		GlossStyle.begin_batch()  # its three discs: one draw call
 		GlossStyle.fill_disc(ci, gc + Hud.DROP, gr + 3.0, Color(Hud.INK, a))
 		GlossStyle.fill_disc(ci, gc, gr + 3.0, Color(Hud.INK, a))
 		var tone := Color("5a1670").lerp(GhostView.GLOW, smoothstep(0.0, 0.5, near)).lerp(Color("ff2448"), hot)
 		GlossStyle.fill_disc(ci, gc, gr, Color(tone, a))
+		GlossStyle.end_batch(ci)
 		var pts := PackedVector2Array()
 		var uvs := PackedVector2Array()
 		var size_px := ghost_tex.get_size()
@@ -795,7 +799,7 @@ class _Track extends Control:
 
 	## Camp fire `i`'s flame: out, a dark flame in a thin gold line (as a lost heart); lit, hot orange round a gold core,
 	## swelling as he lights it; both in an ink line on the HUD's hard ink drop.
-	func _draw_camp(i: int) -> void:
+	func _draw_camp(tris: Tris, i: int) -> void:
 		var foot := camp_point(i)
 		var on := i <= lit
 		var h := FLAME_H
@@ -803,33 +807,32 @@ class _Track extends Control:
 			h *= 1.0 + 0.55 * (1.0 - smoothstep(0.0, 0.45, _lit_clock))
 		if on:
 			h *= 1.0 + 0.04 * sin(_clock * 14.0 + i)  # a lit flame flickers
-		var drop := flame(foot + Hud.DROP, h, 2.5)
-		draw_colored_polygon(drop, Hud.INK)
-		draw_colored_polygon(flame(foot, h, 2.5), Hud.INK)
+		tris.poly(flame(foot + Hud.DROP, h, 2.5), Hud.INK)
+		tris.poly(flame(foot, h, 2.5), Hud.INK)
 		if on:
-			draw_colored_polygon(flame(foot, h), FLAME_HOT)
-			draw_colored_polygon(flame(foot + Vector2(0.0, -1.0), h * 0.56), FLAME_CORE)
+			tris.poly(flame(foot, h), FLAME_HOT)
+			tris.poly(flame(foot + Vector2(0.0, -1.0), h * 0.56), FLAME_CORE)
 		else:
-			draw_colored_polygon(flame(foot, h), GOLD_SHADE.darkened(0.15))
-			draw_colored_polygon(flame(foot, h, -2.0), Hud.DARK)
+			tris.poly(flame(foot, h), GOLD_SHADE.darkened(0.15))
+			tris.poly(flame(foot, h, -2.0), Hud.DARK)
 
-	func _draw() -> void:  # the fill and his ring in one triangle array: one draw call
+	func _draw() -> void:  # the fill, its tip and the camp fires in one triangle array, his ring in another: two draw calls
 		var ci := get_canvas_item()
 		var y := size.y / 2
 		var r := bar(size.y)
 		var run := r.size.x - BAR * SLANT  # along its foot
 		var tip := r.position.x + LEAD + clampf(progress, 0.0, 1.0) * (run - LEAD)  # the gold's tip, never at the start
-		GlossStyle.begin_batch()
+		var tris := Tris.new()
 		var done := piece(r, r.position.x, tip)
-		GlossStyle._batch.add_fan(done, PackedColorArray([GOLD, GOLD, GOLD, GOLD]))
+		tris.poly(done, GOLD)
 		var step := r.position.y + BAR * 0.6  # one cel step along its foot
 		var k := (r.end.y - step) / BAR
-		GlossStyle._batch.add_fan(PackedVector2Array([Vector2(r.position.x + BAR * SLANT * k, step), Vector2(tip + BAR * SLANT * k, step),
-				Vector2(tip, r.end.y), Vector2(r.position.x, r.end.y)]), PackedColorArray([GOLD_SHADE, GOLD_SHADE, GOLD_SHADE, GOLD_SHADE]))
-		GlossStyle.end_batch(ci)
-		draw_line(done[1], done[2], Hud.INK, 2.0, true)  # the tip's edge, inked
+		tris.poly(PackedVector2Array([Vector2(r.position.x + BAR * SLANT * k, step), Vector2(tip + BAR * SLANT * k, step),
+				Vector2(tip, r.end.y), Vector2(r.position.x, r.end.y)]), GOLD_SHADE)
+		tris.line(PackedVector2Array([done[1], done[2]]), Hud.INK, 2.0)  # the tip's edge, inked
 		for i in camps.size():  # over the fill, under his ring
-			_draw_camp(i)
+			_draw_camp(tris, i)
+		tris.flush(ci)
 		# his face in a flat gold ring just behind the tip, bobbing a little as it runs
 		var bob := absf(sin(_clock * 8.0)) * 2.0
 		var c := Vector2(tip - LEAD + 2.0, y - bob)
@@ -858,31 +861,32 @@ class _Rail extends Control:
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	func _draw() -> void:
+	func _draw() -> void:  # all of it in one triangle array: one draw call (it was 20)
 		var r := _Track.bar(size.y)
 		var end := r.end.x - _Track.BAR * _Track.SLANT
 		var plate := Ui.plate_style(false, Hud.ROW_HEIGHT)
+		var tris := Tris.new()
 		for layer: Array in [[plate.frame + 2.0, Hud.INK, Hud.DROP], [plate.frame + 2.0, Hud.INK, Vector2.ZERO],
 				[plate.frame, plate.line, Vector2.ZERO], [0.0, Hud.DARK, Vector2.ZERO]]:
 			var pts := _Track.piece(r, r.position.x, end, layer[0])
 			for i in pts.size():
 				pts[i] += layer[2] as Vector2
-			draw_colored_polygon(pts, layer[1])
-			pts.append(pts[0])
-			draw_polyline(pts, layer[1], 1.0, true)  # (polygons are not antialiased)
+			tris.smooth_poly(pts, layer[1])  # (polygons are not antialiased)
 			if layer[1] == plate.line:  # the plates' frame: its foot and its right end a deeper gold
 				var o := _Track.piece(r, r.position.x, end, plate.frame)
 				var i := _Track.piece(r, r.position.x, end, 0.0)
-				draw_colored_polygon(PackedVector2Array([o[1], o[2], i[2], i[1]]), plate.frame_deep)
-				draw_colored_polygon(PackedVector2Array([o[2], o[3], i[3], i[2]]), plate.frame_deep)
+				tris.poly(PackedVector2Array([o[1], o[2], i[2], i[1]]), plate.frame_deep)
+				tris.poly(PackedVector2Array([o[2], o[3], i[3], i[2]]), plate.frame_deep)
 		var groove := r.position.y + r.size.y * GROOVE
 		var k := (r.end.y - groove) / r.size.y
-		draw_colored_polygon(PackedVector2Array([Vector2(r.position.x + r.size.y * _Track.SLANT, r.position.y),
+		tris.poly(PackedVector2Array([Vector2(r.position.x + r.size.y * _Track.SLANT, r.position.y),
 				Vector2(end + r.size.y * _Track.SLANT, r.position.y), Vector2(end + r.size.y * _Track.SLANT * k, groove),
 				Vector2(r.position.x + r.size.y * _Track.SLANT * k, groove)]), Hud.INK)
 		for quarter: float in [0.25, 0.5, 0.75]:
 			var x := r.position.x + _Track.LEAD + quarter * (end - r.position.x - _Track.LEAD)
-			draw_line(Vector2(x, r.end.y), Vector2(x + r.size.y * _Track.SLANT * NOTCH, r.end.y - r.size.y * NOTCH), plate.frame_deep, 2.0, true)
+			tris.line(PackedVector2Array([Vector2(x, r.end.y), Vector2(x + r.size.y * _Track.SLANT * NOTCH, r.end.y - r.size.y * NOTCH)]),
+					plate.frame_deep, 2.0)
+		tris.flush(get_canvas_item())
 
 
 ## A heart: full, flat red with a darker band across its foot (a cel shade) and a white tick of light, in a thick ink

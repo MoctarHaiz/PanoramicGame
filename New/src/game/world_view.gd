@@ -117,6 +117,7 @@ func setup(w: World) -> void:
 		w.bandit_blinked.connect(_on_blinked)
 	_camps = CampView.new(w)
 	_level_root.add_child(_camps)
+	BobView.layers_in(_level_root)  # (every Bob's glow, rim, ball and spark: four draw calls for them all)
 	for c in Level.COLS:
 		for r in Level.ROWS:
 			if w.level.kind_at(c, r) == Level.Kind.BOB:

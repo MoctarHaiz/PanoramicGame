@@ -20,6 +20,7 @@ extends Node
 ## Godot --path . --fixed-fps 60 --resolution 200x200 --always-on-top res://tests/perf.tscn -- \
 ##     [--device=iphone15_2556x1179 | --size=2556x1179] [--seconds=40] [--pause-at=20] [--ads=on]
 ##     [--jump-mb=4] [--hide=soil,tufts] [--textures=12] [--load-profile=12] [--out=build/perf/perf.json] [--world=2]
+##     [--draws=20] [--shot=frame.png]
 ## --device takes a size and notches from tests/capture.gd (default iphone15_2556x1179); --seconds
 ## plays that much of the run (default: the whole level, about 2 minutes); --pause-at pauses the
 ## run that many seconds in (default 20); --ads=on keeps room for the ad banner; --jump-mb lists every
@@ -30,7 +31,8 @@ extends Node
 ## MB from the import settings) and what the menu holds after a run that it didn't before (all of
 ## them in the JSON); --load-profile lists where the level's longest opening frame spent its time:
 ## the longest gaps between one node entering the tree and the next (the work of the node before the
-## gap, or of its parent's code after adding it), that many of them.
+## gap, or of its parent's code after adding it), that many of them. --draws lists, at the pause, the layers that
+## cost the most draw calls (_draws_by_layer()); with it --shot saves that frozen frame (old and new code compared).
 ## macOS skips drawing a covered window: such frames are drawn on demand (force_draw), so the
 ## numbers hold, but keep --always-on-top. The first run records the bot (about 5 minutes, then
 ## kept in build/qa/). Frame times are only meaningful on a quiet machine (others' renders and
@@ -202,6 +204,8 @@ func _ready() -> void:
 		if not paused and t >= pause_at:
 			paused = true
 			_phase = ""
+			if int(a.get("draws", "0")) > 0:
+				await _draws_by_layer(game, int(a.draws))
 			game.pause_game()
 			await _wait(SETTLE)
 			await _sample("paused", 2.0)
@@ -449,6 +453,48 @@ func _report(device: String, px: Vector2i, out: String) -> bool:
 				"checks": checks.map(func(c: Array) -> Dictionary: return {"what": c[0], "pass": c[1]}), "pass": ok}, "  "))
 		print("saved ", path)
 	return ok
+
+
+## What each layer costs in draw calls (--draws=N): the run frozen where it pauses, every layer of the screen down to
+## five levels (and a layer's children, while it holds fewer than 40) hidden alone for two frames; the N that save the
+## most are listed, with the frame's own count. Batches merge across a hidden layer, so the savings overlap: a ranking.
+func _draws_by_layer(game: Node, n: int) -> void:
+	var draws := func() -> int:
+		return _vp.get_render_info(Viewport.RENDER_INFO_TYPE_CANVAS, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+	game.process_mode = Node.PROCESS_MODE_DISABLED
+	for i in 3:
+		await get_tree().process_frame
+	var base: int = draws.call()
+	var shot := String(_args().get("shot", ""))
+	if shot != "":  # (--shot=path.png: the frozen frame as a picture, to set an old and a new build's side by side)
+		_vp.get_texture().get_image().save_png(shot)
+	var layers: Array[CanvasItem] = []
+	var walk := func(node: Node, depth: int, me: Callable) -> void:
+		for child in node.get_children():
+			if child is CanvasItem and (child as CanvasItem).visible:
+				layers.append(child)
+			if depth < 5 and child.get_child_count() < 40:
+				me.call(child, depth + 1, me)
+	walk.call(game, 0, walk)
+	var saved := []
+	for layer in layers:
+		layer.visible = false
+		await get_tree().process_frame
+		await get_tree().process_frame
+		saved.append([base - int(draws.call()), layer])
+		layer.visible = true
+	saved.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
+	print("draw calls at %d in the frozen frame; the layers that save the most when hidden (saved, layer):" % base)
+	for s: Array in saved.slice(0, n):
+		var node: Node = s[1]
+		var what: String = node.get_script().resource_path.get_file() if node.get_script() else node.get_class()
+		for c: Dictionary in node.get_signal_connection_list(&"draw"):  # (a plain node drawn by another's method)
+			var by: Object = (c.callable as Callable).get_object()
+			what += ", drawn by %s.%s" % [by.get_script().resource_path.get_file() if by and by.get_script() else by,
+					(c.callable as Callable).get_method()]
+		print("  %5d  %s  (%s)" % [s[0], String(game.get_path_to(node)), what])
+	game.process_mode = Node.PROCESS_MODE_INHERIT
+	await get_tree().process_frame
 
 
 ## The level's longest opening frame, cut at each node entering the tree: the longest gaps, with the

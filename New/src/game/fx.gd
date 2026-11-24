@@ -512,8 +512,10 @@ static func glint(parent: Node, at: Vector2, size: float, time: float) -> void:
 		var k: float = state[0]
 		var r := size * (0.6 + 0.4 * sin(minf(k * 2.0, 1.0) * PI * 0.5)) * (1.0 - k)
 		var c := Color(1, 1, 1, 1.0 - k * k)
-		node.draw_line(Vector2(-r, 0), Vector2(r, 0), c, 3.0 * (1.0 - k) + 1.0, true)
-		node.draw_line(Vector2(0, -r * 0.7), Vector2(0, r * 0.7), c, 3.0 * (1.0 - k) + 1.0, true))
+		var tris := Tris.new()  # (both strokes in one draw call)
+		tris.line(PackedVector2Array([Vector2(-r, 0), Vector2(r, 0)]), c, 3.0 * (1.0 - k) + 1.0)
+		tris.line(PackedVector2Array([Vector2(0, -r * 0.7), Vector2(0, r * 0.7)]), c, 3.0 * (1.0 - k) + 1.0)
+		tris.flush(node.get_canvas_item()))
 	var t := node.create_tween()
 	t.tween_method(func(k: float) -> void:
 		state[0] = k
@@ -910,16 +912,18 @@ static func _crown(parent: Node, at: Vector2, size: float) -> void:
 		for t in SPLASH_TONGUES:
 			shapes.append(_tongue(t, h, full, lean, 1.0, 0.0))
 			lits.append(_tongue(t, h * 0.9, full, lean, 0.5, -0.45))
+		var tris := Tris.new()  # (all of it in one draw call: it was twenty)
 		for s in shapes:
 			if s.size() >= 3:
-				node.draw_colored_polygon(s, ink)
-				node.draw_polyline(_above(s), ink, SPLASH_LINE * 2.0, true)
+				tris.poly(s, ink)
+				tris.line(_above(s), ink, SPLASH_LINE * 2.0)
 		for s in shapes:
 			if s.size() >= 3:
-				node.draw_colored_polygon(s, SPLASH_TONES[1])
+				tris.poly(s, SPLASH_TONES[1])
 		for s in lits:
 			if s.size() >= 3:
-				node.draw_colored_polygon(s, SPLASH_TONES[0]))
+				tris.poly(s, SPLASH_TONES[0])
+		tris.flush(node.get_canvas_item()))
 	var tw := node.create_tween()
 	tw.tween_method(func(k: float) -> void:
 		state[0] = k
@@ -1196,12 +1200,14 @@ static func rays(parent: Node, at: Vector2, colour: Color, count: int, length: f
 		var k: float = state[0]
 		var r := length * (0.45 + 0.55 * (1.0 - pow(1.0 - k, 3.0)))
 		var c := Color(colour, colour.a * (1.0 - k * k))
+		var tris := Tris.new()  # (every ray in one draw call)
 		for i in count:
 			var a := i * TAU / count
 			var w := TAU / count * (0.2 if i % 2 == 0 else 0.11)
 			var reach := r * (1.0 if i % 2 == 0 else 0.72)
-			node.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2.from_angle(a - w) * reach, Vector2.from_angle(a + w) * reach]),
-					PackedColorArray([c, Color(c, 0), Color(c, 0)])))
+			tris.fan(PackedVector2Array([Vector2.ZERO, Vector2.from_angle(a - w) * reach, Vector2.from_angle(a + w) * reach]),
+					PackedColorArray([c, Color(c, 0), Color(c, 0)]))
+		tris.flush(node.get_canvas_item()))
 	var t := node.create_tween().set_parallel(true)
 	t.tween_method(func(k: float) -> void:
 		state[0] = k
@@ -1224,9 +1230,11 @@ static func lines(parent: Node, at: Vector2, colour: Color, count: int, from_rad
 		var k: float = state[0]
 		var head := lerpf(from_radius, to_radius, 1.0 - pow(1.0 - k, 2.0))
 		var tail := lerpf(from_radius * 0.6, to_radius, 1.0 - pow(1.0 - k, 1.2))
+		var tris := Tris.new()  # (every line in one draw call)
 		for a in angles:
-			node.draw_line(Vector2.from_angle(a) * tail, Vector2.from_angle(a) * head, Color(colour, colour.a * (1.0 - k)),
-					lerpf(7.0, 2.0, k)))
+			tris.bar(Vector2.from_angle(a) * tail, Vector2.from_angle(a) * head, Color(colour, colour.a * (1.0 - k)),
+					lerpf(7.0, 2.0, k))
+		tris.flush(node.get_canvas_item()))
 	var t := node.create_tween()
 	t.tween_method(func(k: float) -> void:
 		state[0] = k
@@ -1260,15 +1268,17 @@ static func spirit_pop(parent: Node, at: Vector2, along: Vector2, size: float, t
 		var k: float = state[0]
 		var go := 1.0 - pow(1.0 - k, 3.0)
 		var shrink := 1.0 - k * k
+		var tris := Tris.new()  # (every drop in one draw call: they were 27)
 		for dr in drops:  # (each curls up a little on its way, a tongue of flame, its tail behind it)
 			var c := Vector2.from_angle(dr.x + dr.y * go) * lerpf(size * 0.4, dr.z, go)
 			var d := Vector2.from_angle(dr.x + dr.y * go * 1.8)
 			var r := dr.w * shrink
 			if r < 0.8:
 				continue
-			_flame_drop(node, c, d, r + 2.6, POP_INK)
-			_flame_drop(node, c, d, r, POP_BODY)
-			_flame_drop(node, c + d * r * 0.25, d, r * 0.48, POP_CORE))
+			_flame_drop(tris, c, d, r + 2.6, POP_INK)
+			_flame_drop(tris, c, d, r, POP_BODY)
+			_flame_drop(tris, c + d * r * 0.25, d, r * 0.48, POP_CORE)
+		tris.flush(node.get_canvas_item()))
 	var t := node.create_tween()
 	t.tween_method(func(k: float) -> void:
 		state[0] = k
@@ -1278,13 +1288,13 @@ static func spirit_pop(parent: Node, at: Vector2, along: Vector2, size: float, t
 
 ## A drop of flame, as the wisp picture's: an oval head at `c` a third longer than wide, facing `d`, drawn out to a
 ## point twice its radius behind.
-static func _flame_drop(node: Node2D, c: Vector2, d: Vector2, r: float, colour: Color) -> void:
+static func _flame_drop(tris: Tris, c: Vector2, d: Vector2, r: float, colour: Color) -> void:
 	var side := d.orthogonal()
 	var pts := PackedVector2Array([c - d * r * 2.1])
 	for i in 11:
 		var a := lerpf(-2.3, 2.3, i / 10.0)
 		pts.append(c + d * cos(a) * r * 1.2 + side * sin(a) * r * 0.85)
-	node.draw_colored_polygon(pts, colour)
+	tris.poly(pts, colour)
 
 
 ## An expanding ring of light (its node, freed when it ends).

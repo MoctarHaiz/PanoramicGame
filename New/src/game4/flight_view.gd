@@ -191,7 +191,7 @@ func update(delta: float) -> void:
 # --- helpers ---------------------------------------------------------------------------------------------------------
 
 ## A piece of art at `at`, its `pivot` (a share of its size) there, scaled, turned, mirrored, tinted.
-func _piece(ci: CanvasItem, name: StringName, at: Vector2, k: float, pivot := Vector2(0.5, 1.0), turn := 0.0,
+func _piece(ci: Object, name: StringName, at: Vector2, k: float, pivot := Vector2(0.5, 1.0), turn := 0.0,
 		flip := false, tint := Color.WHITE) -> void:
 	var r: Array = _reg[name]
 	var region: Rect2 = r[1]
@@ -277,8 +277,12 @@ func plane_pitch() -> float:
 
 # --- the far layers --------------------------------------------------------------------------------------------------
 
+## (2026-11-24, the owner's "optimize") Each layer drawn in a few Brushes, one draw call each: the mountains' pictures,
+## the haze, the ridges' pictures, then the valley with its villages and olive trees (they were ~80 calls).
 func _draw_far() -> void:
-	var ci: Node2D = _layers[&"far"][0]
+	var layer: Node2D = _layers[&"far"][0]
+	var brushes: Array[Brush] = [Brush.new(_tex["far"]), _flat(), Brush.new(_tex["far"]), _flat()]
+	var ci: Brush = brushes[3]
 	var seen := _seen(0.12, 1800.0)
 	var base := 250.0
 	var mist := Color("c9d5df")
@@ -290,11 +294,11 @@ func _draw_far() -> void:
 			var w := size_of(s[1]).x * k
 			if float(s[0]) + w * 0.5 < seen.position.x or float(s[0]) - w * 0.5 > seen.end.x:
 				continue
-			_piece(ci, s[1], Vector2(s[0], base + (34.0 if row == 1 else 8.0)), k, Vector2(0.5, 1.0), 0.0, false,
+			_piece(brushes[row * 2], s[1], Vector2(s[0], base + (34.0 if row == 1 else 8.0)), k, Vector2(0.5, 1.0), 0.0, false,
 					Color(0.95, 0.97, 1.0) if row == 1 else Color(0.9, 0.93, 1.0))
 		if row == 0:  # the Djurdjura far away: the haze thickens down to its feet
 			var top := base - 360.0
-			ci.draw_polygon(PackedVector2Array([Vector2(seen.position.x, top), Vector2(seen.end.x, top),
+			brushes[1].draw_polygon(PackedVector2Array([Vector2(seen.position.x, top), Vector2(seen.end.x, top),
 					Vector2(seen.end.x, base + 10.0), Vector2(seen.position.x, base + 10.0)]),
 					PackedColorArray([Color(mist, 0.0), Color(mist, 0.0), Color(mist, 0.45), Color(mist, 0.45)]))
 	# the valley under them (the Sebaou's): one ground going away, hazy blue-green at the mountains' feet, greener
@@ -318,6 +322,13 @@ func _draw_far() -> void:
 			else:
 				_far_olive(ci, at, 0.35 + 0.9 * d, Color("9fae8e").lerp(Color("6f8158"), d))
 		x += 230.0
+	for brush in brushes:
+		brush.flush(layer.get_canvas_item())
+
+
+## A Brush for flat shapes and round dots: the dot's picture, its solid white middle for the flat ones.
+func _flat() -> Brush:
+	return Brush.new(_dot_tex)
 
 
 func _hill_y(x: float) -> float:
@@ -329,8 +340,17 @@ func _hill_y(x: float) -> float:
 ## white minaret here and there; olive trees dotted down its slopes, bigger the nearer; in the nearer bands its own
 ## things small with distance (olive and fig trees, prickly pears, limestone, each on its shadow): one ground going
 ## away, not a green wall.
+## (2026-11-24, the owner's "optimize") In four Brushes, one draw call each (they were ~600): the ground (its bands,
+## the terraces' walls, the warm patches), the groves on the terraces, the slopes' maquis, olive trees and villages
+## and the near things' shadows, then the near things. (The groves now stand over the warm patches of the next stretch,
+## as on the ground they grow from; a village's foot over the top terrace's olive trees, as before.)
 func _draw_hills() -> void:
-	var ci: Node2D = _layers[&"hills"][0]
+	var layer: Node2D = _layers[&"hills"][0]
+	var ground := _flat()
+	var ci := ground
+	var groves := Brush.new(_tex["props"])
+	var slopes := _flat()
+	var near := Brush.new(_tex["props"])
 	var seen := _seen(0.4, 600.0)
 	var x0 := floorf(seen.position.x / 160.0) * 160.0
 	var tones := [Color("a9b78e"), Color("96a978"), Color("839b65"), Color("718c54")]
@@ -382,11 +402,12 @@ func _draw_hills() -> void:
 					for q in trees:
 						var j := fposmod(h * 7.0 + q * 0.37 + t * 0.21, 1.0)
 						var at := p0.lerp(p1, (q + 0.25 + 0.5 * j) / trees) + Vector2(0, 1.0 * sc)
-						_piece(ci, &"olive", at, k * (0.85 + 0.3 * j), Vector2(0.5, 0.97), 0.0, j > 0.5, tint)
+						_piece(groves, &"olive", at, k * (0.85 + 0.3 * j), Vector2(0.5, 0.97), 0.0, j > 0.5, tint)
 			elif h < 0.75:  # dry grass, red earth
 				var at := a.lerp(c, 0.5) + Vector2(0, tall[b] * 0.45)
 				_dot(ci, at, 80.0 + 30.0 * b, Color(warm, 0.6), 0.2)
 	# patches of darker maquis, olive trees dotted down the slopes, bigger toward him
+	ci = slopes
 	for b in range(1, edges.size()):
 		var e := edges[b]
 		var band := (tones[b] as Color)
@@ -430,11 +451,13 @@ func _draw_hills() -> void:
 			var at := e[i].lerp(e[i + 1], 0.5) + Vector2(0, 26.0 + 40.0 * (b - 2) + h * 14.0)
 			var w := size_of(kind).x * k
 			_dot(ci, at + Vector2(0, -2.0), w * 0.45, Color((tones[b] as Color).darkened(0.3), 0.7), 0.16)
-			_piece(ci, kind, at, k, Vector2(0.5, 0.97), 0.0, h > 1.5, tint)
+			_piece(near, kind, at, k, Vector2(0.5, 0.97), 0.0, h > 1.5, tint)
+	for brush: Brush in [ground, groves, slopes, near]:
+		brush.flush(layer.get_canvas_item())
 
 
 ## A far olive tree: a short trunk and a round, lumpy crown.
-func _far_olive(ci: CanvasItem, at: Vector2, k: float, col: Color) -> void:
+func _far_olive(ci: Object, at: Vector2, k: float, col: Color) -> void:
 	ci.draw_line(at, at + Vector2(-2.0, -12.0) * k, col.darkened(0.25), 4.0 * k)
 	_dot(ci, at + Vector2(-6.0, -18.0) * k, 10.0 * k, col)
 	_dot(ci, at + Vector2(6.0, -19.0) * k, 11.0 * k, col)
@@ -442,14 +465,14 @@ func _far_olive(ci: CanvasItem, at: Vector2, k: float, col: Color) -> void:
 
 
 ## A round dot of radius r at `at`, squashed to an ellipse by `squash` (its height over its width).
-func _dot(ci: CanvasItem, at: Vector2, r: float, col: Color, squash := 1.0) -> void:
+func _dot(ci: Object, at: Vector2, r: float, col: Color, squash := 1.0) -> void:
 	ci.draw_texture_rect(_dot_tex, Rect2(at.x - r, at.y - r * squash, r * 2.0, r * 2.0 * squash), false, col)
 
 
 ## A Kabyle village on a crest at `at` (its foot): its stone houses packed close, higher toward the middle, cream walls
 ## (the right side in shade), low red tile roofs, dark little windows; one in three has a white minaret. `haze` (0..1)
 ## fades it toward the sky's haze with distance.
-func _village(ci: CanvasItem, at: Vector2, k: float, seed: int, haze: float) -> void:
+func _village(ci: Object, at: Vector2, k: float, seed: int, haze: float) -> void:
 	var mist := Color("c9d4dc")
 	var wall := WALL.lerp(mist, haze)
 	var wall_shade := WALL_SHADE.lerp(mist, haze)
