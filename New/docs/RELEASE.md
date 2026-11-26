@@ -138,7 +138,10 @@ archive and upload from the command line with Xcode's account.
 6. **Product page, age rating (13+), price (free)**, then submit for review.
    Version page ✅ **filled 2026-11-21** in English and French: promotional text, description, keywords, support URL,
    version 2.0.0, copyright, build 10, App Review notes, no sign-in, automatic release after approval.
-   App Review contact ✅ filled by you 2026-11-21. Still to do: **Add for Review** › **Submit for Review**, with your yes.
+   App Review contact ✅ filled by you 2026-11-21.
+   ✅ **Submitted for review 2026-11-21, 19:55** with your yes: status **Waiting for Review** (Apple says up to 48 hours;
+   an email comes when it's done). Release is automatic, so it goes live once approved. If App Review asks for a
+   Korean game rating number, untick Korea in Availability and resubmit.
 
 ## Optional services (off until set up)
 
