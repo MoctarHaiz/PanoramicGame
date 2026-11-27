@@ -123,7 +123,8 @@ archive and upload from the command line with Xcode's account.
    the Info.plist, BUILD SUCCEEDED): ready to archive once the App Store Connect record exists.
 3. **Screenshots** from `docs/store/appstore/` (6.3" and 6.9" iPhone, 13" iPad, landscape).
    Pictures ✅ **made 2026-11-21** (7 per language and size: `iphone_*` 2868×1320, `iphone63_*` 2622×1206,
-   `ipad_*` 2752×2064). Still to upload on the version page: the built-in browser can't pick files, so you drop them.
+   `ipad_*` 2752×2064). Uploaded ✅ **Done 2026-11-21** by you (7 per box, English and French; iPhone Duo and the
+   other iPhone sizes are optional and scale from these). The built-in browser can't pick files, so you drop them.
    The 2026 page opens on "Header and Search Results" (optional banners): its menu › **App Previews and
    Screenshots** shows the boxes. `appstore/en/iphone63_*` go on **iPhone with Dynamic Island (medium display)**
    (it takes 2622×1206), `appstore/en/ipad_*` on **iPad 13" display**; then the same from `appstore/fr/` with the
@@ -131,15 +132,13 @@ archive and upload from the command line with Xcode's account.
 4. **App Privacy**: as in the skill's table (coarse location, device ID, product interaction, advertising data: tracking).
    Set up **2026-11-21**: policy URL (English) and `…/privacy-policy.html#fr` (French); 6 data types, none linked to
    the player: coarse location, device ID, product interaction, advertising data (analytics + third-party ads,
-   tracking), performance and other diagnostic data (analytics). Still to press **Publish** (it carries Apple's
-   "your answers are accurate" agreement, so it waits for your yes).
+   tracking), performance and other diagnostic data (analytics). ✅ **Published 2026-11-21** with your yes.
 5. **Already set by the build**: export compliance (no encryption), 120 Hz, the tracking prompt in English and French,
    landscape, iPhone and iPad, iOS 16+.
 6. **Product page, age rating (13+), price (free)**, then submit for review.
    Version page ✅ **filled 2026-11-21** in English and French: promotional text, description, keywords, support URL,
    version 2.0.0, copyright, build 10, App Review notes, no sign-in, automatic release after approval.
-   Still to do: the screenshots (step 3), the App Review contact (your first and last name, phone, email), App
-   Privacy **Publish**, then **Add for Review** › **Submit for Review** with your yes.
+   App Review contact ✅ filled by you 2026-11-21. Still to do: **Add for Review** › **Submit for Review**, with your yes.
 
 ## Optional services (off until set up)
 
