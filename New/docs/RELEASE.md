@@ -58,11 +58,13 @@ Commands run from `New/`. Steps are marked ✅ **Done YYYY-MM-DD** when finished
    English texts (emoji, promised features) replaced by the ones below, French (fr-FR) added.
    Category ✅ **Done 2026-11-21**: Game › Action (was Arcade); tags Action, Adventure, Arcade, Platformer, Runner
    (Shooter removed; Play applies tags at once, without review).
-   **Still to do: the pictures.** The 2019 icon, feature graphic and 8 screenshots are to be replaced (they stay in
-   Play's asset library). The 17 new pictures are gathered under clear names in `build/play_upload/` (`icon_512.png`,
-   `en_feature_graphic.png`, `en_phone_1..7.png`, `fr_feature_graphic.png`, `fr_phone_1..7.png`): in the listing
-   editor, *Add assets* › **Upload**, select them all (a file from the disk: your step); I then put each one in its
-   place, English and French. The *Website* field is empty: Play publishes it at once, so it waits for your yes.
+   Pictures in the listing ✅ **Done 2026-11-21** (saved as a draft, nothing sent): the 2019 icon, feature graphic
+   and 8 screenshots are out of the listing (they stay in Play's asset library; the old TV banner is left in
+   place). English: `icon_512.png`, `en_feature_graphic.png`, `en_phone_1..7.png`. French: the same icon,
+   `fr_feature_graphic.png`, `fr_phone_1..7.png`, in that order. Uploaded by you from `build/play_upload/`; I put
+   the French screenshots back in order. Two traps of the *Add assets* panel: it only lists the pictures that fit
+   the slot it was opened from (a picture that seems missing is hidden by its filter), and its search box wants
+   the exact file name. The *Website* field is empty: Play publishes it at once, so it waits for your yes.
 5. **App content**: ads yes; advertising ID yes (AdMob uses it); target audience 13+ (not Families); Data safety as in the skill's table (approximate location,
    device IDs, app interactions, crash logs, diagnostics: collected and shared, required).
    ✅ **Done 2026-11-21**, all saved and "ready to send for review" (nothing sent). What Play Console showed: the
