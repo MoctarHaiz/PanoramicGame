@@ -6,9 +6,9 @@ Commands run from `New/`. ✅ = done, with the date.
 
 | Store | State | Next |
 |---|---|---|
-| App Store | **Rejected** 2026-11-22: guideline 2.1, information needed (no fault found in the game). Build 11 is on the version page (saved 2026-11-22) | Record the game on your iPhone, then paste the notes, attach the video and resubmit (step 7) |
-| Google Play | **In review**: release 2.0.0 (11) sent 2026-11-22 by you (it replaced 10 in the review; no release notes on it), with the listing and app content sent 2026-11-21 | Wait for Google's email (up to 7 days), it goes live by itself once approved |
-| Build 11 | 2.0.0 (11) from `e3c0051`: the 2017 theme `chaka.mp3`, no Godot logo at launch, the iPhone fixes. ✅ 2026-11-22 on TestFlight and sent to Play | App Store: the recording, then resubmit |
+| App Store | **Rejected** 2026-11-22: guideline 2.1, information needed (no fault found in the game). Build 11 and the six answers are saved on the version page (2026-11-30) | Record the game on your iPhone (iOS 27.2.1 now), then attach the video and resubmit (step 7) |
+| Google Play | ✅ **Accepted**, live: release 2.0.0 (11), sent 2026-11-22 (no release notes on it) | Nothing |
+| Build 11 | 2.0.0 (11) from `e3c0051`: the 2017 theme `chaka.mp3`, no Godot logo at launch, the iPhone fixes. ✅ 2026-11-22 on TestFlight; live on Play | App Store: the recording, then resubmit |
 
 ## Before either store
 
@@ -82,7 +82,7 @@ Your own step: declare your trader status in Play Console by February 2027.
    rating number, untick Korea and resubmit.
 7. **Answer to the rejection of 2026-11-22** (guideline 2.1, "Information Needed - New App Submission"):
    - Apple asks for six answers in the review notes and a screen recording made on a real iPhone.
-   - The answers are ready in `docs/store/app_review_notes.txt`; fill in the iPhone model and iOS version.
+   - ✅ 2026-11-30 The answers (`docs/store/app_review_notes.txt`, iPhone 16 Pro Max, iOS 27.2.1) are saved in the Notes.
    - ✅ 2026-11-22 Build 11 replaces build 10 on the version page (saved, not resubmitted).
    - Record on the iPhone: latest iOS first (Apple asks for it; the phone has 26.5, Xcode's newest is 27.1), delete
      the game, install build 11 from TestFlight, then record from the launch (privacy screens, the four worlds,
