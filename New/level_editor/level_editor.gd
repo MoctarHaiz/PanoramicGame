@@ -135,6 +135,7 @@ func _process(delta: float) -> void:
 	if _rebuild_at >= 0 and now >= _rebuild_at:
 		_rebuild_at = -1
 		_rebuild()
+		
 	if _camera:
 		var move := Vector2(float(Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_LEFT)),
 				float(Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_UP)))
