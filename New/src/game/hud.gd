@@ -807,14 +807,23 @@ class _Track extends Control:
 			h *= 1.0 + 0.55 * (1.0 - smoothstep(0.0, 0.45, _lit_clock))
 		if on:
 			h *= 1.0 + 0.04 * sin(_clock * 14.0 + i)  # a lit flame flickers
-		tris.poly(flame(foot + Hud.DROP, h, 2.5), Hud.INK)
-		tris.poly(flame(foot, h, 2.5), Hud.INK)
+		_stamp_flame(tris, foot + Hud.DROP, h, 2.5, Hud.INK)
+		_stamp_flame(tris, foot, h, 2.5, Hud.INK)
 		if on:
-			tris.poly(flame(foot, h), FLAME_HOT)
-			tris.poly(flame(foot + Vector2(0.0, -1.0), h * 0.56), FLAME_CORE)
+			_stamp_flame(tris, foot, h, 0.0, FLAME_HOT)
+			_stamp_flame(tris, foot + Vector2(0.0, -1.0), h * 0.56, 0.0, FLAME_CORE)
 		else:
-			tris.poly(flame(foot, h), GOLD_SHADE.darkened(0.15))
-			tris.poly(flame(foot, h, -2.0), Hud.DARK)
+			_stamp_flame(tris, foot, h, 0.0, GOLD_SHADE.darkened(0.15))
+			_stamp_flame(tris, foot, h, -2.0, Hud.DARK)
+
+	## flame(foot, h, g) into `tris`, from the flame's triangles made once (drawn again every frame, a lit one flickers:
+	## flame() and a polygon cut into triangles each time were half of this bar's cost).
+	static var _flame_tris: PackedVector2Array
+	static func _stamp_flame(tris: Tris, foot: Vector2, h: float, g: float, colour: Color) -> void:
+		if _flame_tris.is_empty():
+			_flame_tris = Tris.triangles(PackedVector2Array(FLAME))
+		# (flame()'s points are foot + (0, 0.9 g) + p (h + 2 g), p each of FLAME's)
+		tris.stamp(_flame_tris, Transform2D(0.0, Vector2(h + g * 2.0, h + g * 2.0), 0.0, foot + Vector2(0.0, 0.9 * g)), colour)
 
 	func _draw() -> void:  # the fill, its tip and the camp fires in one triangle array, his ring in another: two draw calls
 		var ci := get_canvas_item()

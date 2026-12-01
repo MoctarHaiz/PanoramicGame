@@ -26,6 +26,9 @@ var texture: Texture2D
 var white_uv := Vector2(0.5, 0.5)
 var uvs := PackedVector2Array()
 var xform := Transform2D.IDENTITY
+var _one_colour := PackedColorArray()
+var _one_uv := PackedVector2Array()
+static var _count := PackedInt32Array()  # 0, 1, 2...: a stamp's points are its triangles' indices, a slice of it
 
 
 ## A polygon in one colour (any simple polygon; convex ones as a fan).
@@ -66,6 +69,32 @@ func quad(pts: PackedVector2Array, uv: PackedVector2Array, colour: Color) -> voi
 	for i in 4:
 		colours.append(colour)
 	indices.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+
+
+## The triangles of the polygon `pts`, one after the other (three points each): a shape to stamp().
+static func triangles(pts: PackedVector2Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in Geometry2D.triangulate_polygon(pts):
+		out.append(pts[i])
+	return out
+
+
+## A shape made once (triangles()) drawn through `xf` in one colour: a few copies, no loop of script. For a polygon
+## drawn again every frame, the same but for its place and size (poly() cuts it into triangles each time, and adds
+## its points one by one).
+func stamp(shape: PackedVector2Array, xf: Transform2D, colour: Color) -> void:
+	var base := points.size()
+	var n := shape.size()
+	points.append_array((xform * xf) * shape)
+	_one_colour.resize(n)
+	_one_colour.fill(colour)
+	colours.append_array(_one_colour)
+	_one_uv.resize(n)
+	_one_uv.fill(white_uv)
+	uvs.append_array(_one_uv)
+	while _count.size() < base + n:
+		_count.append(_count.size())
+	indices.append_array(_count.slice(base, base + n))
 
 
 ## A convex polygon with a colour at each point, blended across it (a fan from its first point).

@@ -82,6 +82,7 @@ var _pre_draw := 0  # usec when the rendering server began the last frame's draw
 var _post_draw := 0  # ... and ended it
 var _redraw_list := 0  # how many kinds of redrawn node to list (--redraws; 0: none)
 var _redraws := {}  # kind of node -> [times it drew itself during the run, usec of it]
+var _redraw_root: Node
 var _redraw_prev := ""  # the node whose draw code runs now ("": none yet this frame)
 var _redraw_at := 0  # usec of the last draw signal
 var _redraw_frames := 0  # frames of the run watched
@@ -316,6 +317,7 @@ func _process(_delta: float) -> void:
 			["buffer_mb", Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / MB],
 			["ram_mb", Performance.get_monitor(Performance.MEMORY_STATIC) / MB],  # sounds, scripts, pictures' CPU copies (debug builds)
 			["nodes", Performance.get_monitor(Performance.OBJECT_NODE_COUNT)],
+			["tweens", get_tree().get_processed_tweens().size()],
 			["orphans", Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)]]:
 		m.get_or_add(pair[0], []).append(float(pair[1]))
 
@@ -332,19 +334,30 @@ func _watch_redraws(root: Node) -> void:
 	var all: Array[Node] = root.find_children("*", "CanvasItem", true, false)
 	all.append(root)
 	for n: Node in all:
-		var ci := n as CanvasItem
-		if ci == null:
-			continue
-		var script: Script = ci.get_script()
-		var what: String = script.resource_path.get_file() if script else ci.get_class()
-		var named := not String(ci.name).begins_with("@")
-		var kind := "%s %s" % [what, _plain_name(ci.name)] if named else what
-		var by_signal := script == null and not ci.draw.get_connections().is_empty()
-		if by_signal:
-			var host := ci.get_parent()
-			var host_script: Script = host.get_script() if host else null
-			kind += " (drawn by a function, under %s)" % (host_script.resource_path.get_file() if host_script else _plain_name(host.name) if host else "?")
-		ci.draw.connect(_redraw_note.bind(kind, by_signal))
+		_watch_redraw(n)
+	# (what the run makes later, a level's next stretch, a puff: watched once its maker has set it up, so that a
+	# function its maker connects to its draw signal runs before this note)
+	_redraw_root = root
+	get_tree().node_added.connect(func(n: Node) -> void:
+		if n is CanvasItem and is_instance_valid(_redraw_root) and _redraw_root.is_ancestor_of(n):
+			_watch_redraw.call_deferred(n))
+
+
+func _watch_redraw(n: Node) -> void:
+	var ci := n as CanvasItem
+	if ci == null or not is_instance_valid(ci) or ci.has_meta(&"perf_watched"):
+		return
+	ci.set_meta(&"perf_watched", true)
+	var script: Script = ci.get_script()
+	var what: String = script.resource_path.get_file() if script else ci.get_class()
+	var named := not String(ci.name).begins_with("@")
+	var kind := "%s %s" % [what, _plain_name(ci.name)] if named else what
+	var by_signal := script == null and not ci.draw.get_connections().is_empty()
+	if by_signal:
+		var host := ci.get_parent()
+		var host_script: Script = host.get_script() if host else null
+		kind += " (drawn by a function, under %s)" % (host_script.resource_path.get_file() if host_script else _plain_name(host.name) if host else "?")
+	ci.draw.connect(_redraw_note.bind(kind, by_signal))
 
 
 func _plain_name(n: StringName) -> String:
@@ -359,8 +372,8 @@ func _redraw_note(kind: String, by_signal := false) -> void:
 	var now := Time.get_ticks_usec()
 	if _phase == "run":
 		var to := kind if by_signal else _redraw_prev
-		if to == "":
-			to = "(before the first draw: deferred calls)"
+		if to == "":  # (not a script's _draw: deferred calls, and what the engine itself draws of this node before its signal)
+			to = "(the engine's own drawing and deferred calls, before %s)" % kind if kind != "" else "(after the frame's last draw: timers, tweens, the engine's own)"
 		var row: Array = _redraws.get_or_add(to, [0, 0])
 		row[1] += now - _redraw_at
 		if kind != "":

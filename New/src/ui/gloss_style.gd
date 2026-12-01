@@ -183,6 +183,48 @@ static func fill_rounded(ci: RID, rect: Rect2, r: float, c_top: Color, c_bottom:
 	_rounded(ci, rect, maxf(0.0, minf(r, minf(rect.size.x, rect.size.y) / 2)), c_top, c_bottom)
 
 
+## fill_disc's round disc without a loop of script (the HUD's ring and the Great Ghost's, six discs drawn again every
+## frame, were ~1500 lines of script a frame: perf.tscn --redraws, 2026-12-01). The n unit points are kept, the disc is
+## two copies of them through a transform (its edge, and its feather FEATHER out); its triangles are the same for a
+## given n but for where its points start in the batch, so they are kept for each start met (a HUD draws the same
+## discs in the same order every frame).
+static var _unit := {}  # n -> its n unit points
+static var _disc_idx := {}  # n * 65536 + its first point's index -> its triangles' indices
+
+
+static func _fill_round(ci: RID, c: Vector2, r: float, colour: Color, n: int) -> void:
+	var unit: PackedVector2Array = _unit.get(n, PackedVector2Array())
+	if unit.is_empty():
+		for i in n:
+			unit.append(Vector2.from_angle(i * TAU / n))
+		_unit[n] = unit
+	var pts := Transform2D(0.0, Vector2(r, r), 0.0, c) * unit
+	pts.append_array(Transform2D(0.0, Vector2(r + FEATHER, r + FEATHER), 0.0, c) * unit)
+	var cols := PackedColorArray()
+	cols.resize(n)
+	cols.fill(colour)
+	var rim := PackedColorArray()
+	rim.resize(n)
+	rim.fill(Color(colour, 0.0))
+	cols.append_array(rim)
+	var base := _batch.points.size() if _batch else 0
+	var key := n * 65536 + base
+	var idx: PackedInt32Array = _disc_idx.get(key, PackedInt32Array())
+	if idx.is_empty():
+		for i in range(1, n - 1):
+			idx.append_array([base, base + i, base + i + 1])
+		for i in n:
+			var j := (i + 1) % n
+			idx.append_array([base + i, base + j, base + n + i, base + j, base + n + j, base + n + i])
+		if _disc_idx.size() > 256:  # (discs drawn at ever new places in a batch: start again)
+			_disc_idx.clear()
+		_disc_idx[key] = idx
+	if _batch:
+		_batch.add(pts, cols, idx)
+	else:
+		RenderingServer.canvas_item_add_triangle_array(ci, idx, pts, cols)
+
+
 ## From now until end_batch(), every fill_* shape (and every GlossStyle drawn) goes into one triangle
 ## array, sent as one draw call: for code that draws many shapes (a draw call each would add up).
 static func begin_batch() -> void:
@@ -198,6 +240,9 @@ static func end_batch(ci: RID) -> void:
 ## A filled anti-aliased disc (or, `squash`ed and turned `angle` radians, an ellipse) in one colour.
 static func fill_disc(ci: RID, c: Vector2, r: float, colour: Color, squash := Vector2.ONE, angle := 0.0) -> void:
 	var n := clampi(int(r * 1.5), 12, 40)
+	if squash == Vector2.ONE:  # a round disc: its points, colours and triangles from what is kept of an n-sided one
+		_fill_round(ci, c, r, colour, n)
+		return
 	var pts := PackedVector2Array()
 	var cols := PackedColorArray()
 	var rim := Color(colour, 0.0)
