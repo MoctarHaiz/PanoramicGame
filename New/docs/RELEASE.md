@@ -8,8 +8,8 @@ Commands run from `New/`. ✅ = done, with the date.
 |---|---|---|
 | App Store | **Rejected** 2026-11-22: guideline 2.1, information needed (no fault found in the game). Build 11 and the six answers are saved on the version page (2026-11-30) | Upload build 12 (advised), record it on your iPhone, attach the video and resubmit (step 7) |
 | Google Play | ✅ **Accepted**, live: release 2.0.0 (11), sent 2026-11-22 (no release notes on it) | Nothing |
-| Build 11 | 2.0.0 (11) from `e3c0051`: the 2017 theme `chaka.mp3`, no Godot logo at launch, the iPhone fixes. ✅ 2026-11-22 on TestFlight; live on Play | Share › *Save Image* closes it on iPhone (no permission text): build 12 mends that |
-| Build 12 | 2.0.0 (12) from `f4cf337`, iOS only: the *Save Image* permission text, the privacy manifest's fourth API, frame work about a third lower, less memory, two French tablet texts. ✅ 2026-12-01 archived (`build/release/ChakaZulu-2.0.0-12.xcarchive`), not uploaded | Your yes for the upload |
+| Build 11 | 2.0.0 (11) from `e3c0051`: the 2017 theme `chaka.mp3`, no Godot logo at launch, the iPhone fixes. ✅ 2026-11-22 on TestFlight; live on Play | Share › *Save Image* closes it on iPhone (no permission text) and an iPad shows it between black bands: build 12 mends both |
+| Build 12 | 2.0.0 (12) from `d732e10`, iOS only: the *Save Image* permission text, the privacy manifest's fourth API, the game full screen on iPad, frame work about a third lower, less memory, two French tablet texts. ✅ 2026-12-01 archived (`build/release/ChakaZulu-2.0.0-12.xcarchive`), not uploaded | Your yes for the upload |
 
 ## Before either store
 
@@ -110,7 +110,8 @@ Your own step: declare your trader status in Play Console by February 2027.
 - Before each build, on the Mac: `tests/run_tests.tscn`, `tests/perf.tscn`, `tests/soak.tscn` short and
   `--mode=long` (all must pass).
 - ✅ 2026-12-01 Build 12's checks on the Mac: 110 checks, perf alone in the four worlds (no frame over 16 ms; pictures
-  72.7, 68.0, 35.4, 40.5 MB), soak short and long (28 runs, no error, peak 78.4 MB). Not yet run on the iPhone.
+  72.7, 68.0, 35.4, 40.6 MB), soak short and long (28 runs, no error, peak 78.4 MB), the menu in the iPhone and
+  iPad Simulators (the iPad full screen, the banner at the bottom). Not yet run on the iPhone.
 - `tools/build_ios.sh` wipes `build/ios/`: move the archive there to `build/release/` first.
 
 ## Optional services (off until set up)
