@@ -105,6 +105,7 @@ var _far_seeds: Array = []
 var _cloud_seeds: Array = []
 var _front_seeds: Array = []
 var _dot_tex: Texture2D  # a round dot: the landscape's many small round things, two triangles each (not a circle's fan)
+const FAR_PAD := 8000.0  ## the far layer is built this far past what the level's start and end show of it (_build_far)
 const HILL_STEP := 160.0  ## the hills' ridge: a point every so many of their units
 const HILL_SPAN := 16  ## a stretch of the hills, built once and kept (_build_hills): so many steps long
 var _hill_passes: Array[Node2D] = []  # under the hills' layer: what is drawn first, each stretch a child of each
@@ -165,7 +166,7 @@ func setup(w: FlightWorld) -> void:
 		n.name = String(spec[0]).capitalize()
 		add_child(n)
 		_layers[spec[0]] = [n, spec[1]]
-	(_layers[&"far"][0] as Node2D).draw.connect(_draw_far)
+	_build_far()
 	var land: Node2D = _layers[&"land"][0]
 	for turn in 6:  # the land's cover: strata, ground cover, the grass band, bushes and flowers, the inked top, props
 		var n := Node2D.new()
@@ -207,7 +208,7 @@ func update(delta: float) -> void:
 	for k: StringName in _layers:
 		var n: Node2D = _layers[k][0]
 		n.position = cam * (1.0 - float(_layers[k][1]))
-		if k != &"hills":  # (built a stretch at a time and kept: _tend_hills)
+		if k != &"hills" and k != &"far":  # (those are built and kept: _tend_hills, _build_far)
 			n.queue_redraw()
 	_tend_hills()
 	_tend_land()
@@ -309,11 +310,15 @@ func plane_pitch() -> float:
 
 ## (2026-11-24, the owner's "optimize") Each layer drawn in a few Brushes, one draw call each: the mountains' pictures,
 ## the haze, the ridges' pictures, then the valley with its villages and olive trees (they were ~80 calls).
-func _draw_far() -> void:
+## (2026-12-01, the rejection's "performance" pass) Built once for the whole level and kept: none of it moves, and the
+## layer follows the camera at 0.12 of its way, so all he can ever see of it is some twenty mountains and as many
+## villages and olive trees; it was worked out again every frame (0.33 ms of script: perf.tscn --redraws).
+func _build_far() -> void:
 	var layer: Node2D = _layers[&"far"][0]
 	var brushes: Array[Brush] = [Brush.new(_tex["far"]), _flat(), Brush.new(_tex["far"]), _flat()]
 	var ci: Brush = brushes[3]
-	var seen := _seen(0.12, 1800.0)
+	# (what the camera can show of it from the level's start to its end, FAR_PAD past each: the view and its margin)
+	var seen := Rect2(-FAR_PAD, 0.0, float(_layers[&"far"][1]) * (world.end_x + FAR_PAD) + FAR_PAD * 2.0, 0.0)
 	var base := 250.0
 	var mist := Color("c9d5df")
 	for row in 2:
@@ -353,7 +358,7 @@ func _draw_far() -> void:
 				_far_olive(ci, at, 0.35 + 0.9 * d, Color("9fae8e").lerp(Color("6f8158"), d))
 		x += 230.0
 	for brush in brushes:
-		brush.flush(layer.get_canvas_item())
+		_kept(brush, layer)
 
 
 ## A Brush for flat shapes and round dots: the dot's picture, its solid white middle for the flat ones.

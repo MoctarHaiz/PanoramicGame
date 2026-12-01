@@ -356,7 +356,9 @@ func _watch_redraw(n: Node) -> void:
 	if by_signal:
 		var host := ci.get_parent()
 		var host_script: Script = host.get_script() if host else null
-		kind += " (drawn by a function, under %s)" % (host_script.resource_path.get_file() if host_script else _plain_name(host.name) if host else "?")
+		var by: Callable = ci.draw.get_connections()[0].callable
+		kind += " (drawn by %s, under %s)" % [by.get_method() if by.is_standard() else "a function",
+				host_script.resource_path.get_file() if host_script else _plain_name(host.name) if host else "?"]
 	ci.draw.connect(_redraw_note.bind(kind, by_signal))
 
 
