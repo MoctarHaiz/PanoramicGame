@@ -84,9 +84,8 @@ Your own step: declare your trader status in Play Console by February 2027.
    - Apple asks for six answers in the review notes and a screen recording made on a real iPhone.
    - ✅ 2026-11-30 The answers (`docs/store/app_review_notes.txt`, iPhone 16 Pro Max, iOS 27.2.1) are saved in the Notes.
    - ✅ 2026-11-22 Build 11 replaces build 10 on the version page (saved, not resubmitted).
-   - Record on the iPhone: latest iOS first (Apple asks for it; the phone has 26.5, Xcode's newest is 27.1), delete
-     the game, install build 11 from TestFlight, then record from the launch (privacy screens, the four worlds,
-     a results screen, Settings). AirDrop the video to the Mac.
+   - Record on the iPhone (iOS 27.2.1, as the notes say): delete the game, install build 11 from TestFlight, then
+     record from the launch (privacy screens, the four worlds, a results screen, Settings). AirDrop the video to the Mac.
    - ✅ 2026-11-22 `chaka.mp3` is your own work (now in the notes' answer 6).
    - Version page › *App Review Information*: paste the notes, *Choose File* the video, *Save*, then *Resubmit to
      App Review*.
@@ -103,7 +102,11 @@ Your own step: declare your trader status in Play Console by February 2027.
 - ✅ 2026-11-22 Second phone run (`build/quality/device/after_7e3f180`): end card freeze 189 → none, zoom reversals
   about halved, pictures in memory 128 → 110 MB. Then fixed: a 172 ms menu freeze (shaders now warmed on the launch
   screen) and the camera's last 13% one-frame zoom-outs (now 6.5% at most).
-- Before each build, on the Mac: `tests/run_tests.tscn`, `tests/perf.tscn`, `tests/soak.tscn` (all must pass).
+- Before each build, on the Mac: `tests/run_tests.tscn`, `tests/perf.tscn`, `tests/soak.tscn` short and
+  `--mode=long` (all must pass).
+- In the repo since build 11, in no build yet (2026-12-01): frame work about a third lower in the four worlds,
+  pictures in memory lower (Sky Pilot 70 → 45 MB after a Savanna run), two French tablet text fixes, the *Save Image*
+  permission text. A build 12 would carry them: its upload needs your yes, and the notes' "build 2.0.0 (11)" becomes (12).
 
 ## Optional services (off until set up)
 
