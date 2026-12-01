@@ -635,10 +635,6 @@ func _draw_rank_chip(at: Vector2, off: Vector2, k: float) -> void:
 	var lit := exp(-up * 4.0) if up >= 0.0 else 0.0
 	var punch := 1.0 + RANK_PUNCH * exp(-up * 7.0) if up >= 0.0 else 1.0
 	var hmid := Vector2(x + hw * 0.5, at.y - 9.0)
-	draw_set_transform(off + hmid * k * (1.0 - punch), 0.0, Vector2(k * punch, k * punch))
-	draw_string_outline(f, Vector2(x, at.y), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 10, INK)
-	draw_string(f, Vector2(x, at.y), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, GOLD.lerp(CREAM, 0.75 * lit))
-	draw_set_transform(off, 0.0, Vector2(k, k))
 	var shown := int(news.goals_before)
 	for j in 3:
 		var pop := _swell(up, j)
@@ -653,6 +649,12 @@ func _draw_rank_chip(at: Vector2, off: Vector2, k: float) -> void:
 			BeadArt.shiny(self, b, 10.0 * pop, WeaverGoals.MET)
 		else:
 			BeadArt.bead(self, b, 10.0, Color(0.32, 0.28, 0.5))
+	# (the completeness pass of 2026-12-01: its words are drawn after its beads. In French, "Rang de tisserand 2" is
+	# long enough for its punch to swell it over the first bead, and the bead hid the very number that had just turned)
+	draw_set_transform(off + hmid * k * (1.0 - punch), 0.0, Vector2(k * punch, k * punch))
+	draw_string_outline(f, Vector2(x, at.y), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, 10, INK)
+	draw_string(f, Vector2(x, at.y), head, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, GOLD.lerp(CREAM, 0.75 * lit))
+	draw_set_transform(off, 0.0, Vector2(k, k))
 
 
 ## RANK UP's burst on a narrow screen's row, `t` seconds in, round `at` (its words' middle, `half` their half width):
