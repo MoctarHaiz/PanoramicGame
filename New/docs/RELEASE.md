@@ -6,10 +6,10 @@ Commands run from `New/`. ✅ = done, with the date.
 
 | Store | State | Next |
 |---|---|---|
-| App Store | **Rejected** 2026-11-22: guideline 2.1, information needed (no fault found in the game). Build 11 and the six answers are saved on the version page (2026-11-30) | Build 12 is uploaded (2026-12-01): choose it on the version page, record it on your iPhone, attach the video and resubmit (step 7) |
+| App Store | **Rejected** 2026-11-22: guideline 2.1, information needed (no fault found in the game). Build 12 and the six answers are saved on the version page (2026-12-01) | Record build 12 on your iPhone, attach the video and resubmit (step 7) |
 | Google Play | ✅ **Accepted**, live: release 2.0.0 (11), sent 2026-11-22 (no release notes on it) | Nothing |
 | Build 11 | 2.0.0 (11) from `e3c0051`: the 2017 theme `chaka.mp3`, no Godot logo at launch, the iPhone fixes. ✅ 2026-11-22 on TestFlight; live on Play | Share › *Save Image* closes it on iPhone (no permission text) and an iPad shows it between black bands: build 12 mends both |
-| Build 12 | 2.0.0 (12) from `c20ad92`, iOS only: the *Save Image* permission text, the privacy manifest's fourth API, the game full screen on iPad, frame work a third to a half lower, less memory, two French tablet texts. ✅ 2026-12-01 21:39 uploaded to App Store Connect (archive kept in `build/release/ChakaZulu-2.0.0-12.xcarchive`) | Choose it on the version page once Apple has processed it |
+| Build 12 | 2.0.0 (12) from `c20ad92`, iOS only: the *Save Image* permission text, the privacy manifest's fourth API, the game full screen on iPad, frame work a third to a half lower, less memory, two French tablet texts. ✅ 2026-12-01 21:39 uploaded to App Store Connect (archive kept in `build/release/ChakaZulu-2.0.0-12.xcarchive`) | On the version page; install it from TestFlight for the recording |
 
 ## Before either store
 
@@ -87,7 +87,7 @@ Your own step: declare your trader status in Play Console by February 2027.
    - ✅ 2026-11-22 Build 11 replaces build 10 on the version page (saved, not resubmitted).
    - ✅ 2026-12-01 Build 12 uploaded (`xcodebuild -exportArchive`, options in `build/release/ExportOptions.plist`;
      Xcode must be signed in under *Settings › Apple Accounts*).
-   - Choose build 12 on the version page in place of 11, and paste the notes again (they now say "(12)").
+   - ✅ 2026-12-01 Build 12 replaces 11 on the version page and the Notes say "(12)" (saved, not resubmitted).
    - Record on the iPhone (iOS 27.2.1, as the notes say): delete the game, install the build you submit from
      TestFlight, then record from the launch (privacy screens, the four worlds, a results screen, Settings). AirDrop
      the video to the Mac.
