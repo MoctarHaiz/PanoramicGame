@@ -15,8 +15,37 @@ var banner_height := 0.0:
 			changed.emit()
 
 
+## The design: 640 tall and at least this wide. The project's "keep_height" stretch widens it on screens wider than
+## 3:2 (every phone), and on narrower ones (tablets) keeps it at 960 x 640 between two black bands.
+const DESIGN := Vector2i(960, 640)
+## The narrowest screen the game fills (a 4:3 tablet: 853 wide); a narrower one keeps bands above and below.
+const NARROWEST := 4.0 / 3.0
+
+
 func _ready() -> void:
+	_fit()
+	get_tree().root.size_changed.connect(_fit)
 	get_tree().root.size_changed.connect(changed.emit)
+
+
+## What a screen of `px` pixels shows of the game, in design units: 640 tall, as wide as the screen's shape, a 4:3
+## tablet's 853 at least. The rule of the real window (_fit(), with the project's stretch) and of the tests' pictures.
+func design_on(px: Vector2) -> Vector2:
+	return Vector2(maxf(DESIGN.y * px.x / px.y, DESIGN.y * NARROWEST), DESIGN.y)
+
+
+## On a screen narrower than the design the game fills it too: the design is made as wide as the screen's shape (640
+## tall still), as tests/capture.gd draws every tablet picture. Without this an iPad showed a black band above the
+## game (and one below, under the banner): seen in the iPad Simulator, 2026-12-01.
+func _fit() -> void:
+	var root := get_tree().root
+	var px := Vector2(root.size)
+	if px.x <= 0 or px.y <= 0:
+		return
+	# (rounded down: a design a hair wider than the screen's shape would leave a band one pixel high)
+	var wide := mini(floori(design_on(px).x), DESIGN.x)
+	if root.content_scale_size != Vector2i(wide, DESIGN.y):
+		root.content_scale_size = Vector2i(wide, DESIGN.y)
 
 
 ## Margins (left, top, right, bottom) that interface elements should stay inside of.

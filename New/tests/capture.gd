@@ -186,8 +186,8 @@ func _open_under(w: World) -> bool:
 func _capture(device: String, shot: String) -> void:
 	var d: Dictionary = DEVICES[device]
 	var px: Vector2i = d.size
-	# Same rule as the project's "keep_height" stretch: 640 tall, as wide as the screen's shape.
-	var design := Vector2(640.0 * px.x / px.y, 640.0)
+	# The real window's rule (Device._fit() with the project's stretch): 640 tall, as wide as the screen's shape.
+	var design := Device.design_on(Vector2(px))
 	var k := design.y / px.y
 	Device.debug_insets = d.insets * k
 	Device.banner_height = (_ad_units if _ad_units > 0.0 else 50.0 * px.y / 411.0 * k) if _ads and Config.is_debug else 0.0  # a 50 dp banner

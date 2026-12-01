@@ -1131,7 +1131,7 @@ func _test_hud_band() -> void:
 ## A viewport at a device's size and notches (tests/capture.gd), holding the screens.
 func _device_viewport(device: String) -> SubViewport:
 	var px: Vector2i = Capture.DEVICES[device].size
-	var design := Vector2(640.0 * px.x / px.y, 640.0)
+	var design := Device.design_on(Vector2(px))  # (the real window's rule)
 	Device.debug_insets = Capture.DEVICES[device].insets * (design.y / px.y)
 	Device.banner_height = 0.0
 	var holder := SubViewportContainer.new()  # (a bare SubViewport has no screen transform)
