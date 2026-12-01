@@ -9,7 +9,7 @@ Commands run from `New/`. ✅ = done, with the date.
 | App Store | **Rejected** 2026-11-22: guideline 2.1, information needed (no fault found in the game). Build 11 and the six answers are saved on the version page (2026-11-30) | Upload build 12 (advised), record it on your iPhone, attach the video and resubmit (step 7) |
 | Google Play | ✅ **Accepted**, live: release 2.0.0 (11), sent 2026-11-22 (no release notes on it) | Nothing |
 | Build 11 | 2.0.0 (11) from `e3c0051`: the 2017 theme `chaka.mp3`, no Godot logo at launch, the iPhone fixes. ✅ 2026-11-22 on TestFlight; live on Play | Share › *Save Image* closes it on iPhone (no permission text) and an iPad shows it between black bands: build 12 mends both |
-| Build 12 | 2.0.0 (12) from `d732e10`, iOS only: the *Save Image* permission text, the privacy manifest's fourth API, the game full screen on iPad, frame work about a third lower, less memory, two French tablet texts. ✅ 2026-12-01 archived (`build/release/ChakaZulu-2.0.0-12.xcarchive`), not uploaded | Your yes for the upload |
+| Build 12 | 2.0.0 (12) from `c20ad92`, iOS only: the *Save Image* permission text, the privacy manifest's fourth API, the game full screen on iPad, frame work a third to a half lower, less memory, two French tablet texts. ✅ 2026-12-01 archived (`build/release/ChakaZulu-2.0.0-12.xcarchive`), not uploaded | Your yes for the upload |
 
 ## Before either store
 
