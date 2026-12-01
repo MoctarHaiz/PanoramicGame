@@ -921,8 +921,6 @@ func _draw_warning(safe: Rect2) -> void:
 		var bc := to_screen(b.at)
 		if b.alive and bc.x > -hb.x and bc.x < v.x + hb.x:
 			things.append(Rect2(bc - hb, hb * 2.0))
-<<<<<<< HEAD
-=======
 	# (the polish pass, round 69: and the radio masts, a crash as a jet is: it stood over a mast's top just ahead of his
 	# nose. Keeping it off the whole stretch ahead of his nose too was worse: it left the top for the Red Bobs' arcs)
 	for m: Array in world.masts:
@@ -938,7 +936,6 @@ func _draw_warning(safe: Rect2) -> void:
 		if sh.aim > 0.0:
 			ring = maxf(ring, lerpf(195.0, 140.0, 1.0 - sh.aim / FlightWorld.AIM_TIME) + 26.0)
 	ring *= stage_k
->>>>>>> 4091dbc (Polish pass, round 74: in world 4, the warning plate keeps off the red reticle round him while a villager aims. "SHOTS: CLIMB!" (and "TRAFFIC: CLIMB!" when a jet came by at the same time) stood just under him on the reticle's lower arcs, cutting them off: the ring ran into the plate, a knot of red round the plane. Now the reticle's ring, at its size that instant and a little more for its ticks, counts as a thing the plate keeps off, as a jet or a vulture does: it stands a step aside or lower and the ring shows whole.)
 	var tail := Vector2(64.0, 40.0 if taps >= 0 else 0.0)  # (the arrow beside it, the gear's taps under it)
 	# (the polish pass, round 19: when no band across the middle was free it lay over a vulture or a Red Bob: it may
 	# stand a step or two aside, between the left column and the landing gauge, the middle first)

@@ -7,6 +7,7 @@ extends Node2D
 ##   when he plunges, a few rising from the bed.
 
 const DEEP_PATH := "res://assets/art/world2/lake_deep.png"  ## (loaded when it is made, not with the script: world 1)
+const TRAIL_FROM := Vector2(-100.0, 18.0)  ## (polish round 64) units from his hips (lying level) to where his trail's bubbles rise: past his boots
 const TOP_PAD := 8.0  ## units each rect starts above the surface (its waves)
 const BANK := 64.0  ## units the inside runs on under the banks at the lake's two ends (the polish pass, round 6: it was
 ## 10, and the rock's side, worn narrower than its cells, left a gap there: the far plain behind showed between the
@@ -138,7 +139,11 @@ func update(scroll: float, delta: float) -> void:
 		_trail_clock += delta * (2.0 if world.vy > 4.0 or world.vy < -8.0 else 1.0)
 		if _trail_clock > 0.09:
 			_trail_clock = 0.0
-			_add_bubble(at + Vector2(-22.0 + randf_range(-6.0, 6.0), randf_range(-10.0, 4.0)), randf_range(1.6, 3.4))
+			# (polish round 64: the blind judge, "the bubbles clustered on his scarf and skirt read as little eyes or rings
+			# stuck to the sprite": they rose at his hips, over him) from his kicking feet, in the water past his boots,
+			# turned with him along his way (HeroView's swim tilt)
+			var way := clampf(atan2(world.vy, World.SCROLL_SPEED) * HeroView.SWIM_TURN, HeroView.SWIM_WAY.x, HeroView.SWIM_WAY.y)
+			_add_bubble(at + (TRAIL_FROM + Vector2(randf_range(-8.0, 8.0), randf_range(-6.0, 6.0))).rotated(way), randf_range(1.6, 3.4))
 	_bed_clock += delta * BED_BUBBLES
 	if _bed_clock > 1.0:
 		_bed_clock = 0.0
