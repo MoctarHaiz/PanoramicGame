@@ -98,173 +98,22 @@ void fragment() {
 	// rock in beds with ink cracks, soil in wavy strata with lit stones, ink round the silhouette (it
 	// was a noise texture: "a noise box with a glued grass strip")
 	float width = from_left + from_right;
-	float to_rock = smoothstep(-1.0, 1.0, depth - 92.0 - (noise(level_pos.x * 0.013) - 0.5) * 44.0);
-	vec3 c = vec3(0.0);
-	float ink = 0.0;
-	// round 9: rock in boulder blocks (it read as "a chest of drawers": straight beds, ruled light
-	// bands): blocks of uneven size staggered in wavy beds (a Voronoi of jittered points), each its
-	// own stone colour, rounded by the light (lit upper left, shaded lower right), a lit bevel on
-	// its sun side, a dark one and an ink crack on the other; the wall's light bands follow the
-	// blocks, not a ruler
 	float narrow = 1.0 - step(200.0, width);
-	to_rock = max(to_rock, narrow * smoothstep(-1.0, 1.0, depth - 26.0 - (noise(level_pos.x * 0.05) - 0.5) * 10.0));
-	c = mix(soil_colour, rock_colour, to_rock);
-	float rock_k = to_rock * smoothstep(20.0, 30.0, depth);
-	// (a narrow wall is a carved sandstone pillar: round 20, below; no blocks)
-	rock_k *= 1.0 - narrow;
-	vec2 bsize = vec2(70.0, 30.0);  // (blocks longer than tall, their centres kept near the middle
-	// of their bed: the joints between beds run across in wavy strata, the joints in a bed lean)
-	vec2 rq = level_pos + vec2((noise(level_pos.y * 0.021) - 0.5) * 30.0, (noise(level_pos.x * 0.011) - 0.5) * 26.0);
-	// round 12 ("evenly sized cobbles"): stretched here and squeezed there along each bed (a smooth
-	// warp: stones from about half to one and a half times the size, no seams)
-	rq.x += 22.0 * sin(level_pos.x * 0.019 + noise(rq.y * 0.025) * 5.0);
-	vec2 rp = rq / bsize;
-	vec2 ri = floor(rp);
-	vec2 rf = fract(rp);
-	float f1 = 1e5;
-	float f2 = 1e5;
-	vec2 to_c = vec2(0.0);  // units from this point to its block's centre
-	vec2 bid = vec2(0.0);
-	for (int j = -1; j <= 1; j++) {
-		for (int i = -1; i <= 1; i++) {
-			vec2 g = vec2(float(i), float(j));
-			vec2 id = ri + g;
-			vec2 o = vec2(hash(id.x * 1.71 + id.y * 31.3) * 0.9 + 0.05, hash(id.x * 7.13 + id.y * 13.9 + 5.0) * 0.36 + 0.32);
-			vec2 r = (g + o - rf) * bsize;
-			float d = dot(r, r);
-			if (d < f1) {
-				f2 = f1;
-				f1 = d;
-				to_c = r;
-				bid = id;
-			} else if (d < f2) {
-				f2 = d;
-			}
-		}
-	}
-	float joint = (sqrt(f2) - sqrt(f1)) * 0.5;  // units to the block's edge (about)
-	vec2 sun_dir = vec2(-0.6, -0.8);  // towards the sun: upper left
-	float facing = clamp(dot(-to_c, sun_dir) / 24.0, -1.0, 1.0);  // which side of its block
-	float tone = hash(bid.x * 3.7 + bid.y * 17.1);
-	float bed_tone = hash(bid.y * 5.3 + 1.0);
-	vec3 block = rock_colour;
-	block = mix(block, vec3(0.66, 0.34, 0.23), step(0.62, bed_tone) * 0.7);  // redder beds
-	block = mix(block, vec3(0.84, 0.62, 0.40), step(bed_tone, 0.22) * 0.35);  // paler ones
-	block = mix(block, vec3(0.6, 0.5, 0.5), step(0.86, tone) * 0.5);  // a grey stone here and there
-	block *= 0.8 + tone * 0.28;  // (round 12: "the same brightness": more each its own)
-	c = mix(c, block, rock_k);
-	c *= 1.0 + 0.14 * facing * rock_k;  // each block rounded by the light
-	float bevel = 1.0 - smoothstep(1.8, 6.0, joint);
-	c = mix(c, c * (facing > 0.0 ? 1.32 : 0.6), bevel * smoothstep(0.05, 0.5, abs(facing)) * rock_k);
-	float crack_on = smoothstep(0.25, 0.4, noise(level_pos.x * 0.06 + level_pos.y * 0.04 + bid.y * 3.1));
-	ink = max(ink, (1.0 - smoothstep(0.7, 1.5, joint)) * rock_k * mix(0.35, 1.0, crack_on) * step(facing, 0.35));
-	// round 11: a crisp highlight along each stone's edge on its sun side (round 9's read soft)
-	float edge_hi = (1.0 - smoothstep(1.5, 2.3, joint)) * smoothstep(0.2, 0.4, facing) * rock_k;
-	c = mix(c, min(c * 1.42 + vec3(0.04, 0.03, 0.0), vec3(1.0)), edge_hi * 0.7);
-	// pits and soft patches in the stone
-	c *= 1.0 - 0.08 * smoothstep(0.6, 0.75, noise2(level_pos * 0.09 + bid * 3.0)) * rock_k;
-	// soil: wavy strata, and stones (dark below, lit on top) here and there
-	float soil_k = (1.0 - to_rock) * smoothstep(14.0, 22.0, depth);
-	float sy = level_pos.y + sin(level_pos.x * 0.03) * 4.0 + noise(level_pos.x * 0.05) * 6.0;
-	float sf = fract(sy / 21.0);
-	c *= 1.0 - 0.12 * (1.0 - smoothstep(0.0, 0.12, sf)) * soil_k;
-	c *= 1.0 + (hash(floor(sy / 21.0)) - 0.5) * 0.12 * soil_k;
-	// round 19 (the judges: "a flat thin tiled strip: grass fringe over a pebble band, no lip, depth or
-	// shadow, no variation along it"): the main ground's face is an earth bank under the grass's lip: a deep
-	// shadow under the overhang, then warm red earth in big soft patches that change along the run (darker
-	// clods, a paler dry stretch, rain runnels down it), a sandstone ledge breaking out of it now and then,
-	// a few half-buried rocks lit on top with their own shadow under them, darker down to the screen's edge
-	float wide = step(200.0, width) * soil_k * step(560.0, level_pos.y);  // (the main ground band only: not a ledge's edge)
-	// (the polish pass, round 7: world 2's step down to home showed the bank's painted earth in a purple band under its
-	// grey beds) in world 2 only under the main ground's own top
-	wide *= mix(1.0, smoothstep(528.0, 568.0, level_pos.y - depth), moon);
-	vec2 lp = level_pos;
-	float patch_big = noise2(lp * vec2(0.009, 0.02) + 3.0);
-	float patch_mid = noise2(lp * vec2(0.035, 0.06) + 11.0);
-	// (round 22, the judges, j18: "the bottom ~12 % a dark purple soil band wasted": a lighter, warmer red earth in
-	// cel strata, each bed its own tone with an ink line under its lip, so the band reads as ground, not a void)
-	vec3 earth = mix(vec3(0.6, 0.33, 0.2), vec3(0.76, 0.45, 0.27), smoothstep(0.25, 0.75, patch_big));
-	earth = mix(earth, vec3(0.84, 0.6, 0.4), smoothstep(0.72, 0.9, noise(lp.x * 0.004 + 9.0)) * 0.6);  // a dry stretch
-	earth = mix(earth, vec3(0.46, 0.24, 0.17), smoothstep(0.6, 0.78, patch_mid) * 0.45);  // darker clods
-	float bed_w = lp.y + sin(lp.x * 0.021) * 3.0 + (noise(lp.x * 0.03 + 5.0) - 0.5) * 7.0;
-	float bed_f = fract(bed_w / 17.0);
-	float bed_n = floor(bed_w / 17.0);
-	earth *= 0.9 + 0.2 * hash(bed_n * 3.1 + 7.0);  // (each bed its own tone)
-	earth = mix(earth, min(earth * 1.22, vec3(1.0)), (1.0 - smoothstep(0.0, 0.16, bed_f)) * 0.8);  // (its lit top)
-	float bed_ink = (1.0 - smoothstep(0.9, 0.97, bed_f)) * smoothstep(0.84, 0.9, bed_f)
-			* smoothstep(0.35, 0.55, noise(lp.x * 0.025 + bed_n * 4.3)) * smoothstep(30.0, 38.0, depth);
-	float runnel = (1.0 - smoothstep(0.0, 0.08, abs(fract(lp.x / 23.0 + noise(lp.y * 0.05 + floor(lp.x / 23.0)) * 0.3) - 0.5)))
-			* step(0.55, hash(floor(lp.x / 23.0) * 1.7)) * smoothstep(30.0, 44.0, depth);
-	earth *= 1.0 - 0.14 * runnel;
-	// a sandstone ledge breaking out of the bank (a slow noise along the run picks where)
-	float out_on = smoothstep(0.66, 0.7, noise(lp.x * 0.006 + 21.0));
-	float out_top = 30.0 + 6.0 * noise(lp.x * 0.04);
-	float out_band = smoothstep(out_top - 0.8, out_top + 0.8, depth) * (1.0 - smoothstep(out_top + 15.0, out_top + 17.0, depth + (noise(lp.x * 0.09) - 0.5) * 6.0));
-	float outcrop = out_on * out_band;
-	vec3 sand_c = mix(vec3(0.82, 0.56, 0.42), vec3(0.62, 0.42, 0.4), smoothstep(out_top + 4.0, out_top + 15.0, depth));
-	sand_c = mix(sand_c, sand_c * 1.25, 1.0 - smoothstep(out_top + 0.5, out_top + 2.5, depth));  // its lit top
-	earth = mix(earth, sand_c, outcrop);
-	earth *= 1.0 - 0.35 * out_on * smoothstep(out_top + 15.0, out_top + 17.0, depth) * (1.0 - smoothstep(out_top + 17.0, out_top + 28.0, depth));  // its shadow
-	float wide_ink = out_on * (smoothstep(out_top - 1.2, out_top - 0.2, depth) - smoothstep(out_top + 0.2, out_top + 1.2, depth));
-	wide_ink = max(wide_ink, out_on * (smoothstep(out_top + 14.5, out_top + 15.5, depth) - smoothstep(out_top + 16.5, out_top + 17.5, depth)));
-	earth *= 1.0 - 0.1 * smoothstep(34.0, 80.0, depth);  // darker down the bank (round 20: less: the dark foreground passing in front is the dark now)
-	if (earth_k > 0.0) {
-		// (2026-11-13, the blind judge: "repeated stones and roots below read as tiles"): the picture is read in stretches
-		// of uneven length, each from its own place in it and some mirrored, melting into the next over a short run; and
-		// along some stretches its stones and roots are softened into the earth (a wide blur of it): fewer of them
-		float ev = clamp((depth + 12.0) / earth_size.y, 0.0, 0.99);  // (blind round 21: its dark top band is under the turf: its first roots and stones show in the strip the screen keeps)
-		float ex = (lp.x + 120.0 * sin(lp.x * 0.0021)) / 380.0;  // (stretches of uneven length)
-		float ei = floor(ex);
-		float ef = ex - ei;
-		float e_mix = smoothstep(0.82, 1.0, ef);
-		vec2 ea = vec2(((hash(ei * 3.7) < 0.5 ? -1.0 : 1.0) * lp.x + hash(ei * 5.3) * 2000.0) / earth_size.x, ev);
-		vec2 eb = vec2(((hash((ei + 1.0) * 3.7) < 0.5 ? -1.0 : 1.0) * lp.x + hash((ei + 1.0) * 5.3) * 2000.0) / earth_size.x, ev);
-		vec3 painted = mix(texture(earth_tex, ea).rgb, texture(earth_tex, eb).rgb, e_mix);
-		vec2 ew = vec2(14.0 / earth_size.x, 0.0);
-		vec3 soft = (texture(earth_tex, ea - ew).rgb + texture(earth_tex, ea + ew).rgb + texture(earth_tex, ea - ew * 2.0).rgb
-				+ texture(earth_tex, ea + ew * 2.0).rgb + texture(earth_tex, ea + vec2(0.0, 0.06)).rgb) / 5.0;
-		painted = mix(painted, soft, 0.75 * smoothstep(0.35, 0.65, noise(lp.x * 0.004 + 21.0)));
-		painted *= earth_tint;
-		// (a little less red; blind round 14: "the saturated red-brown earth cross-section is the heaviest band and
-		// pulls the eye down": quieter still, and falling into a cool shade with its depth, under the play's value)
-		painted = mix(vec3(dot(painted, vec3(0.3, 0.59, 0.11))), painted, 0.55);
-		painted *= mix(vec3(1.0), vec3(0.86, 0.82, 0.92), smoothstep(8.0, 100.0, depth));
-		// (blind round 15: "the dark, saturated earth strip is a third exposure": the lane's dusty air on it too, a
-		// value up: one exposure from the plain down to the bank)
-		// (blind round 21, "a dead dark soil strip": a value up; blind round 22, "brown soil … a brighter palette than the
-		// muted painting behind": toward the dusk's mauve, the plain's rocks' colour, it was (0.8, 0.6, 0.54) by 0.3)
-		painted = mix(painted, vec3(0.6, 0.46, 0.54), 0.42);
-		earth = mix(earth, painted, earth_k);
-		wide_ink *= 1.0 - earth_k;
-		bed_ink *= 1.0 - earth_k;
-	}
-	c = mix(c, earth, wide * mix(0.92, 1.0, earth_k));
-	ink = max(ink, wide_ink * wide * 0.8);
-	ink = max(ink, bed_ink * wide * (1.0 - outcrop) * 0.55);
-	// stones: in the bank fewer and bigger, half buried, lit on top, a soft shadow under each (no ringed pebbles)
-	vec2 sc = floor(level_pos / mix(26.0, 44.0, wide));
-	float has_stone = step(mix(0.86, 0.84, wide), hash(sc.x * 13.1 + sc.y * 71.7)) * soil_k * (1.0 - outcrop) * (1.0 - earth_k * wide);
-	vec2 sp = (fract(level_pos / mix(26.0, 44.0, wide)) - 0.5 - (vec2(hash(sc.x + sc.y * 3.3), hash(sc.y + sc.x * 5.1)) - 0.5) * 0.4) * vec2(1.0, 1.6);
-	float stone_r = mix(0.2, 0.3, wide) * (0.75 + 0.5 * hash(sc.x * 2.1 + sc.y * 9.3));
-	float stone = (1.0 - smoothstep(stone_r - 0.03, stone_r, length(sp))) * has_stone;
-	vec3 stone_c = mix(vec3(0.4, 0.3, 0.3), vec3(0.8, 0.64, 0.52), smoothstep(0.02, -0.08, sp.y + sp.x * 0.3));
-	c *= 1.0 - 0.35 * wide * has_stone * (1.0 - smoothstep(0.0, stone_r * 0.9, length(sp - vec2(0.06, stone_r * 0.7)))) * (1.0 - stone);
-	c = mix(c, stone_c, stone);
-	ink = max(ink, (smoothstep(stone_r - 0.03, stone_r, length(sp)) - smoothstep(stone_r, stone_r + 0.04, length(sp))) * has_stone * mix(1.0, 0.55, wide));
+	// (2026-12-01, speed: this shader took a quarter of a frame's time) what a pixel does not show is not worked out: a
+	// pillar or a low step is painted whole by its own block further down (`own`: none of a wall's paint before it), the
+	// rock's blocks are only where a wide wall is rock, the painted earth only in the main ground's bank, the moss only
+	// on a narrow wall; each skipped part weighed nothing in the pixel's colour: the picture is the same
+	vec4 below4 = floor(texelFetch(depth_tex, min(cell + ivec2(0, 1), textureSize(depth_tex, 0) - 1), 0) * 255.0 + 0.5);
+	float floating = max(ledge, step(127.5, below4.a));
+	bool own = narrow * (1.0 - floating) > 0.5;  // a pillar, or a step one cell high: its own paint (below)
 	// round 9: moss creeping down from under the grass in ragged tongues (the grass sat on the rock
 	// "like cake icing"), and on the sunny top of a block here and there
 	float lip = 18.0 + noise(level_pos.x * 0.09) * 8.0;  // (round 6: deeper, the grass overhangs)
-	float tongue = lip + 2.0 + 24.0 * pow(noise(level_pos.x * 0.05 + 7.0), 2.0) + 6.0 * noise(level_pos.x * 0.31)
-			+ 44.0 * pow(noise(level_pos.x * 0.11 + 3.0), 6.0);
-	float moss = (1.0 - smoothstep(tongue - 1.0, tongue + 1.0, depth)) * step(lip - 2.0, depth) * narrow;
-	vec3 moss_c = mix(vec3(0.24, 0.36, 0.13), vec3(0.42, 0.56, 0.18), step(0.55, noise2(level_pos * vec2(0.08, 0.12))));
-	c = mix(c, moss_c, moss * 0.9);
-	ink = max(ink, (smoothstep(tongue - 1.0, tongue + 0.6, depth) - smoothstep(tongue + 0.6, tongue + 2.2, depth))
-			* step(lip + 4.0, tongue) * 0.6 * narrow);
-	// deeper: a little darker and cooler
-	c *= mix(vec3(1.0), deep_tint, smoothstep(40.0, 260.0, depth) * mix(0.6, 0.25, wide));
-	// cel light from the low sun on the left: the lit band, the mid tone, the shade band; (round 9)
-	// in rock each block takes the light of its centre, so the bands' edges run along its joints
+	float tongue = lip + 2.0;  // (a narrow wall's alone: its moss, a pillar's cap)
+	if (narrow > 0.5) {
+		tongue = lip + 2.0 + 24.0 * pow(noise(level_pos.x * 0.05 + 7.0), 2.0) + 6.0 * noise(level_pos.x * 0.31)
+				+ 44.0 * pow(noise(level_pos.x * 0.11 + 3.0), 6.0);
+	}
 	// round 30 (world 2): a wide island's flanks under the lake (row 12, y 384) break into rock, chunky bulges and notches
 	// deeper on down (see the crag below). The polish pass, round 16: the steps down to home, the last island's face over
 	// the step and the step's over the home ground, were eroded as deep as a crag in the lake, down to the lower top: a
@@ -283,36 +132,225 @@ void fragment() {
 		crag_el = (0.1 + 0.6 * noise(level_pos.y * 0.013 + wx * 0.031) + 0.3 * noise(level_pos.y * 0.06 + wx * 0.05 + 9.0)) * 64.0 * grow;
 		crag_er = (0.1 + 0.6 * noise(level_pos.y * 0.015 + wx * 0.027 + 40.0) + 0.3 * noise(level_pos.y * 0.07 + wx * 0.05 + 3.0)) * 64.0 * grow;
 	}
-	float fl = mix(from_left, max(from_left + to_c.x, 0.0), rock_k);
-	float fr = mix(from_right, max(from_right - to_c.x, 0.0), rock_k);
-	if (crag_on && crag_wet < 1.0) {  // (a block's light from its centre: the band's inner edge a ruled joint)
-		float wob = (noise(level_pos.y * 0.05 + 17.0) - 0.5) * 14.0 + (noise(level_pos.y * 0.17 + 5.0) - 0.5) * 12.0;
-		fl = mix(from_left - crag_el + wob, fl, crag_wet);
-		fr = mix(from_right - crag_er + wob, fr, crag_wet);
-	}
-	float lit = 1.0 - smoothstep(0.0, min(46.0, width * 0.36), fl);
-	// (round 12, "the shading ignores the low sun on the left": a pillar's far face clearly in shade)
-	float away = 1.0 - smoothstep(0.0, min(56.0, width * 0.5), fr);
-	float below_top = smoothstep(4.0, 30.0, depth);
-	float waver = (noise(level_pos.y * 0.035 + float(cell.x)) - 0.5) * 0.3 * (1.0 - rock_k);  // (round 8: band edges follow the rock)
-	float band_lit = smoothstep(0.45, 0.52, lit + waver) * below_top;
-	float band_shade = smoothstep(0.45, 0.52, away - waver) * below_top;
-	c *= mix(vec3(1.0), sun_tint, band_lit);
-	c *= mix(vec3(1.0), shade_tint * mix(0.8, 0.7, narrow), band_shade);
-	c *= 1.0 + narrow * 0.14 * (0.5 - clamp(from_left / max(width, 1.0), 0.0, 1.0)) * below_top;  // a round column
-	// under the grass lip: a crisp band of shadow, then a long soft occlusion (round 9); the foot of a
-	// wall darker; a ledge's underside
-	c *= 1.0 - 0.55 * (1.0 - smoothstep(lip - 1.0, lip + 1.0, depth));
-	c *= 1.0 - mix(mix(0.3, 0.5, wide), 0.42, narrow) * exp(-max(depth - lip, 0.0) / mix(mix(16.0, 12.0, wide), 24.0, narrow)) * step(lip, depth);  // (round 12: the cap's occlusion on a pillar; round 19: deeper under the ground's lip)
-	if (width < 200.0) {  // a dark contact where a wall meets the ground (round 9: a soft gradient)
-		c *= 1.0 - 0.4 * (1.0 - smoothstep(0.0, 48.0, to_foot - 6.0)) * smoothstep(30.0, 40.0, depth);
-	}
 	float to_bottom = 32.0 - mod(level_pos.y, 32.0);
-	c *= 1.0 - 0.38 * (1.0 - smoothstep(9.0, 11.0, to_bottom)) * ledge;
+	float to_rock = 0.0;
+	vec3 c = vec3(0.0);
+	float ink = 0.0;
+	float rock_k = 0.0;
+	float soil_k = 0.0;
+	float wide = 0.0;
+	vec2 to_c = vec2(0.0);  // units from this point to its block's centre
+	if (!own) {
+		to_rock = smoothstep(-1.0, 1.0, depth - 92.0 - (noise(level_pos.x * 0.013) - 0.5) * 44.0);
+		// round 9: rock in boulder blocks (it read as "a chest of drawers": straight beds, ruled light
+		// bands): blocks of uneven size staggered in wavy beds (a Voronoi of jittered points), each its
+		// own stone colour, rounded by the light (lit upper left, shaded lower right), a lit bevel on
+		// its sun side, a dark one and an ink crack on the other; the wall's light bands follow the
+		// blocks, not a ruler
+		if (narrow > 0.5) {
+			to_rock = max(to_rock, smoothstep(-1.0, 1.0, depth - 26.0 - (noise(level_pos.x * 0.05) - 0.5) * 10.0));
+		}
+		c = mix(soil_colour, rock_colour, to_rock);
+		rock_k = to_rock * smoothstep(20.0, 30.0, depth);
+		// (a narrow wall is a carved sandstone pillar: round 20, below; no blocks)
+		rock_k *= 1.0 - narrow;
+		if (rock_k > 0.0) {
+			vec2 bsize = vec2(70.0, 30.0);  // (blocks longer than tall, their centres kept near the middle
+			// of their bed: the joints between beds run across in wavy strata, the joints in a bed lean)
+			vec2 rq = level_pos + vec2((noise(level_pos.y * 0.021) - 0.5) * 30.0, (noise(level_pos.x * 0.011) - 0.5) * 26.0);
+			// round 12 ("evenly sized cobbles"): stretched here and squeezed there along each bed (a smooth
+			// warp: stones from about half to one and a half times the size, no seams)
+			rq.x += 22.0 * sin(level_pos.x * 0.019 + noise(rq.y * 0.025) * 5.0);
+			vec2 rp = rq / bsize;
+			vec2 ri = floor(rp);
+			vec2 rf = fract(rp);
+			float f1 = 1e5;
+			float f2 = 1e5;
+			vec2 bid = vec2(0.0);
+			for (int j = -1; j <= 1; j++) {
+				for (int i = -1; i <= 1; i++) {
+					vec2 g = vec2(float(i), float(j));
+					vec2 id = ri + g;
+					vec2 o = vec2(hash(id.x * 1.71 + id.y * 31.3) * 0.9 + 0.05, hash(id.x * 7.13 + id.y * 13.9 + 5.0) * 0.36 + 0.32);
+					vec2 r = (g + o - rf) * bsize;
+					float d = dot(r, r);
+					if (d < f1) {
+						f2 = f1;
+						f1 = d;
+						to_c = r;
+						bid = id;
+					} else if (d < f2) {
+						f2 = d;
+					}
+				}
+			}
+			float joint = (sqrt(f2) - sqrt(f1)) * 0.5;  // units to the block's edge (about)
+			vec2 sun_dir = vec2(-0.6, -0.8);  // towards the sun: upper left
+			float facing = clamp(dot(-to_c, sun_dir) / 24.0, -1.0, 1.0);  // which side of its block
+			float tone = hash(bid.x * 3.7 + bid.y * 17.1);
+			float bed_tone = hash(bid.y * 5.3 + 1.0);
+			vec3 block = rock_colour;
+			block = mix(block, vec3(0.66, 0.34, 0.23), step(0.62, bed_tone) * 0.7);  // redder beds
+			block = mix(block, vec3(0.84, 0.62, 0.40), step(bed_tone, 0.22) * 0.35);  // paler ones
+			block = mix(block, vec3(0.6, 0.5, 0.5), step(0.86, tone) * 0.5);  // a grey stone here and there
+			block *= 0.8 + tone * 0.28;  // (round 12: "the same brightness": more each its own)
+			c = mix(c, block, rock_k);
+			c *= 1.0 + 0.14 * facing * rock_k;  // each block rounded by the light
+			float bevel = 1.0 - smoothstep(1.8, 6.0, joint);
+			c = mix(c, c * (facing > 0.0 ? 1.32 : 0.6), bevel * smoothstep(0.05, 0.5, abs(facing)) * rock_k);
+			float crack_on = smoothstep(0.25, 0.4, noise(level_pos.x * 0.06 + level_pos.y * 0.04 + bid.y * 3.1));
+			ink = max(ink, (1.0 - smoothstep(0.7, 1.5, joint)) * rock_k * mix(0.35, 1.0, crack_on) * step(facing, 0.35));
+			// round 11: a crisp highlight along each stone's edge on its sun side (round 9's read soft)
+			float edge_hi = (1.0 - smoothstep(1.5, 2.3, joint)) * smoothstep(0.2, 0.4, facing) * rock_k;
+			c = mix(c, min(c * 1.42 + vec3(0.04, 0.03, 0.0), vec3(1.0)), edge_hi * 0.7);
+			// pits and soft patches in the stone
+			c *= 1.0 - 0.08 * smoothstep(0.6, 0.75, noise2(level_pos * 0.09 + bid * 3.0)) * rock_k;
+		}
+		// soil: wavy strata, and stones (dark below, lit on top) here and there
+		soil_k = (1.0 - to_rock) * smoothstep(14.0, 22.0, depth);
+		float sy = level_pos.y + sin(level_pos.x * 0.03) * 4.0 + noise(level_pos.x * 0.05) * 6.0;
+		float sf = fract(sy / 21.0);
+		c *= 1.0 - 0.12 * (1.0 - smoothstep(0.0, 0.12, sf)) * soil_k;
+		c *= 1.0 + (hash(floor(sy / 21.0)) - 0.5) * 0.12 * soil_k;
+		// round 19 (the judges: "a flat thin tiled strip: grass fringe over a pebble band, no lip, depth or
+		// shadow, no variation along it"): the main ground's face is an earth bank under the grass's lip: a deep
+		// shadow under the overhang, then warm red earth in big soft patches that change along the run (darker
+		// clods, a paler dry stretch, rain runnels down it), a sandstone ledge breaking out of it now and then,
+		// a few half-buried rocks lit on top with their own shadow under them, darker down to the screen's edge
+		wide = step(200.0, width) * soil_k * step(560.0, level_pos.y);  // (the main ground band only: not a ledge's edge)
+		// (the polish pass, round 7: world 2's step down to home showed the bank's painted earth in a purple band under its
+		// grey beds) in world 2 only under the main ground's own top
+		wide *= mix(1.0, smoothstep(528.0, 568.0, level_pos.y - depth), moon);
+		vec2 lp = level_pos;
+		vec3 earth = vec3(0.0);
+		float wide_ink = 0.0;
+		float bed_ink = 0.0;
+		float outcrop = 0.0;
+		if (soil_k > 0.0) {
+			// a sandstone ledge breaking out of the bank (a slow noise along the run picks where)
+			float out_on = smoothstep(0.66, 0.7, noise(lp.x * 0.006 + 21.0));
+			float out_top = 30.0 + 6.0 * noise(lp.x * 0.04);
+			float out_band = smoothstep(out_top - 0.8, out_top + 0.8, depth) * (1.0 - smoothstep(out_top + 15.0, out_top + 17.0, depth + (noise(lp.x * 0.09) - 0.5) * 6.0));
+			outcrop = out_on * out_band;
+			if (wide > 0.0) {
+				if (earth_k < 1.0) {
+					float patch_big = noise2(lp * vec2(0.009, 0.02) + 3.0);
+					float patch_mid = noise2(lp * vec2(0.035, 0.06) + 11.0);
+					// (round 22, the judges, j18: "the bottom ~12 % a dark purple soil band wasted": a lighter, warmer red earth in
+					// cel strata, each bed its own tone with an ink line under its lip, so the band reads as ground, not a void)
+					earth = mix(vec3(0.6, 0.33, 0.2), vec3(0.76, 0.45, 0.27), smoothstep(0.25, 0.75, patch_big));
+					earth = mix(earth, vec3(0.84, 0.6, 0.4), smoothstep(0.72, 0.9, noise(lp.x * 0.004 + 9.0)) * 0.6);  // a dry stretch
+					earth = mix(earth, vec3(0.46, 0.24, 0.17), smoothstep(0.6, 0.78, patch_mid) * 0.45);  // darker clods
+					float bed_w = lp.y + sin(lp.x * 0.021) * 3.0 + (noise(lp.x * 0.03 + 5.0) - 0.5) * 7.0;
+					float bed_f = fract(bed_w / 17.0);
+					float bed_n = floor(bed_w / 17.0);
+					earth *= 0.9 + 0.2 * hash(bed_n * 3.1 + 7.0);  // (each bed its own tone)
+					earth = mix(earth, min(earth * 1.22, vec3(1.0)), (1.0 - smoothstep(0.0, 0.16, bed_f)) * 0.8);  // (its lit top)
+					bed_ink = (1.0 - smoothstep(0.9, 0.97, bed_f)) * smoothstep(0.84, 0.9, bed_f)
+							* smoothstep(0.35, 0.55, noise(lp.x * 0.025 + bed_n * 4.3)) * smoothstep(30.0, 38.0, depth);
+					float runnel = (1.0 - smoothstep(0.0, 0.08, abs(fract(lp.x / 23.0 + noise(lp.y * 0.05 + floor(lp.x / 23.0)) * 0.3) - 0.5)))
+							* step(0.55, hash(floor(lp.x / 23.0) * 1.7)) * smoothstep(30.0, 44.0, depth);
+					earth *= 1.0 - 0.14 * runnel;
+					vec3 sand_c = mix(vec3(0.82, 0.56, 0.42), vec3(0.62, 0.42, 0.4), smoothstep(out_top + 4.0, out_top + 15.0, depth));
+					sand_c = mix(sand_c, sand_c * 1.25, 1.0 - smoothstep(out_top + 0.5, out_top + 2.5, depth));  // its lit top
+					earth = mix(earth, sand_c, outcrop);
+					earth *= 1.0 - 0.35 * out_on * smoothstep(out_top + 15.0, out_top + 17.0, depth) * (1.0 - smoothstep(out_top + 17.0, out_top + 28.0, depth));  // its shadow
+					wide_ink = out_on * (smoothstep(out_top - 1.2, out_top - 0.2, depth) - smoothstep(out_top + 0.2, out_top + 1.2, depth));
+					wide_ink = max(wide_ink, out_on * (smoothstep(out_top + 14.5, out_top + 15.5, depth) - smoothstep(out_top + 16.5, out_top + 17.5, depth)));
+					earth *= 1.0 - 0.1 * smoothstep(34.0, 80.0, depth);  // darker down the bank (round 20: less: the dark foreground passing in front is the dark now)
+				}
+				if (earth_k > 0.0) {
+					// (2026-11-13, the blind judge: "repeated stones and roots below read as tiles"): the picture is read in stretches
+					// of uneven length, each from its own place in it and some mirrored, melting into the next over a short run; and
+					// along some stretches its stones and roots are softened into the earth (a wide blur of it): fewer of them
+					float ev = clamp((depth + 12.0) / earth_size.y, 0.0, 0.99);  // (blind round 21: its dark top band is under the turf: its first roots and stones show in the strip the screen keeps)
+					float ex = (lp.x + 120.0 * sin(lp.x * 0.0021)) / 380.0;  // (stretches of uneven length)
+					float ei = floor(ex);
+					float ef = ex - ei;
+					float e_mix = smoothstep(0.82, 1.0, ef);
+					vec2 ea = vec2(((hash(ei * 3.7) < 0.5 ? -1.0 : 1.0) * lp.x + hash(ei * 5.3) * 2000.0) / earth_size.x, ev);
+					vec3 painted = textureLod(earth_tex, ea, 0.0).rgb;  // (textureLod: read inside a branch; the picture has one level)
+					if (e_mix > 0.0) {
+						vec2 eb = vec2(((hash((ei + 1.0) * 3.7) < 0.5 ? -1.0 : 1.0) * lp.x + hash((ei + 1.0) * 5.3) * 2000.0) / earth_size.x, ev);
+						painted = mix(painted, textureLod(earth_tex, eb, 0.0).rgb, e_mix);
+					}
+					float soft_k = 0.75 * smoothstep(0.35, 0.65, noise(lp.x * 0.004 + 21.0));
+					if (soft_k > 0.0) {
+						vec2 ew = vec2(14.0 / earth_size.x, 0.0);
+						vec3 soft = (textureLod(earth_tex, ea - ew, 0.0).rgb + textureLod(earth_tex, ea + ew, 0.0).rgb + textureLod(earth_tex, ea - ew * 2.0, 0.0).rgb
+								+ textureLod(earth_tex, ea + ew * 2.0, 0.0).rgb + textureLod(earth_tex, ea + vec2(0.0, 0.06), 0.0).rgb) / 5.0;
+						painted = mix(painted, soft, soft_k);
+					}
+					painted *= earth_tint;
+					// (a little less red; blind round 14: "the saturated red-brown earth cross-section is the heaviest band and
+					// pulls the eye down": quieter still, and falling into a cool shade with its depth, under the play's value)
+					painted = mix(vec3(dot(painted, vec3(0.3, 0.59, 0.11))), painted, 0.55);
+					painted *= mix(vec3(1.0), vec3(0.86, 0.82, 0.92), smoothstep(8.0, 100.0, depth));
+					// (blind round 15: "the dark, saturated earth strip is a third exposure": the lane's dusty air on it too, a
+					// value up: one exposure from the plain down to the bank)
+					// (blind round 21, "a dead dark soil strip": a value up; blind round 22, "brown soil … a brighter palette than the
+					// muted painting behind": toward the dusk's mauve, the plain's rocks' colour, it was (0.8, 0.6, 0.54) by 0.3)
+					painted = mix(painted, vec3(0.6, 0.46, 0.54), 0.42);
+					earth = mix(earth, painted, earth_k);
+					wide_ink *= 1.0 - earth_k;
+					bed_ink *= 1.0 - earth_k;
+				}
+			}
+		}
+		c = mix(c, earth, wide * mix(0.92, 1.0, earth_k));
+		ink = max(ink, wide_ink * wide * 0.8);
+		ink = max(ink, bed_ink * wide * (1.0 - outcrop) * 0.55);
+		// stones: in the bank fewer and bigger, half buried, lit on top, a soft shadow under each (no ringed pebbles)
+		vec2 sc = floor(level_pos / mix(26.0, 44.0, wide));
+		float has_stone = step(mix(0.86, 0.84, wide), hash(sc.x * 13.1 + sc.y * 71.7)) * soil_k * (1.0 - outcrop) * (1.0 - earth_k * wide);
+		if (has_stone > 0.0) {
+			vec2 sp = (fract(level_pos / mix(26.0, 44.0, wide)) - 0.5 - (vec2(hash(sc.x + sc.y * 3.3), hash(sc.y + sc.x * 5.1)) - 0.5) * 0.4) * vec2(1.0, 1.6);
+			float stone_r = mix(0.2, 0.3, wide) * (0.75 + 0.5 * hash(sc.x * 2.1 + sc.y * 9.3));
+			float stone = (1.0 - smoothstep(stone_r - 0.03, stone_r, length(sp))) * has_stone;
+			vec3 stone_c = mix(vec3(0.4, 0.3, 0.3), vec3(0.8, 0.64, 0.52), smoothstep(0.02, -0.08, sp.y + sp.x * 0.3));
+			c *= 1.0 - 0.35 * wide * has_stone * (1.0 - smoothstep(0.0, stone_r * 0.9, length(sp - vec2(0.06, stone_r * 0.7)))) * (1.0 - stone);
+			c = mix(c, stone_c, stone);
+			ink = max(ink, (smoothstep(stone_r - 0.03, stone_r, length(sp)) - smoothstep(stone_r, stone_r + 0.04, length(sp))) * has_stone * mix(1.0, 0.55, wide));
+		}
+		if (narrow > 0.5) {  // (round 9: moss creeping down from under the grass in ragged tongues)
+			float moss = (1.0 - smoothstep(tongue - 1.0, tongue + 1.0, depth)) * step(lip - 2.0, depth) * narrow;
+			vec3 moss_c = mix(vec3(0.24, 0.36, 0.13), vec3(0.42, 0.56, 0.18), step(0.55, noise2(level_pos * vec2(0.08, 0.12))));
+			c = mix(c, moss_c, moss * 0.9);
+			ink = max(ink, (smoothstep(tongue - 1.0, tongue + 0.6, depth) - smoothstep(tongue + 0.6, tongue + 2.2, depth))
+					* step(lip + 4.0, tongue) * 0.6 * narrow);
+		}
+		// deeper: a little darker and cooler
+		c *= mix(vec3(1.0), deep_tint, smoothstep(40.0, 260.0, depth) * mix(0.6, 0.25, wide));
+		// cel light from the low sun on the left: the lit band, the mid tone, the shade band; (round 9)
+		// in rock each block takes the light of its centre, so the bands' edges run along its joints
+		float fl = mix(from_left, max(from_left + to_c.x, 0.0), rock_k);
+		float fr = mix(from_right, max(from_right - to_c.x, 0.0), rock_k);
+		if (crag_on && crag_wet < 1.0) {  // (a block's light from its centre: the band's inner edge a ruled joint)
+			float wob = (noise(level_pos.y * 0.05 + 17.0) - 0.5) * 14.0 + (noise(level_pos.y * 0.17 + 5.0) - 0.5) * 12.0;
+			fl = mix(from_left - crag_el + wob, fl, crag_wet);
+			fr = mix(from_right - crag_er + wob, fr, crag_wet);
+		}
+		float lit = 1.0 - smoothstep(0.0, min(46.0, width * 0.36), fl);
+		// (round 12, "the shading ignores the low sun on the left": a pillar's far face clearly in shade)
+		float away = 1.0 - smoothstep(0.0, min(56.0, width * 0.5), fr);
+		float below_top = smoothstep(4.0, 30.0, depth);
+		float waver = (noise(level_pos.y * 0.035 + float(cell.x)) - 0.5) * 0.3 * (1.0 - rock_k);  // (round 8: band edges follow the rock)
+		float band_lit = smoothstep(0.45, 0.52, lit + waver) * below_top;
+		float band_shade = smoothstep(0.45, 0.52, away - waver) * below_top;
+		c *= mix(vec3(1.0), sun_tint, band_lit);
+		c *= mix(vec3(1.0), shade_tint * mix(0.8, 0.7, narrow), band_shade);
+		c *= 1.0 + narrow * 0.14 * (0.5 - clamp(from_left / max(width, 1.0), 0.0, 1.0)) * below_top;  // a round column
+		// under the grass lip: a crisp band of shadow, then a long soft occlusion (round 9); the foot of a
+		// wall darker; a ledge's underside
+		c *= 1.0 - 0.55 * (1.0 - smoothstep(lip - 1.0, lip + 1.0, depth));
+		c *= 1.0 - mix(mix(0.3, 0.5, wide), 0.42, narrow) * exp(-max(depth - lip, 0.0) / mix(mix(16.0, 12.0, wide), 24.0, narrow)) * step(lip, depth);  // (round 12: the cap's occlusion on a pillar; round 19: deeper under the ground's lip)
+		if (width < 200.0) {  // a dark contact where a wall meets the ground (round 9: a soft gradient)
+			c *= 1.0 - 0.4 * (1.0 - smoothstep(0.0, 48.0, to_foot - 6.0)) * smoothstep(30.0, 40.0, depth);
+		}
+		c *= 1.0 - 0.38 * (1.0 - smoothstep(9.0, 11.0, to_bottom)) * ledge;
+	}
 	float taper = 0.0;
 	// (round 5: the row over a ledge, at the island's ends, tapers with it: no square upper end)
-	vec4 below4 = floor(texelFetch(depth_tex, min(cell + ivec2(0, 1), textureSize(depth_tex, 0) - 1), 0) * 255.0 + 0.5);
-	float floating = max(ledge, step(127.5, below4.a));
 	if (floating > 0.5) {
 		// round 19: a floating ledge's own row is the sandstone of the rock under it (kie.ai masses), in
 		// the shade of its grass mat (it was a red soil slab between the grass and the rock)
@@ -330,11 +368,15 @@ void fragment() {
 	}
 	// round 20: a pillar's blocks (one seed per pillar: its left side); joints slant a little
 	float pillar_id = floor((level_pos.x - from_left) / 32.0 + 0.5);
-	float pillar_u = clamp(from_left / max(width, 1.0), 0.0, 1.0);
-	float pillar_bc = (depth - 34.0) / (74.0 + 34.0 * hash(pillar_id * 1.31)) + 0.16 * sin(depth * 0.019 + pillar_id)
-			+ (pillar_u - 0.5) * 0.3 * (hash(pillar_id * 2.13) > 0.5 ? 1.0 : -1.0)
-			+ (noise(level_pos.x * 0.07 + pillar_id) - 0.5) * 0.08;  // (a joint wanders: never a ruled line)
-	float pillar_bk = floor(pillar_bc);
+	float pillar_bc = 0.0;
+	float pillar_bk = 0.0;
+	if (own) {
+		float pillar_u = clamp(from_left / max(width, 1.0), 0.0, 1.0);
+		pillar_bc = (depth - 34.0) / (74.0 + 34.0 * hash(pillar_id * 1.31)) + 0.16 * sin(depth * 0.019 + pillar_id)
+				+ (pillar_u - 0.5) * 0.3 * (hash(pillar_id * 2.13) > 0.5 ? 1.0 : -1.0)
+				+ (noise(level_pos.x * 0.07 + pillar_id) - 0.5) * 0.08;  // (a joint wanders: never a ruled line)
+		pillar_bk = floor(pillar_bc);
+	}
 	// New: a wall's open sides are eroded (bulges and notches along its height, more towards its
 	// foot, none under the grass lip): no ruler-straight sides; the new edge gets a dark rim
 	float erode = 0.0;
@@ -601,9 +643,12 @@ void fragment() {
 	ink = max(ink, edge_line);  // (round 22: the pillar inked as fully as the characters)
 	c = mix(c, outline_colour, ink * 0.92);
 	// round 5: a ledge's underside in a wavy line (it was flat as a box), inked
-	float bump = 4.0 + 8.0 * noise(level_pos.x * 0.045 + float(cell.y) * 3.1);
-	float under_cut = ledge * (1.0 - smoothstep(bump - 0.7, bump + 0.7, to_bottom));
-	c = mix(c, outline_colour, ledge * (1.0 - smoothstep(bump + 1.5, bump + 3.0, to_bottom)) * 0.9);
+	float under_cut = 0.0;
+	if (ledge > 0.5) {
+		float bump = 4.0 + 8.0 * noise(level_pos.x * 0.045 + float(cell.y) * 3.1);
+		under_cut = 1.0 - smoothstep(bump - 0.7, bump + 0.7, to_bottom);
+		c = mix(c, outline_colour, (1.0 - smoothstep(bump + 1.5, bump + 3.0, to_bottom)) * 0.9);
+	}
 	if (home_reach > 0.0) {
 		float d = (level_pos.x - home_fire) / home_reach;
 		c *= mix(vec3(1.0), mix(home_dusk, home_warm, exp(-d * d * 2.2)), smoothstep(home_from - 512.0, home_from, level_pos.x));
