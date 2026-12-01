@@ -36,6 +36,8 @@ var _time := 0.0
 var _trail_clock := 0.0
 var _bed_clock := 0.0
 var _dots: Node2D  # the bubbles, over the tint
+var _stamps := Stamps.new()
+static var _dot: Stamps.Shape
 var _light: Sprite2D  # the water lit round him (in the lake's inside, behind him)
 
 
@@ -166,7 +168,30 @@ func _burst(at: Vector2, n: int, spread: float) -> void:
 
 func _add_bubble(at: Vector2, r: float) -> void:
 	if _bubbles.size() < 60:
-		_bubbles.append([at, _time, randf_range(1.2, 2.6), r, randf() * TAU])
+		_bubbles.append([at, _time, randf_range(1.2, 2.6), r, randf() * TAU, bubble_ring(r)])
+
+
+## A bubble's ring, `r` in radius, as a shape to stamp: made once, as the bubble is (its line is 0.9 wide whatever its
+## radius: not one ring scaled).
+static func bubble_ring(r: float) -> Stamps.Shape:
+	var ring := PackedVector2Array()
+	for i in 9:
+		ring.append(Vector2.from_angle(i * TAU / 9.0) * r)
+	var tris := Tris.new()
+	tris.loop(ring, Color.WHITE, 0.9)
+	return Stamps.of(tris)
+
+
+## A bubble's dot of light for a radius of 1 (scaled by the bubble's).
+static func bubble_dot() -> Stamps.Shape:
+	if _dot == null:
+		var dot := PackedVector2Array()
+		for i in 9:
+			dot.append(Vector2(-0.35, -0.35) + Vector2.from_angle(i * TAU / 9.0) * 0.3)
+		var tris := Tris.new()
+		tris.poly(dot, Color.WHITE)
+		_dot = Stamps.of(tris)
+	return _dot
 
 
 func _bubble_at(b: Array, age: float) -> Vector2:
@@ -174,21 +199,15 @@ func _bubble_at(b: Array, age: float) -> Vector2:
 
 
 ## Each bubble a thin smoothed ring with a dot of light, all in one triangle array: one draw call (an arc and a circle
-## each were two, up to 120 a frame: perf.tscn --draws, 2026-11-24).
+## each were two, up to 120 a frame: perf.tscn --draws, 2026-11-24). Its ring and its dot are shapes made once and
+## stamped where it is now (they were built point by point every frame: 0.24 ms of script, --redraws, 2026-12-01).
 func _draw_bubbles() -> void:
-	var tris := Tris.new()
+	var dot := bubble_dot()
 	for b: Array in _bubbles:
 		var age := _time - float(b[1])
 		var pos := _bubble_at(b, age)
 		var k := clampf(1.0 - age / float(b[2]), 0.0, 1.0)
 		var r: float = b[3]
-		var ring := PackedVector2Array()
-		var dot := PackedVector2Array()
-		var light := pos + Vector2(-r * 0.35, -r * 0.35)
-		for i in 9:
-			var u := Vector2.from_angle(i * TAU / 9.0)
-			ring.append(pos + u * r)
-			dot.append(light + u * r * 0.3)
-		tris.loop(ring, Color(0.82, 0.93, 1.0, 0.75 * k), 0.9)
-		tris.poly(dot, Color(1, 1, 1, 0.8 * k))
-	tris.flush(_dots.get_canvas_item())
+		_stamps.put(b[5], Transform2D(0.0, pos), Color(0.82, 0.93, 1.0, 0.75 * k))
+		_stamps.put(dot, Transform2D(0.0, Vector2(r, r), 0.0, pos), Color(1, 1, 1, 0.8 * k))
+	_stamps.flush(_dots.get_canvas_item())

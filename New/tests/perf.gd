@@ -20,7 +20,7 @@ extends Node
 ## Godot --path . --fixed-fps 60 --resolution 200x200 --always-on-top res://tests/perf.tscn -- \
 ##     [--device=iphone15_2556x1179 | --size=2556x1179] [--seconds=40] [--pause-at=20] [--ads=on]
 ##     [--jump-mb=4] [--hide=soil,tufts] [--textures=12] [--load-profile=12] [--out=build/perf/perf.json] [--world=2]
-##     [--draws=20] [--shot=frame.png]
+##     [--draws=20] [--shot=frame.png] [--redraws=14] [--plain]
 ## --device takes a size and notches from tests/capture.gd (default iphone15_2556x1179); --seconds
 ## plays that much of the run (default: the whole level, about 2 minutes); --pause-at pauses the
 ## run that many seconds in (default 20); --ads=on keeps room for the ad banner; --jump-mb lists every
