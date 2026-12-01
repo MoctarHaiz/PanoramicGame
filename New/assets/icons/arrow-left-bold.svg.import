@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bjbqvfmcu5r5o"
-path="res://.godot/imported/arrow-left-bold.svg-67fa52e4198c972607b99f17c05535ca.ctex"
+path.s3tc="res://.godot/imported/arrow-left-bold.svg-67fa52e4198c972607b99f17c05535ca.s3tc.ctex"
+path.etc2="res://.godot/imported/arrow-left-bold.svg-67fa52e4198c972607b99f17c05535ca.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/icons/arrow-left-bold.svg"
-dest_files=["res://.godot/imported/arrow-left-bold.svg-67fa52e4198c972607b99f17c05535ca.ctex"]
+dest_files=["res://.godot/imported/arrow-left-bold.svg-67fa52e4198c972607b99f17c05535ca.s3tc.ctex", "res://.godot/imported/arrow-left-bold.svg-67fa52e4198c972607b99f17c05535ca.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

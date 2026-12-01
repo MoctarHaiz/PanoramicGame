@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://e251y2l60avn"
-path="res://.godot/imported/heart-fill.svg-1443f7df0ea661beee51f333b76227e4.ctex"
+path.s3tc="res://.godot/imported/heart-fill.svg-1443f7df0ea661beee51f333b76227e4.s3tc.ctex"
+path.etc2="res://.godot/imported/heart-fill.svg-1443f7df0ea661beee51f333b76227e4.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/icons/heart-fill.svg"
-dest_files=["res://.godot/imported/heart-fill.svg-1443f7df0ea661beee51f333b76227e4.ctex"]
+dest_files=["res://.godot/imported/heart-fill.svg-1443f7df0ea661beee51f333b76227e4.s3tc.ctex", "res://.godot/imported/heart-fill.svg-1443f7df0ea661beee51f333b76227e4.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://gh5evsw7k00y"
-path="res://.godot/imported/hand-pointing-fill.svg-5c9137c4b2f2bfb2b1bb10abd1a20538.ctex"
+path.s3tc="res://.godot/imported/hand-pointing-fill.svg-5c9137c4b2f2bfb2b1bb10abd1a20538.s3tc.ctex"
+path.etc2="res://.godot/imported/hand-pointing-fill.svg-5c9137c4b2f2bfb2b1bb10abd1a20538.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/icons/hand-pointing-fill.svg"
-dest_files=["res://.godot/imported/hand-pointing-fill.svg-5c9137c4b2f2bfb2b1bb10abd1a20538.ctex"]
+dest_files=["res://.godot/imported/hand-pointing-fill.svg-5c9137c4b2f2bfb2b1bb10abd1a20538.s3tc.ctex", "res://.godot/imported/hand-pointing-fill.svg-5c9137c4b2f2bfb2b1bb10abd1a20538.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

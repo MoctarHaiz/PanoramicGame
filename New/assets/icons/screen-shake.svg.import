@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://cavhl0jvqm06t"
-path="res://.godot/imported/screen-shake.svg-dd7a15c0f20ef64266797d601d3fa425.ctex"
+path.s3tc="res://.godot/imported/screen-shake.svg-dd7a15c0f20ef64266797d601d3fa425.s3tc.ctex"
+path.etc2="res://.godot/imported/screen-shake.svg-dd7a15c0f20ef64266797d601d3fa425.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/icons/screen-shake.svg"
-dest_files=["res://.godot/imported/screen-shake.svg-dd7a15c0f20ef64266797d601d3fa425.ctex"]
+dest_files=["res://.godot/imported/screen-shake.svg-dd7a15c0f20ef64266797d601d3fa425.s3tc.ctex", "res://.godot/imported/screen-shake.svg-dd7a15c0f20ef64266797d601d3fa425.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0

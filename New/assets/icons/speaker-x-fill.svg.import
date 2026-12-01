@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://djrovo1oodx5r"
-path="res://.godot/imported/speaker-x-fill.svg-485cfb4b0b334c27e57804612007b6ee.ctex"
+path.s3tc="res://.godot/imported/speaker-x-fill.svg-485cfb4b0b334c27e57804612007b6ee.s3tc.ctex"
+path.etc2="res://.godot/imported/speaker-x-fill.svg-485cfb4b0b334c27e57804612007b6ee.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://assets/icons/speaker-x-fill.svg"
-dest_files=["res://.godot/imported/speaker-x-fill.svg-485cfb4b0b334c27e57804612007b6ee.ctex"]
+dest_files=["res://.godot/imported/speaker-x-fill.svg-485cfb4b0b334c27e57804612007b6ee.s3tc.ctex", "res://.godot/imported/speaker-x-fill.svg-485cfb4b0b334c27e57804612007b6ee.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
 compress/uastc_level=0
