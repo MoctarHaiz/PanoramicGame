@@ -13,6 +13,9 @@ extends RefCounted
 const FEATHER := 0.625
 const FEATHER_CAP := 2.0
 const SPREAD := 0.06
+## Godot draws its smoothed lines a quarter unit wider on each side from 5 units of width up, and eases into it from 4
+## (measured on draw_line and draw_polyline at four times scale, 2026-12-01).
+const WIDE := 0.25
 
 var points := PackedVector2Array()
 var colours := PackedColorArray()
@@ -104,6 +107,17 @@ func hard_line(pts: PackedVector2Array, colour: Color, width: float) -> void:
 	_stroke(pts, colour, width, false, false)
 
 
+## An arc as CanvasItem.draw_arc draws it, smoothed: `count` points from angle `a0` to `a1` round `centre`, a whole
+## circle closed on itself.
+func arc(centre: Vector2, radius: float, a0: float, a1: float, count: int, colour: Color, width: float) -> void:
+	var sweep := clampf(a1 - a0, -TAU, TAU)
+	var whole := absf(sweep) > TAU - 0.0001
+	var pts := PackedVector2Array()
+	for i in (count - 1 if whole else count):  # (a whole circle's last point is its first: left out, the loop closes it)
+		pts.append(centre + Vector2.from_angle(a0 + sweep * i / (count - 1.0)) * radius)
+	_stroke(pts, colour, width, whole)
+
+
 func is_empty() -> bool:
 	return indices.is_empty()
 
@@ -127,7 +141,7 @@ func _stroke(pts: PackedVector2Array, colour: Color, width: float, closed: bool,
 		n -= 1  # (an outline closed by repeating its first point)
 	if n < 2:
 		return
-	var half := width * 0.5 + (SPREAD if smooth else 0.0)
+	var half := width * 0.5 + (SPREAD + WIDE * clampf(width - 4.0, 0.0, 1.0) if smooth else 0.0)
 	var feather := minf(width, FEATHER_CAP) * FEATHER * 0.5 if smooth else 0.0
 	var offsets := [-(half + feather), -(half - feather), half - feather, half + feather]
 	var faded := Color(colour, 0.0) if smooth else colour

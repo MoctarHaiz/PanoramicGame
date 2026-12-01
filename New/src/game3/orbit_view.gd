@@ -86,6 +86,15 @@ var keep_clear := Rect2()  ## the HUD's sky dial, in the viewport's units (the s
 var keep_off := Rect2()  ## the HUD's moment lines ("Woven! +28"), in the viewport's units (the screen sets it): a loop's "+N" keeps off them
 var keep_plates: Array[Rect2] = []  ## the HUD's top plates, in the viewport's units (the screen sets it): a lost leap's red X stops short of them
 var keep_disc := Vector3()  ## ... and its sky dial's disc (middle x, y; radius z)
+# (2026-12-01) Its rings, dashes, lanes, arrowheads and stars are STAMPED (Stamps): each shape made once, every use of a
+# layer sent in one draw call. Drawn as arcs and polylines they were three draw calls each, up to 780 calls a frame
+# (the dashed rings alone 84 a stone); and what the screen does not show is no longer drawn (it was, the whole
+# level's star-eaters' lanes and every stone's halo, each frame).
+var _shapes := {}  ## the shapes stamped, made on first use: [what, its sizes] -> Stamps.Shape
+var _view := Rect2()  ## what the screen shows, and a little more, in the world's units (set as each layer is drawn)
+var _chevron := PackedVector2Array([Vector2(13.0, -9.0), Vector2(0.0, 7.0), Vector2(-13.0, -9.0)])  ## a lane's arrowhead: x out from the stone, y its way round
+var _arrow := PackedVector2Array([Vector2(34.0, 22.0), Vector2.ZERO, Vector2(34.0, -22.0)])  ## the aimed stone's: x out from it
+var _cross := PackedVector2Array([Vector2(-15.0, -15.0), Vector2(15.0, 15.0)])  ## a bar of the lost leap's X
 
 
 func setup(w: OrbitWorld) -> void:
@@ -304,20 +313,27 @@ func _beast_drawn(b: OrbitWorld.Beast) -> Vector2:
 func _draw_back() -> void:
 	var w := world
 	var c := _back
+	var ci := c.get_canvas_item()
+	var st := Stamps.new()
+	_look(c)
 	# the halos: where each stone's pull ends
 	for s in w.stones:
 		if s.dark > 0.0:
 			continue
 		var hr := s.r + OrbitWorld.HALO
+		if not _seen(s.at, hr + 4.0):
+			continue
 		var n := int(TAU * hr / 46.0)
 		for k in n:
 			var a := TAU * k / n + _clock * 0.05
 			BeadArt.dot(c, s.at + Vector2.from_angle(a) * hr, 2.6, Color(0.75, 0.8, 1.0, 0.16))
 	# the gold rings of the woven stones, then every bead (the beads batch)
 	for s in w.stones:
-		if s.woven:
-			c.draw_arc(s.at, s.r + 15.0, 0.0, TAU, 72, Color(NIGHT_INK, 0.7), 11.0, true)
-			c.draw_arc(s.at, s.r + 15.0, 0.0, TAU, 72, Color(1.0, 0.82, 0.4, 0.9), 6.0, true)
+		if s.woven and _seen(s.at, s.r + 24.0):
+			var here := Transform2D(0.0, s.at)
+			st.put(_arc_shape(s.r + 15.0, 0.0, TAU, 72, 11.0), here, Color(NIGHT_INK, 0.7))
+			st.put(_arc_shape(s.r + 15.0, 0.0, TAU, 72, 6.0), here, Color(1.0, 0.82, 0.4, 0.9))
+	st.flush(ci)
 	for L: Array in _loops:
 		_draw_beads_along(c, L[1], 26.0, 5.6, 0.55, true)
 	# the stones a landing would close a loop on: a gold dashed ring turning round each (the judges: "which planet is
@@ -329,13 +345,15 @@ func _draw_back() -> void:
 				continue
 			var s := w.stones[i]
 			var rr := s.r + 34.0
-			for k in 14:
-				var a0 := TAU * k / 14.0 + _clock * 0.5
-				c.draw_arc(s.at, rr, a0, a0 + TAU / 14.0 * 0.55, 8, Color(NIGHT_INK, 0.75), 15.0, true)
-				c.draw_arc(s.at, rr, a0, a0 + TAU / 14.0 * 0.55, 8, Color(PREVIEW_GO, 0.6 + 0.4 * beat), 8.0, true)
+			if not _seen(s.at, rr + 12.0):
+				continue
+			var turned := Transform2D(_clock * 0.5, s.at)
+			st.put(_dashes_shape(rr, 15.0), turned, Color(NIGHT_INK, 0.75))
+			st.put(_dashes_shape(rr, 8.0), turned, Color(PREVIEW_GO, 0.6 + 0.4 * beat))
+		st.flush(ci)
 	# the light left in each stone
 	for s in w.stones:
-		if s.woven:
+		if s.woven or not _seen(s.at, s.r + 26.0):
 			continue
 		var rr := s.r + 15.0
 		for k in LIGHT_BEADS:
@@ -422,10 +440,15 @@ func _draw_lit() -> void:
 ## bandits' red ring is).
 func _draw_warn() -> void:
 	var w := world
+	var ci := _warn.get_canvas_item()
+	var st := Stamps.new()
+	_look(_warn)
 	for b in w.beasts:
 		if not b.alive:
 			continue
 		var s := w.stones[b.stone]
+		if not _seen(s.at, s.r + 220.0):  # (its lane lies on its stone's rim, its glow within 205 units of it)
+			continue
 		var at := _beast_drawn(b)
 		var up := (at - s.at).normalized()
 		var body := at + up * 42.0
@@ -435,21 +458,24 @@ func _draw_warn() -> void:
 		var way := signf(b.w)
 		var ahead := (OrbitWorld.POUNCE_NEAR + 40.0 if near else 150.0) / s.r
 		var r := s.r + 7.0
-		var a0 := b.ang - way * 0.22
 		var a1 := b.ang + way * ahead
 		var al := 0.75 + 0.25 * beat
-		_warn.draw_arc(s.at, r, a0, a1, 40, Color(NIGHT_INK, 0.85 * al), 17.0, true)
-		_warn.draw_arc(s.at, r, a0, a1, 40, Color(DANGER, al), 9.0, true)
+		if way == 0.0:
+			continue
+		# (the lane: an arc from 0.22 behind it to `ahead` of it, turned to where it is and mirrored its way round)
+		var lane := Transform2D(b.ang, Vector2(1.0, way), 0.0, s.at)
+		st.put(_arc_shape(r, -0.22, ahead, 40, 17.0), lane, Color(NIGHT_INK, 0.85 * al))
+		st.put(_arc_shape(r, -0.22, ahead, 40, 9.0), lane, Color(DANGER, al))
 		for j in 3:
 			var u := fmod(_clock * (1.5 if near else 0.6) + j / 3.0, 1.0)
 			var a := lerpf(b.ang, a1, u)
-			var p := s.at + Vector2.from_angle(a) * r
 			var n := Vector2.from_angle(a)
 			var t := Vector2.from_angle(a + PI / 2.0) * way
 			var fade := sin(u * PI)
-			var chev := PackedVector2Array([p - t * 9.0 + n * 13.0, p + t * 7.0, p - t * 9.0 - n * 13.0])
-			_warn.draw_polyline(chev, Color(NIGHT_INK, fade), 10.0, true)
-			_warn.draw_polyline(chev, Color(Color("ffb3a8"), fade), 5.0, true)
+			var there := Transform2D(n, t, s.at + n * r)
+			st.put(_line_shape(&"chevron", _chevron, 10.0), there, Color(NIGHT_INK, fade))
+			st.put(_line_shape(&"chevron", _chevron, 5.0), there, Color(Color("ffb3a8"), fade))
+		st.flush(ci)  # (a star-eater's lane under the next one's glow, as it was)
 
 
 # --- over the stones -------------------------------------------------------------------------------------------------
@@ -457,14 +483,19 @@ func _draw_warn() -> void:
 func _draw_front() -> void:
 	var w := world
 	var c := _front
+	var ci := c.get_canvas_item()
+	var st := Stamps.new()
+	_look(c)
 	# the Sun Gate
 	var g := w.stones[w.gate]
 	_gate_rays += 0.0
-	for k in 16:
-		var a := TAU * k / 16.0 + _clock * 0.15
-		var r0 := g.r + 30.0
-		var r1 := g.r + 90.0 + 18.0 * sin(_clock * 2.0 + k)
-		c.draw_line(g.at + Vector2.from_angle(a) * r0, g.at + Vector2.from_angle(a) * r1, Color(1.0, 0.8, 0.35, 0.55), 7.0, true)
+	if _seen(g.at, g.r + 112.0):
+		for k in 16:
+			var a := TAU * k / 16.0 + _clock * 0.15
+			var r0 := g.r + 30.0
+			var r1 := g.r + 90.0 + 18.0 * sin(_clock * 2.0 + k)
+			_ray(st, g.at, a, r0, r1, 60.0, 7.0, Color(1.0, 0.8, 0.35, 0.55))
+		st.flush(ci)
 	# the thread being laid, in his long thread's pattern (a new one worn the moment it is won)
 	_thread = WeaverThreads.tones(WeaverThreads.worn(string_base + w.beads_got))
 	for k in range(1, w.chain.size()):
@@ -478,12 +509,16 @@ func _draw_front() -> void:
 		if w.bead_taken_mask[k] != 0:
 			continue
 		var p := w.beads[k]
+		if not _seen(p, 46.0):
+			continue
 		var tw := 1.0 + 0.12 * sin(_clock * 3.0 + k * 1.7)
 		BeadArt.glow(c, p, 40.0 * tw, Color(PICKUP, 0.5))
 		BeadArt.shiny(c, p, 14.0 * tw, PICKUP, 0.95)
-	# the ancestors
+	# the ancestors (their dotted rings first, then their stars and rays in one stamp: none touches another)
 	for k in w.ancestors.size():
-		_draw_ancestor(c, w.ancestors[k], w.ancestor_awake[k] != 0, _clock - float(_woke_at.get(k, _clock)))
+		if _seen(w.ancestors[k], 160.0):
+			_draw_ancestor(c, st, w.ancestors[k], w.ancestor_awake[k] != 0, _clock - float(_woke_at.get(k, _clock)))
+	st.flush(ci)
 	# a star-eater about to pounce: the bandits' red "!" over it
 	for b in w.beasts:
 		if b.alive and b.pounce:
@@ -542,11 +577,12 @@ func _draw_front() -> void:
 			c.draw_string(f, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(PICKUP, a))
 	# the preview: a leap into the night here; a leap that lands, on the rope's own layer (_draw_rope)
 	if not _void.is_empty():
-		_draw_void(c, _void.points, 1.0 - _rope.modulate.a)
+		_draw_void(c, st, _void.points, 1.0 - _rope.modulate.a)
+		st.flush(ci)
 
 
 ## A leap into the night: a few red beads fading, a red X where they give out (not the whole lost flight).
-func _draw_void(c: CanvasItem, pts: PackedVector2Array, alpha: float) -> void:
+func _draw_void(c: CanvasItem, st: Stamps, pts: PackedVector2Array, alpha: float) -> void:
 	var n := pts.size()
 	var m := mini(n, VOID_SHOWN)
 	# (the polish pass, round 48: a leap lost over the top of the frame ran its X half under the lives' tab:
@@ -572,9 +608,10 @@ func _draw_void(c: CanvasItem, pts: PackedVector2Array, alpha: float) -> void:
 		var k := float(i) / float(m)
 		BeadArt.bead(c, pts[i], 8.0 * (1.0 - 0.3 * k) + 2.0, Color(PREVIEW_VOID, (1.0 - k * 0.6) * alpha))
 	if m > 1:
-		for d: Vector2 in [Vector2(1, 1), Vector2(1, -1)]:
-			c.draw_line(x - d * 15.0, x + d * 15.0, Color(NIGHT_INK, 0.9 * alpha), 13.0, true)
-			c.draw_line(x - d * 15.0, x + d * 15.0, Color(PREVIEW_VOID, alpha), 7.0, true)
+		for flip: float in [1.0, -1.0]:  # (its two bars, the second over the first)
+			var bar := Transform2D(0.0, Vector2(1.0, flip), 0.0, x)
+			st.put(_line_shape(&"cross", _cross, 13.0), bar, Color(NIGHT_INK, 0.9 * alpha))
+			st.put(_line_shape(&"cross", _cross, 7.0), bar, Color(PREVIEW_VOID, alpha))
 
 
 ## A leap that lands: the gold rope to its stone, and what the loop it would close wins. On its own layer, which
@@ -586,6 +623,8 @@ func _draw_rope() -> void:
 		return
 	var c := _rope
 	var w := world
+	var ci := c.get_canvas_item()
+	var st := Stamps.new()  # (its rings and arrowheads, over the ribbon and its beads)
 	var col: Color = PREVIEW_GO if _shown.end == &"stone" else PREVIEW_SAME
 	var pts: PackedVector2Array = _shown.points
 	var n := pts.size()
@@ -619,33 +658,37 @@ func _draw_rope() -> void:
 		var t := w.stones[int(_shown.stone)]
 		var beat := 0.5 + 0.5 * sin(_clock * 7.0)
 		var rr := t.r + 30.0 + 8.0 * beat
-		c.draw_arc(t.at, rr, 0.0, TAU, 72, Color(NIGHT_INK, 0.7), 20.0, true)
-		c.draw_arc(t.at, rr, 0.0, TAU, 72, Color(PREVIEW_GO, 0.75 + 0.25 * beat), 11.0, true)
+		# (a ring made at the middle of its breath, stamped a little smaller or larger)
+		var ring := Transform2D(0.0, Vector2.ONE * (rr / (t.r + 34.0)), 0.0, t.at)
+		st.put(_arc_shape(t.r + 34.0, 0.0, TAU, 72, 20.0), ring, Color(NIGHT_INK, 0.7))
+		st.put(_arc_shape(t.r + 34.0, 0.0, TAU, 72, 11.0), ring, Color(PREVIEW_GO, 0.75 + 0.25 * beat))
 		for j in 4:
 			var a := TAU * j / 4.0 + _clock * 0.6
 			var d := Vector2.from_angle(a)
-			var tip := t.at + d * (rr + 22.0 + 14.0 * (1.0 - beat))
-			var side := d.orthogonal() * 22.0
-			var arrow := PackedVector2Array([tip + d * 34.0 + side, tip, tip + d * 34.0 - side])
-			c.draw_polyline(arrow, Color(NIGHT_INK, 0.8), 18.0, true)
-			c.draw_polyline(arrow, PREVIEW_GO, 9.0, true)
+			var tip := Transform2D(d, d.orthogonal(), t.at + d * (rr + 22.0 + 14.0 * (1.0 - beat)))
+			st.put(_line_shape(&"arrow", _arrow, 18.0), tip, Color(NIGHT_INK, 0.8))
+			st.put(_line_shape(&"arrow", _arrow, 9.0), tip, PREVIEW_GO)
 	if n > 0:
-		var end := pts[n - 1]
 		var pulse := 1.0 + 0.15 * sin(_clock * 10.0)
-		c.draw_arc(end, 26.0 * pulse, 0.0, TAU, 32, Color(NIGHT_INK, 0.6), 9.0, true)
-		c.draw_arc(end, 26.0 * pulse, 0.0, TAU, 32, col, 5.0, true)
+		var end := Transform2D(0.0, Vector2.ONE * pulse, 0.0, pts[n - 1])
+		st.put(_arc_shape(26.0, 0.0, TAU, 32, 9.0), end, Color(NIGHT_INK, 0.6))
+		st.put(_arc_shape(26.0, 0.0, TAU, 32, 5.0), end, col)
 	if not _shown_promise.is_empty():
-		_draw_promise(c)
+		_draw_promise(c, st)
+	st.flush(ci)
 
 
 ## What the previewed loop would win: each star-bead it would net in a gold ring, each sleeping star it would wake in
 ## a gold glow, and over the stone LOOP! with the beads' count.
-func _draw_promise(c: CanvasItem) -> void:
+func _draw_promise(c: CanvasItem, st: Stamps) -> void:
 	var w := world
 	var beat := 0.5 + 0.5 * sin(_clock * 6.0)
+	var grow := Vector2.ONE * ((24.0 + 3.0 * beat) / 25.5)
 	for k: int in _shown_promise.beads:
-		c.draw_arc(w.beads[k], 24.0 + 3.0 * beat, 0.0, TAU, 24, Color(NIGHT_INK, 0.7), 8.0, true)
-		c.draw_arc(w.beads[k], 24.0 + 3.0 * beat, 0.0, TAU, 24, Color(LOOP_FILL, 0.9), 4.0, true)
+		var here := Transform2D(0.0, grow, 0.0, w.beads[k])
+		st.put(_arc_shape(25.5, 0.0, TAU, 24, 8.0), here, Color(NIGHT_INK, 0.7))
+		st.put(_arc_shape(25.5, 0.0, TAU, 24, 4.0), here, Color(LOOP_FILL, 0.9))
+	st.flush(c.get_canvas_item())  # (the rings under the stars' glows and the word)
 	for k: int in _shown_promise.ancestors:
 		BeadArt.glow(c, w.ancestors[k], 120.0 + 14.0 * beat, Color(1.0, 0.8, 0.35, 0.55))
 	# (by where he lands, on the side facing him, kept on the screen: over the stone it ran off the top)
@@ -686,7 +729,7 @@ func _label_room(xf: Transform2D) -> Rect2:
 	return (xf.affine_inverse() * get_viewport_rect()).grow_individual(-ins.x, -ins.y, -ins.z, -ins.w)
 
 
-func _draw_ancestor(c: CanvasItem, at: Vector2, awake: bool, age: float) -> void:
+func _draw_ancestor(c: CanvasItem, st: Stamps, at: Vector2, awake: bool, age: float) -> void:
 	var breath := 0.5 + 0.5 * sin(_clock * 1.6 + at.x * 0.01)
 	if not awake:
 		# asleep: a dim great star, breathing, a dotted ring round it asking to be woven round
@@ -694,18 +737,104 @@ func _draw_ancestor(c: CanvasItem, at: Vector2, awake: bool, age: float) -> void
 		for k in 20:
 			var a := TAU * k / 20.0 - _clock * 0.3
 			BeadArt.dot(c, at + Vector2.from_angle(a) * rr, 3.0, Color(0.85, 0.75, 1.0, 0.35 + 0.25 * breath))
-		_star(c, at, 34.0, 12.0, 8, Color(NIGHT_INK, 0.8), 6.0)
-		_star(c, at, 30.0, 10.0, 8, Color(0.55, 0.45, 0.85, 0.95), 0.0)
-		_star(c, at, 14.0, 6.0, 8, Color(0.82, 0.74, 1.0, 0.6 + 0.3 * breath), 0.0)
+		_stamp_star(st, at, 34.0, 12.0, Color(NIGHT_INK, 0.8), 6.0, false)
+		_stamp_star(st, at, 30.0, 10.0, Color(0.55, 0.45, 0.85, 0.95), 0.0, false)
+		_stamp_star(st, at, 14.0, 6.0, Color(0.82, 0.74, 1.0, 0.6 + 0.3 * breath), 0.0, false)
 		return
 	var pop := 1.0 + 0.6 * exp(-age * 5.0)
+	var popping := pop > 1.001  # (just woken, it swells and settles: its stars made on the spot meanwhile)
+	if not popping:
+		pop = 1.0
 	for k in 12:
 		var a := TAU * k / 12.0 + _clock * 0.25
-		c.draw_line(at + Vector2.from_angle(a) * 40.0 * pop, at + Vector2.from_angle(a) * (80.0 + 14.0 * breath) * pop,
-				Color(1.0, 0.85, 0.45, 0.5), 5.0, true)
-	_star(c, at, 46.0 * pop, 15.0 * pop, 8, NIGHT_INK, 6.0)
-	_star(c, at, 42.0 * pop, 13.0 * pop, 8, Color("ffc94a"), 0.0)
-	_star(c, at, 22.0 * pop, 8.0 * pop, 8, Color("fff6d8"), 0.0)
+		_ray(st, at, a, 40.0 * pop, (80.0 + 14.0 * breath) * pop, 47.0, 5.0, Color(1.0, 0.85, 0.45, 0.5))
+	_stamp_star(st, at, 46.0 * pop, 15.0 * pop, NIGHT_INK, 6.0, popping)
+	_stamp_star(st, at, 42.0 * pop, 13.0 * pop, Color("ffc94a"), 0.0, popping)
+	_stamp_star(st, at, 22.0 * pop, 8.0 * pop, Color("fff6d8"), 0.0, popping)
+
+
+## What the screen shows now, in `c`'s units, and 48 units more: what lies outside it is not drawn (_seen).
+func _look(c: CanvasItem) -> void:
+	_view = (c.get_global_transform_with_canvas().affine_inverse() * get_viewport_rect()).grow(48.0)
+
+
+## Whether a thing within `r` units of `at` shows on the screen.
+func _seen(at: Vector2, r: float) -> bool:
+	return at.x > _view.position.x - r and at.x < _view.end.x + r and at.y > _view.position.y - r \
+			and at.y < _view.end.y + r
+
+
+## A smoothed arc round the origin, as CanvasItem.draw_arc draws it, as a shape to stamp (made on first use).
+func _arc_shape(r: float, a0: float, a1: float, count: int, width: float) -> Stamps.Shape:
+	var key := [r, a0, a1, count, width]
+	var s: Stamps.Shape = _shapes.get(key)
+	if s == null:
+		var t := Tris.new()
+		t.arc(Vector2.ZERO, r, a0, a1, count, Color.WHITE, width)
+		s = Stamps.of(t)
+		_shapes[key] = s
+	return s
+
+
+## The fourteen dashes of the ring round a stone a landing would close a loop on, round the origin.
+func _dashes_shape(r: float, width: float) -> Stamps.Shape:
+	var key := [&"dashes", r, width]
+	var s: Stamps.Shape = _shapes.get(key)
+	if s == null:
+		var t := Tris.new()
+		for k in 14:
+			var a0 := TAU * k / 14.0
+			t.arc(Vector2.ZERO, r, a0, a0 + TAU / 14.0 * 0.55, 8, Color.WHITE, width)
+		s = Stamps.of(t)
+		_shapes[key] = s
+	return s
+
+
+## A smoothed line through `pts`, as CanvasItem.draw_polyline draws it, as a shape to stamp.
+func _line_shape(what: StringName, pts: PackedVector2Array, width: float) -> Stamps.Shape:
+	var key := [what, width]
+	var s: Stamps.Shape = _shapes.get(key)
+	if s == null:
+		var t := Tris.new()
+		t.line(pts, Color.WHITE, width)
+		s = Stamps.of(t)
+		_shapes[key] = s
+	return s
+
+
+## A ray out from `at` along angle `a`, from `r0` to `r1` units off it: a line `usual` units long, stamped stretched
+## to its length (its width kept; its soft ends stretch with it, by a third of a unit at most).
+func _ray(st: Stamps, at: Vector2, a: float, r0: float, r1: float, usual: float, width: float, col: Color) -> void:
+	var key := [&"ray", usual, width]
+	var s: Stamps.Shape = _shapes.get(key)
+	if s == null:
+		var t := Tris.new()
+		t.line(PackedVector2Array([Vector2.ZERO, Vector2(usual, 0.0)]), Color.WHITE, width)
+		s = Stamps.of(t)
+		_shapes[key] = s
+	var d := Vector2.from_angle(a)
+	st.put(s, Transform2D(d * ((r1 - r0) / usual), d.orthogonal(), at + d * r0), col)
+
+
+## A star of eight points round `at` (as _star draws it), stamped from a kept shape; `live`, it is changing size:
+## made on the spot.
+func _stamp_star(st: Stamps, at: Vector2, outer: float, inner: float, col: Color, grow: float, live: bool) -> void:
+	var key := [&"star", outer, inner, grow]
+	var s: Stamps.Shape = null if live else _shapes.get(key)
+	if s == null:
+		var rim := PackedVector2Array([Vector2.ZERO])
+		for k in 17:
+			var r := (outer + grow) if k % 2 == 0 else (inner + grow * 0.5)
+			rim.append(Vector2.from_angle(TAU * k / 16.0 - PI / 2.0) * r)
+		var white := PackedColorArray()
+		white.resize(rim.size())
+		white.fill(Color.WHITE)
+		var t := Tris.new()
+		t.fan(rim, white)
+		s = Stamps.of(t)
+		if not live:
+			_shapes[key] = s
+	st.put(s, Transform2D(0.0, at), col)
 
 
 static func _star(c: CanvasItem, at: Vector2, outer: float, inner: float, points: int, col: Color, grow: float) -> void:
@@ -723,11 +852,21 @@ func _draw_beads_along(c: CanvasItem, path: PackedVector2Array, gap: float, r: f
 		return
 	var left := 0.0
 	var count := 0
+	var x0 := _view.position.x - r
+	var x1 := _view.end.x + r
+	var y0 := _view.position.y - r
+	var y1 := _view.end.y + r
 	for i in range(1, path.size()):
 		var p0 := path[i - 1]
 		var p1 := path[i]
 		var seg := p0.distance_to(p1)
 		var t := left
+		if maxf(p0.x, p1.x) < x0 or minf(p0.x, p1.x) > x1 or maxf(p0.y, p1.y) < y0 or minf(p0.y, p1.y) > y1:
+			while t < seg:  # (off the screen: its beads counted, the pattern goes on, none drawn)
+				count += 1
+				t += gap
+			left = t - seg
+			continue
 		while t < seg:
 			var p := p0.lerp(p1, t / seg)
 			var tone: Color = (THREAD if count % 3 != 2 else BRONZE) if woven else _thread[count % 3]
