@@ -108,6 +108,13 @@ func hard_line(pts: PackedVector2Array, colour: Color, width: float) -> void:
 	_stroke(pts, colour, width, false, false)
 
 
+## A piece of a longer line: through `pts` but for its first and last points, which only give its ends their slant
+## (the points before and after the piece). Pieces that share their end points meet exactly, mitred alike. Smoothed,
+## or with hard edges.
+func piece(pts: PackedVector2Array, colour: Color, width: float, smooth := true) -> void:
+	_stroke(pts, colour, width, false, smooth, false, true)
+
+
 ## An arc as CanvasItem.draw_arc draws it, smoothed: `count` points from angle `a0` to `a1` round `centre`, a whole
 ## circle closed on itself.
 func arc(centre: Vector2, radius: float, a0: float, a1: float, count: int, colour: Color, width: float) -> void:
@@ -143,30 +150,33 @@ func flush(ci: RID) -> void:
 	uvs = PackedVector2Array()
 
 
-func _stroke(pts: PackedVector2Array, colour: Color, width: float, closed: bool, smooth := true, caps := true) -> void:
+func _stroke(pts: PackedVector2Array, colour: Color, width: float, closed: bool, smooth := true, caps := true,
+		inner := false) -> void:
 	var n := pts.size()
 	if closed and n > 2 and pts[0].is_equal_approx(pts[n - 1]):
 		n -= 1  # (an outline closed by repeating its first point)
-	if n < 2:
+	var first := 1 if inner else 0  # (a piece: its end points slant its ends, no more)
+	var rows := n - 2 * first
+	if rows < 2:
 		return
 	var half := width * 0.5 + (SPREAD + WIDE * clampf(width - 4.0, 0.0, 1.0) if smooth else 0.0)
 	var feather := minf(width, FEATHER_CAP) * FEATHER * 0.5 if smooth else 0.0
 	var offsets := [-(half + feather), -(half - feather), half - feather, half + feather]
 	var faded := Color(colour, 0.0) if smooth else colour
 	var base := points.size()
-	for i in n:
+	for i in range(first, first + rows):
 		var miter := _miter(pts, n, i, closed)
 		for k in 4:
 			points.append(xform * (pts[i] + miter * offsets[k]))
 			colours.append(colour if k == 1 or k == 2 else faded)
 			uvs.append(white_uv)
-	var segments := n if closed else n - 1
+	var segments := rows if closed else rows - 1
 	for i in segments:
 		var a := base + i * 4
-		var b := base + ((i + 1) % n) * 4
+		var b := base + ((i + 1) % rows) * 4
 		for k in 3:
 			indices.append_array([a + k, b + k, b + k + 1, a + k, b + k + 1, a + k + 1])
-	if closed or not caps:
+	if closed or not caps or inner:
 		return
 	for end: Array in [[0, 1], [n - 1, n - 2]]:  # an open line's ends: its core stops there, then fades over the band
 		var at: Vector2 = pts[end[0]]

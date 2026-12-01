@@ -109,6 +109,10 @@ const HILL_STEP := 160.0  ## the hills' ridge: a point every so many of their un
 const HILL_SPAN := 16  ## a stretch of the hills, built once and kept (_build_hills): so many steps long
 var _hill_passes: Array[Node2D] = []  # under the hills' layer: what is drawn first, each stretch a child of each
 var _hills := {}  # a stretch's number -> its nodes, one under each pass
+const LAND_SPAN := 20  ## a stretch of the land's cover, built once and kept (_build_land): so many of its steps long
+var _land_passes: Array[Node2D] = []  # under the land's layer, over its slab: its cover, what is drawn first first
+var _land := {}  # a stretch's number -> its nodes, one under each pass
+var _land_things: Node2D  # over them: what moves or changes on the land (airports, masts, wrecks, villagers)
 
 
 func setup(w: FlightWorld) -> void:
@@ -162,6 +166,21 @@ func setup(w: FlightWorld) -> void:
 		add_child(n)
 		_layers[spec[0]] = [n, spec[1]]
 	(_layers[&"far"][0] as Node2D).draw.connect(_draw_far)
+	var land: Node2D = _layers[&"land"][0]
+	for turn in 6:  # the land's cover: strata, ground cover, the grass band, bushes and flowers, the inked top, props
+		var n := Node2D.new()
+		land.add_child(n)
+		_land_passes.append(n)
+	_land_things = Node2D.new()
+	_land_things.name = &"Things"
+	land.add_child(_land_things)
+	_land_things.draw.connect(_draw_land_things)
+	var props := Brush.new(_tex["props"])  # the props on the land, the whole level's (90 of them): one picture, kept
+	for pr: Array in world.props:
+		var kind := StringName(pr[1])
+		var k := {&"olive": 0.9, &"fig": 0.9, &"cactus": 0.66, &"stones": 0.78, &"donkey": 0.62, &"village": 0.95}.get(kind, 0.8) as float
+		_piece(props, kind, Vector2(float(pr[0]), float(pr[2]) + 10.0), k, Vector2(0.5, 1.0), 0.0, fposmod(float(pr[0]), 2.0) < 1.0)
+	_kept(props, _land_passes[5])
 	for turn in 5:  # the hills: their ground, what is worked on it, its groves, its slopes' things, the near things
 		var n := Node2D.new()
 		(_layers[&"hills"][0] as Node2D).add_child(n)
@@ -191,6 +210,8 @@ func update(delta: float) -> void:
 		if k != &"hills":  # (built a stretch at a time and kept: _tend_hills)
 			n.queue_redraw()
 	_tend_hills()
+	_tend_land()
+	_land_things.queue_redraw()
 	_age_puffs(delta)
 	_boom_age += delta
 	_bolt_age += delta
@@ -692,19 +713,66 @@ func _draw_land() -> void:
 		deep_cols.append(SOIL.lerp(ROCK_DEEP, clampf((-p.y - FLANK_SHADE - 650.0) / 700.0, 0.0, 1.0)))
 	ci.draw_polygon(deep, deep_cols)
 	ci.draw_polygon(pts, cols)
+
+
+## The land's cover: the strata under its top, its flank's ground cover, the grass band and the bushes and flowers
+## along its top, its inked top. Built once, a stretch of LAND_SPAN steps at a time as it comes into view, and kept
+## while it is near, as the hills are (_tend_hills): a matter of x alone, it was worked out again every frame, with
+## the airports ~100 draw calls and 1.4 ms of a frame on a desktop (perf.tscn --hide=Land, 2026-12-01). Each pass is a
+## node, each stretch a child of each (all the strata, then all the ground cover...), over the slab, under the land's
+## things; the props are one picture for the whole level (setup).
+func _tend_land() -> void:
+	var seen := view_rect.grow(700.0)
+	var span := world.ground_step * LAND_SPAN
+	var first := int(floorf(seen.position.x / span))
+	var last := int(floorf(seen.end.x / span))
+	for i in range(first, last + 1):
+		if not _land.has(i):
+			_build_land(i)
+	for i: int in _land.keys():
+		if i < first - 1 or i > last + 1:
+			for n: Node2D in _land[i]:
+				n.queue_free()
+			_land.erase(i)
+
+
+## A stretch of the land's cover. Its lines are pieces of the level's (Tris.piece): they take the point before the
+## stretch and the point after it, and meet the next stretch's exactly.
+func _build_land(stretch: int) -> void:
+	var nodes: Array[Node2D] = []
+	_land[stretch] = nodes
+	var step := world.ground_step
+	var from := stretch * step * LAND_SPAN
+	var to := from + step * LAND_SPAN
+	# (the land's own span, as its slab's: a step past its last point)
+	var x0 := maxf(from, floorf(world.ground_x0 / step) * step)
+	var x1 := minf(to, floorf((world.ground_x0 + world.ground.size() * step) / step) * step)
+	var count := int(roundf((x1 - x0) / step)) + 1
+	if count < 2:
+		return
+	var top := PackedVector2Array()
+	for j in range(-1, count + 1):
+		var x := x0 + j * step
+		top.append(Vector2(x, world.ground_y(x)))
 	# strata: soft darker lines under the top
+	var strata := _flat()
 	for depth: float in [70.0, 170.0, 300.0]:
 		var line := PackedVector2Array()
 		for p in top:
 			line.append(p + Vector2(0, depth + 16.0 * sin(p.x / 400.0 + depth)))
-		ci.draw_polyline(line, Color(0.25, 0.12, 0.05, 0.16), 6.0)
-	_dress_flank(ci, view_rect.position.x - 400.0, view_rect.end.x + 400.0)
+		strata.piece(line, Color(0.25, 0.12, 0.05, 0.16), 6.0, false)
+	var cover := _flat()
+	_dress_flank(cover, from, to)
 	# the grass band and bushes along the top
+	var grass := _flat()
 	var band := PackedVector2Array()
 	for p in top:
 		band.append(p + Vector2(0, 16.0))
-	ci.draw_polyline(band, Color(GRASS, 0.9), 26.0)
-	for p in top:
+	grass.piece(band, Color(GRASS, 0.9), 26.0, false)
+	var growth := _flat()
+	var ci := growth
+	for j in range(1, count + 1 if x1 < to else count):  # (its own points: its last is the next stretch's first)
+		var p := top[j]
 		if world.airport_at(p.x) >= 0:
 			continue
 		var h := fposmod(p.x * 0.618, 3.0)
@@ -718,15 +786,17 @@ func _draw_land() -> void:
 			for q in 5:
 				var fp := p + Vector2(-30.0 + q * 15.0 + 6.0 * sin(p.x + q * 2.0), 8.0 + 9.0 * fposmod(q * 0.37 + f, 1.0))
 				_dot(ci, fp, 4.5, col)
-	ci.draw_polyline(top, INK, 6.0, true)
-	# the props on the land
-	for pr: Array in world.props:
-		var px := float(pr[0])
-		if px < seen.position.x or px > seen.end.x:
-			continue
-		var kind := StringName(pr[1])
-		var k := {&"olive": 0.9, &"fig": 0.9, &"cactus": 0.66, &"stones": 0.78, &"donkey": 0.62, &"village": 0.95}.get(kind, 0.8) as float
-		_piece(ci, kind, Vector2(px, float(pr[2]) + 10.0), k, Vector2(0.5, 1.0), 0.0, fposmod(px, 2.0) < 1.0)
+	var ink := _flat()
+	ink.piece(top, INK, 6.0)
+	var brushes: Array[Brush] = [strata, cover, grass, growth, ink]
+	for turn in brushes.size():
+		nodes.append(_kept(brushes[turn], _land_passes[turn]))
+
+
+## What moves or changes on the land, over its cover: the airports, the masts, the wrecks, the villagers.
+func _draw_land_things() -> void:
+	var ci := _land_things
+	var seen := view_rect.grow(700.0)
 	for i in world.airports.size():
 		var a := world.airports[i]
 		if a.x1 + 1600.0 < seen.position.x or a.x0 - 4600.0 > seen.end.x:
@@ -757,25 +827,21 @@ func _draw_land() -> void:
 ## khaki tone, a third of the screen, and on a tablet an airfield's foreground the same): row after row under its top,
 ## bigger toward him, clumps of maquis on their shadows, patches of dry grass with its tufts, poppies and mustard in
 ## greener grass, pale limestone; under an airfield, mown grass: clover, daisies, short tufts. Ground cover only,
-## nothing with a size of its own: the land's things stand on its inked top.
-func _dress_flank(ci: CanvasItem, x0: float, x1: float) -> void:
-	var foot := view_rect.end.y + 30.0
+## nothing with a size of its own: the land's things stand on its inked top. A stretch's: the cells that start from
+## x0 up to x1 (_build_land).
+func _dress_flank(ci: Object, x0: float, x1: float) -> void:
 	for r in FLANK_ROWS.size():
 		var depth: float = FLANK_ROWS[r]
 		var s := 1.0 + 0.16 * r
 		var cell := FLANK_CELL * s
 		var shift := r * 97.0
-		var c := floorf((x0 + shift) / cell)
-		var any := false
-		while c * cell - shift <= x1:
+		var c := ceilf((x0 + shift) / cell)
+		while c * cell - shift < x1:
 			var h := fposmod(c * 0.4137 + r * 0.53, 1.0)
 			var h2 := fposmod(c * 0.7321 + r * 0.29, 1.0)
 			var x := (c + 0.15 + 0.7 * h2) * cell - shift
 			c += 1.0
 			var at := Vector2(x, world.ground_y(x) + depth + 36.0 * (h2 - 0.5) * s)
-			if at.y - 60.0 * s > foot:
-				continue
-			any = true
 			if world.airport_at(x) >= 0:  # mown grass: clover with its daisies, short tufts
 				if h < 0.6:
 					_dot(ci, at, 78.0 * s, Color("5c7a36", 0.55), 0.3)
@@ -810,12 +876,10 @@ func _dress_flank(ci: CanvasItem, x0: float, x1: float) -> void:
 				_rock(ci, at + Vector2(-8.0, 0.0) * s, s, h2 < 0.5)
 			elif h > 0.88:  # a darker stretch of scrub
 				_dot(ci, at, 190.0 * s, Color("5d7a3c", 0.4), 0.15)
-		if not any:
-			break
 
 
 ## A block of limestone, its foot at `at`: a pale top, its right side in shade, a thin line of ink round it.
-func _rock(ci: CanvasItem, at: Vector2, k: float, flip: bool) -> void:
+func _rock(ci: Object, at: Vector2, k: float, flip: bool) -> void:
 	ci.draw_set_transform(at, 0.0, Vector2(-k if flip else k, k))
 	ci.draw_colored_polygon(ROCK_FACE, WALL_SHADE if flip else WALL)
 	ci.draw_colored_polygon(ROCK_SIDE, WALL if flip else WALL_SHADE)

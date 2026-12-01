@@ -39,7 +39,9 @@ func draw_line(a: Vector2, b: Vector2, colour: Color, width := -1.0, antialiased
 
 
 func draw_polyline(pts: PackedVector2Array, colour: Color, width := -1.0, antialiased := false) -> void:
-	if antialiased:
+	if antialiased and pts.size() > 3 and pts[0].is_equal_approx(pts[pts.size() - 1]):
+		loop(pts, colour, maxf(width, 1.0))  # (its last point its first: a closed outline, as Godot draws it)
+	elif antialiased:
 		line(pts, colour, maxf(width, 1.0))
 	else:
 		hard_line(pts, colour, width if width > 0.0 else 1.0)
