@@ -804,7 +804,9 @@ func _draw_land_things() -> void:
 	var seen := view_rect.grow(700.0)
 	for i in world.airports.size():
 		var a := world.airports[i]
-		if a.x1 + 1600.0 < seen.position.x or a.x0 - 4600.0 > seen.end.x:
+		# (all of an airport lies between its approach lights, 800 before its runway, and its last building's far side:
+		# it was drawn from 5300 ahead of the view to 2300 behind it, off screen most of that time)
+		if a.x1 + 500.0 < seen.position.x or a.x0 - 1000.0 > seen.end.x:
 			continue
 		_draw_airport(ci, i, a)
 	for m: Array in world.masts:
