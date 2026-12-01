@@ -20,6 +20,9 @@ var points := PackedVector2Array()
 var colours := PackedColorArray()
 var uvs := PackedVector2Array()
 var _tint := PackedColorArray()
+## Without the ramp picture: flat shapes only (every point solid). For a canvas item whose shader reads the picture
+## round each point (the ink shader: on the ramp it would find the clear texel beside the solid one, an edge everywhere).
+var plain := false
 
 
 ## A shape to stamp: a triangle list, each point solid or faded out.
@@ -55,7 +58,8 @@ static func of(tris: Tris) -> Shape:
 ## The shape `s` drawn through `xf` in `colour`, over what was put before it.
 func put(s: Shape, xf: Transform2D, colour: Color) -> void:
 	points.append_array(xf * s.pts)
-	uvs.append_array(s.uvs)
+	if not plain:
+		uvs.append_array(s.uvs)
 	_tint.resize(s.pts.size())
 	_tint.fill(colour)
 	colours.append_array(_tint)
@@ -69,8 +73,11 @@ func is_empty() -> bool:
 func flush(ci: RID) -> void:
 	if points.is_empty():
 		return
-	RenderingServer.canvas_item_add_triangle_array(ci, PackedInt32Array(), points, colours, uvs, PackedInt32Array(),
-			PackedFloat32Array(), ramp().get_rid())
+	if plain:
+		RenderingServer.canvas_item_add_triangle_array(ci, PackedInt32Array(), points, colours)
+	else:
+		RenderingServer.canvas_item_add_triangle_array(ci, PackedInt32Array(), points, colours, uvs, PackedInt32Array(),
+				PackedFloat32Array(), ramp().get_rid())
 	points = PackedVector2Array()
 	colours = PackedColorArray()
 	uvs = PackedVector2Array()

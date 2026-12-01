@@ -33,6 +33,10 @@ extends Node
 ## the longest gaps between one node entering the tree and the next (the work of the node before the
 ## gap, or of its parent's code after adding it), that many of them. --draws lists, at the pause, the layers that
 ## cost the most draw calls (_draws_by_layer()); with it --shot saves that frozen frame (old and new code compared).
+## --redraws=N lists the N kinds of node that cost the most by drawing themselves again during the run (their draw code
+## runs after every _process, outside script_ms: drawing_ms is its total per frame, deferred calls included).
+## --plain leaves the render time unmeasured (render_ms 0): on this Mac's OpenGL each of its timestamps waits for the
+## GPU to catch up, a third of a frame's wall time in the Savanna; with it the wall time is the CPU's alone.
 ## macOS skips drawing a covered window: such frames are drawn on demand (force_draw), so the
 ## numbers hold, but keep --always-on-top. The first run records the bot (about 5 minutes, then
 ## kept in build/qa/). Frame times are only meaningful on a quiet machine (others' renders and
@@ -73,6 +77,14 @@ var _list_textures := 0  # how many of the biggest textures to print per phase (
 var _textures := {}  # phase -> every texture in memory at its end: [MB, path or "", "w x h"], biggest first
 var _profile_load := 0  # how many of the opening frame's longest gaps to list (--load-profile; 0: none)
 var _load_events := []  # while the level opens: [usec, what entered the tree] ("" marks a frame's start)
+var _script_end := 0  # usec at the end of the last frame's scripts (this node's _process)
+var _pre_draw := 0  # usec when the rendering server began the last frame's drawing
+var _post_draw := 0  # ... and ended it
+var _redraw_list := 0  # how many kinds of redrawn node to list (--redraws; 0: none)
+var _redraws := {}  # kind of node -> [times it drew itself during the run, usec of it]
+var _redraw_prev := ""  # the node whose draw code runs now ("": none yet this frame)
+var _redraw_at := 0  # usec of the last draw signal
+var _redraw_frames := 0  # frames of the run watched
 
 
 ## The first node to process each frame: notes the time.
@@ -139,7 +151,10 @@ func _ready() -> void:
 	_vp.size_2d_override_stretch = true
 	_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_vp)
-	RenderingServer.viewport_set_measure_render_time(_vp.get_viewport_rid(), true)
+	RenderingServer.viewport_set_measure_render_time(_vp.get_viewport_rid(), not a.has("plain"))
+	RenderingServer.frame_pre_draw.connect(_on_pre_draw)
+	RenderingServer.frame_post_draw.connect(func() -> void: _post_draw = Time.get_ticks_usec())
+	_redraw_list = int(a.get("redraws", "0"))
 	var host := Control.new()
 	host.size = design
 	_vp.add_child(host)
@@ -186,6 +201,8 @@ func _ready() -> void:
 	for name: String in String(a.get("hide", "")).split(",", false):  # A/B: what a layer costs
 		for n: Node in game.find_children(name, "CanvasItem", true, false):
 			n.visible = false
+	if _redraw_list > 0:
+		_watch_redraws(game)
 	await _wait(SETTLE)
 	_phase = "run"
 	_run_clock = 0.0
@@ -264,10 +281,21 @@ func _process(_delta: float) -> void:
 	if _profile_load > 0 and _phase == "load":
 		_load_events.append([now, ""])
 	if _phase.is_empty():
+		_script_end = Time.get_ticks_usec()
+		_redraw_prev = ""
+		_redraw_at = _script_end
 		return
 	_phase_wall[_phase] = _phase_wall.get(_phase, 0.0) + frame_ms / 1000.0
 	var rid := _vp.get_viewport_rid()
 	var scripts := (now - _first.at) / 1000.0
+	# (the frame before's: its drawing came after this node's _process)
+	var drawing := maxf(_pre_draw - _script_end, 0.0) / 1000.0 if _script_end > 0 else 0.0
+	var server := maxf(_post_draw - _pre_draw, 0.0) / 1000.0 if _script_end > 0 else 0.0
+	_script_end = Time.get_ticks_usec()
+	_redraw_prev = ""
+	_redraw_at = _script_end
+	if _phase == "run":
+		_redraw_frames += 1
 	var render := RenderingServer.viewport_get_measured_render_time_cpu(rid) + RenderingServer.get_frame_setup_time_cpu()
 	if _phase == "run" and (frame_ms > FRAME_BUDGET_MS or scripts + render > FRAME_BUDGET_MS * 0.75):
 		_spikes.append([snappedf(_run_clock, 0.01), snappedf(frame_ms, 0.1), snappedf(scripts, 0.1), snappedf(render, 0.1)])
@@ -277,6 +305,8 @@ func _process(_delta: float) -> void:
 			["own_ms", scripts + render],
 			["script_ms", scripts],
 			["render_cpu_ms", render],
+			["drawing_ms", drawing],
+			["server_ms", server],
 			["gpu_ms", RenderingServer.viewport_get_measured_render_time_gpu(rid)],
 			["draw_calls", _vp.get_render_info(Viewport.RENDER_INFO_TYPE_CANVAS, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)],
 			["objects", _vp.get_render_info(Viewport.RENDER_INFO_TYPE_CANVAS, Viewport.RENDER_INFO_OBJECTS_IN_FRAME)],
@@ -288,6 +318,69 @@ func _process(_delta: float) -> void:
 			["nodes", Performance.get_monitor(Performance.OBJECT_NODE_COUNT)],
 			["orphans", Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)]]:
 		m.get_or_add(pair[0], []).append(float(pair[1]))
+
+
+func _on_pre_draw() -> void:
+	_pre_draw = Time.get_ticks_usec()
+	_redraw_note("")
+
+
+## --redraws: every canvas item of the screen tells when it draws itself again. A node's draw signal comes after its
+## built-in drawing and before its script's _draw: the time up to the next signal is counted as its own (a node drawn
+## by a function connected to its signal ran it just before: the time since the signal before is its own instead).
+func _watch_redraws(root: Node) -> void:
+	var all: Array[Node] = root.find_children("*", "CanvasItem", true, false)
+	all.append(root)
+	for n: Node in all:
+		var ci := n as CanvasItem
+		if ci == null:
+			continue
+		var script: Script = ci.get_script()
+		var what: String = script.resource_path.get_file() if script else ci.get_class()
+		var named := not String(ci.name).begins_with("@")
+		var kind := "%s %s" % [what, _plain_name(ci.name)] if named else what
+		var by_signal := script == null and not ci.draw.get_connections().is_empty()
+		if by_signal:
+			var host := ci.get_parent()
+			var host_script: Script = host.get_script() if host else null
+			kind += " (drawn by a function, under %s)" % (host_script.resource_path.get_file() if host_script else _plain_name(host.name) if host else "?")
+		ci.draw.connect(_redraw_note.bind(kind, by_signal))
+
+
+func _plain_name(n: StringName) -> String:
+	var out := ""
+	for ch in String(n):
+		if not ch.is_valid_int():
+			out += ch
+	return out
+
+
+func _redraw_note(kind: String, by_signal := false) -> void:
+	var now := Time.get_ticks_usec()
+	if _phase == "run":
+		var to := kind if by_signal else _redraw_prev
+		if to == "":
+			to = "(before the first draw: deferred calls)"
+		var row: Array = _redraws.get_or_add(to, [0, 0])
+		row[1] += now - _redraw_at
+		if kind != "":
+			_redraws.get_or_add(kind, [0, 0])[0] += 1
+	_redraw_prev = "" if by_signal else kind
+	_redraw_at = now
+
+
+func _print_redraws() -> void:
+	var rows := []
+	var total := 0.0
+	for kind: String in _redraws:
+		var r: Array = _redraws[kind]
+		total += r[1]
+		rows.append([r[1] / 1000.0 / maxf(_redraw_frames, 1.0), float(r[0]) / maxf(_redraw_frames, 1.0), kind])
+	rows.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
+	print("nodes drawing themselves again during the run (%.2f ms a frame in all; ms a frame, times a frame, node):" % [
+			total / 1000.0 / maxf(_redraw_frames, 1.0)])
+	for r: Array in rows.slice(0, _redraw_list):
+		print("  %6.3f  %6.1f  %s" % r)
 
 
 ## The texture memory a phone holds now, in bytes (this tool's render target left out). A machine without
@@ -392,6 +485,13 @@ func _report(device: String, px: Vector2i, out: String) -> bool:
 				row.work_ms_p99, row.work_ms_max, row.frames_over_budget, row.script_ms_p99, row.render_cpu_ms_p99,
 				row.texture_mb_max, row.video_mb_max, row.ram_mb_max, row.draw_calls_max, row.objects_max, row.primitives_max, row.nodes_max])
 	print("(work: wall ms per frame; script and render: 99th percentile ms)")
+	if table.has("run"):
+		var r: Dictionary = table.run
+		print("a frame of play, mean ms: scripts %.2f, then drawing code and deferred calls %.2f, then the rendering server %.2f (of it %.2f its own work), the rest %.2f" % [
+				r.script_ms_mean, r.drawing_ms_mean, r.server_ms_mean, r.render_cpu_ms_mean,
+				r.work_ms_mean - r.script_ms_mean - r.drawing_ms_mean - r.server_ms_mean])
+	if _redraw_list > 0:
+		_print_redraws()
 	var texture_peak := 0.0
 	for phase: String in table:
 		if phase != "load":

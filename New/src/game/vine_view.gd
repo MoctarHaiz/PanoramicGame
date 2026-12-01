@@ -70,6 +70,20 @@ var _back: Node2D  # round 12: the liana behind (BackLiana)
 var _taut := 0.0  # round 12: 0..1, how taut his weight pulls it about his hands (eased)
 var _clock := 0.0
 var _hero_x := -999.0  # round 22: his play x (drawing only: the rope's own swell fades out round his hands)
+## Play y at the top of the screen (WorldView): what hangs wholly above it is not drawn.
+var view_top := 0.0
+## 2026-12-01: the vine was worked out again every frame, all of it: ~150 slices of rope, each some 60 calls of script
+## and two draw commands, 1.6 ms of a 7 ms frame, on screen or above its top (perf.tscn --redraws). Away from his hands
+## its shape is fixed in the level, the breeze aside: that part is worked out once for each place and kept.
+const STEP := 12.0  ## units a slice of the rope is long
+const NEAR := 230.0  ## units either side of him within which his weight shapes the rope (_drawn_sag's reach)
+var _slices := {}  # slice (level x / STEP) -> [the rope's own swag there, its thickness, where its picture reads (u)]
+var _own := {}  # a knot, a wrap or a leaf slot (_sag_kept's key) -> the rope's own swag there
+var _back_own := {}  # an eighth of a span of the liana behind -> its swag there
+var _strip_idx := PackedInt32Array()  # a strip's triangles (_strip)
+var _flat := Stamps.new()  # the wraps and the knots: flat shapes, one draw call
+static var _square: Stamps.Shape  # (0,0)-(1,1)
+static var _disc: Stamps.Shape  # draw_circle's 64 sides, radius 1
 
 
 ## Each frame (WorldView): whether he hangs from the vine, and where (play x).
@@ -104,6 +118,14 @@ func _process(_delta: float) -> void:
 ## a slow breeze.
 func sag_at(x: float) -> float:
 	var lx := x + scroll
+	var held := _held(lx)
+	var weight := dip * exp(-pow((x - _hold_x) / REACH, 2.0))
+	return held[0] + held[1] * _slack_k(x) + weight + sin(_clock * 1.3 + lx * 0.021) * 0.8
+
+
+## What is fixed in the level of the vine he hangs from, at level x: [the line between its knots, how deep its span
+## hangs under it when slack].
+func _held(lx: float) -> PackedFloat64Array:
 	var i := _span_at(lx)
 	var a := _knot_x(i)
 	var b := _knot_x(i + 1)
@@ -112,9 +134,7 @@ func sag_at(x: float) -> float:
 	# (round 9: level at its knots, a smooth wave: the V at each knot read as bunting pinned up;
 	# round 10, "a regular sine wave": runs of spans pulled nearly taut, others hanging deep)
 	var slack := _slack(i)
-	var hang := pow(sin(PI * t), 1.6) * (SAG_MIN + (SAG_MAX - SAG_MIN) * _rand(i * 7 + 3)) * slack * (b - a) / SPAN
-	var weight := dip * exp(-pow((x - _hold_x) / REACH, 2.0))
-	return knots + hang * _slack_k(x) + weight + sin(_clock * 1.3 + lx * 0.021) * 0.8
+	return PackedFloat64Array([knots, pow(sin(PI * t), 1.6) * (SAG_MIN + (SAG_MAX - SAG_MIN) * _rand(i * 7 + 3)) * slack * (b - a) / SPAN])
 
 
 ## Round 12: how much of a span's sag is left at play x: his weight pulls the vine nearly taut about
@@ -167,22 +187,32 @@ static func _rand(n: int) -> float:
 ## Round 10: a thinner liana behind the one he hangs from, tied at other places and hanging lower
 ## (one rope alone read as a clothesline): units it hangs down at level x.
 func _back_sag(lx: float) -> float:
+	return _back_own_sag(lx) + sin(_clock * 1.1 + lx * 0.017) * 1.2
+
+
+## ... the breeze aside: fixed in the level.
+func _back_own_sag(lx: float) -> float:
 	var span := SPAN * BACK_SPAN
 	# (round 23: its spans of uneven length, a slow warp along it, and their sags from taut to deep: no even wave)
 	var wx := lx + 90.0 * sin(lx * 0.0019 + 1.3)
 	var i := floori(wx / span)
 	var t := wx / span - i
 	var knots := lerpf((_rand(i * 41 + 3) - 0.4) * 18.0, (_rand((i + 1) * 41 + 3) - 0.4) * 18.0, t)
-	return knots + pow(sin(PI * t), 1.6) * (5.0 + 56.0 * pow(_rand(i * 23 + 9), 1.5)) + sin(_clock * 1.1 + lx * 0.017) * 1.2
+	return knots + pow(sin(PI * t), 1.6) * (5.0 + 56.0 * pow(_rand(i * 23 + 9), 1.5))
 
 
 ## Round 22: how far down the rope is drawn at play x: sag_at() round his hands (he hangs there), and away from them its
 ## own swags between its own knots (_alt_knot_x()), so the rhythm never repeats with the knots of the rules.
 func _drawn_sag(x: float) -> float:
-	var away := smoothstep(70.0, 230.0, absf(x - _hero_x))
+	var away := smoothstep(70.0, NEAR, absf(x - _hero_x))
 	if away <= 0.0:
 		return sag_at(x)
 	var lx := x + scroll
+	return lerpf(sag_at(x), _own_sag(lx) + sin(_clock * 1.3 + lx * 0.021) * 0.8, away)
+
+
+## The drawn rope's own swag at level x, the breeze aside: fixed in the level.
+func _own_sag(lx: float) -> float:
 	var i := floori(lx / ALT_SPAN)
 	if lx < _alt_knot_x(i):
 		i -= 1
@@ -199,8 +229,42 @@ func _drawn_sag(x: float) -> float:
 	var f := u - floorf(u)
 	var swell := lerpf(_rand(floori(u) * 11 + 5), _rand((floori(u) + 1) * 11 + 5), f * f * (3.0 - 2.0 * f))
 	# (round 23: the whole line rides high over some stretches and low over others: it rises and falls, no even line)
-	var own := knots + pow(sin(PI * t), 1.4) * depth + DRIFT * (smoothstep(0.2, 1.0, swell) * 1.7 - 0.75) + sin(_clock * 1.3 + lx * 0.021) * 0.8
-	return lerpf(sag_at(x), own, away)
+	return knots + pow(sin(PI * t), 1.4) * depth + DRIFT * (smoothstep(0.2, 1.0, swell) * 1.7 - 0.75)
+
+
+## _drawn_sag() at a place fixed in the level (`key`: a knot, a wrap, a leaf slot): away from his hands the rope's own
+## swag there is worked out once and kept, only the breeze moves it.
+func _sag_kept(key: int, x: float) -> float:
+	if absf(x - _hero_x) < NEAR:
+		return _drawn_sag(x)
+	var lx := x + scroll
+	var own: Variant = _own.get(key)
+	if own == null:
+		own = _own_sag(lx)
+		_own[key] = own
+	return own + sin(_clock * 1.3 + lx * 0.021) * 0.8
+
+
+## What never changes of the rope at slice n (level x n * STEP): [its own swag, its thickness, where along the rope
+## picture it reads (u), then _held()'s two: the vine under his hands].
+func _slice(n: int) -> PackedFloat64Array:
+	var kept: Variant = _slices.get(n)
+	if kept != null:
+		return kept
+	var lx := n * STEP
+	var held := _held(lx)
+	var s := PackedFloat64Array([_own_sag(lx), _rope_h_at(lx), _twist_u(lx) / (TEXTURE.get_width() / 2.0), held[0], held[1]])
+	_slices[n] = s
+	return s
+
+
+## The triangles of a strip of `quads` slices, its points in pairs (upper, lower) along it: each slice cut as
+## draw_primitive cuts a quad (corners 0-1-2, then 0-2-3).
+func _strip(quads: int) -> PackedInt32Array:
+	for q in range(_strip_idx.size() / 6, quads):
+		var a := q * 2
+		_strip_idx.append_array([a, a + 2, a + 3, a, a + 3, a + 1])
+	return _strip_idx.slice(0, quads * 6)
 
 
 ## Round 22: the level x of the drawn rope's knot i (tied at uneven places; round 23: more uneven).
@@ -227,6 +291,19 @@ func _ready() -> void:
 	_back.show_behind_parent = true
 	_back.draw.connect(_draw_back)
 	add_child(_back)
+	_flat.plain = true  # (under the ink shader: it reads the picture round each point)
+	if _square == null:
+		var t := Tris.new()
+		t.poly(PackedVector2Array([Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]), Color.WHITE)
+		_square = Stamps.of(t)
+		t = Tris.new()
+		var ring := PackedVector2Array()
+		var white := PackedColorArray()
+		for k in 64:
+			ring.append(Vector2.from_angle(k * TAU / 64.0))
+			white.append(Color.WHITE)
+		t.fan(ring, white)
+		_disc = Stamps.of(t)
 
 
 func _draw_back() -> void:
@@ -237,23 +314,39 @@ func _draw_back() -> void:
 	_draw_strands(x0, x1)
 	var h := TEXTURE.get_height() / float(VARIANTS)
 	var th := float(TEXTURE.get_height())
-	# the liana behind: darker (in the shade behind), thinner, its spans longer
-	var back := PackedColorArray([BACK_TINT, BACK_TINT, BACK_TINT, BACK_TINT])
+	# the liana behind: darker (in the shade behind), thinner, its spans longer; one picture, tiling (2026-11-13: a span
+	# of another stepped at its joint), its rope only (round 20: it drew the whole span picture squashed, leaves and
+	# all). One strip of slices, an eighth of a span each, the picture running on along it.
 	var span := SPAN * BACK_SPAN
 	var bfirst := floori((x0 + scroll) / span)
-	for i in range(bfirst, bfirst + int((x1 - x0) / span) + 2):
-		var v := 1  # (2026-11-13: one picture, tiling: a span of another stepped at its joint)
-		var left := i * span - scroll
-		for k in SLICES:
-			var a := left + span * k / SLICES
-			var b := left + span * (k + 1) / SLICES
-			var ya := Y + 2.0 + _back_sag(a + scroll)
-			var yb := Y + 2.0 + _back_sag(b + scroll)
-			# (round 20: its rope only, thinner: it drew the whole span picture squashed, leaves and all)
-			var bh := ROPE_H * 0.45
-			_back.draw_primitive(PackedVector2Array([Vector2(a, ya), Vector2(b, yb), Vector2(b, yb + bh), Vector2(a, ya + bh)]),
-					back, PackedVector2Array([Vector2(float(k) / SLICES, v * h / th), Vector2(float(k + 1) / SLICES, v * h / th),
-					Vector2(float(k + 1) / SLICES, (v * h + ROPE_PX) / th), Vector2(float(k) / SLICES, (v * h + ROPE_PX) / th)]), TEXTURE)
+	var m0 := bfirst * SLICES
+	var quads := (int((x1 - x0) / span) + 2) * SLICES
+	var bh := ROPE_H * 0.45
+	var v0 := h / th
+	var v1 := (h + ROPE_PX) / th
+	var pts := PackedVector2Array()
+	pts.resize((quads + 1) * 2)
+	var uv := PackedVector2Array()
+	uv.resize((quads + 1) * 2)
+	var low := -INF
+	var wind := _clock * 1.1
+	for j in quads + 1:
+		var m := m0 + j
+		var lx := m * span / SLICES
+		var own: Variant = _back_own.get(m)
+		if own == null:
+			own = _back_own_sag(lx)
+			_back_own[m] = own
+		var x := lx - scroll
+		var y: float = Y + 2.0 + own + sin(wind + lx * 0.017) * 1.2
+		pts[j * 2] = Vector2(x, y)
+		pts[j * 2 + 1] = Vector2(x, y + bh)
+		uv[j * 2] = Vector2(float(m) / SLICES, v0)
+		uv[j * 2 + 1] = Vector2(float(m) / SLICES, v1)
+		low = maxf(low, y + bh)
+	if low >= view_top:
+		RenderingServer.canvas_item_add_triangle_array(_back.get_canvas_item(), _strip(quads), pts, PackedColorArray([BACK_TINT]), uv,
+				PackedInt32Array(), PackedFloat32Array(), TEXTURE.get_rid())
 
 
 ## Round 19: from some knots a strand climbs out of the top of the screen (the liana hangs from the canopy),
@@ -265,8 +358,8 @@ func _draw_strands(x0: float, x1: float) -> void:
 	var first := floori((x0 + scroll) / ALT_SPAN) - 1
 	for i in range(first, first + int((x1 - x0) / ALT_SPAN) + 3):
 		var kx := _alt_knot_x(i) - scroll
-		var ky := Y + _drawn_sag(kx) + 3.0
-		if not is_finite(ky):
+		var ky := Y + _sag_kept(i * 4 + 1, kx) + 3.0
+		if not is_finite(ky) or ky + 8.0 < view_top:  # (it climbs from its knot: all of it above the screen's top)
 			continue
 		if _climbs(i):
 			var dx := (_rand(i * 41 + 3) - 0.5) * 120.0
@@ -303,6 +396,8 @@ func _cluster(ci: CanvasItem, seed: int, x: float, y: float, tint: Color, scale_
 	var k := (0.4 + _rand(seed * 7 + 3) * 0.3) * scale_k  # (units a px: 0.5 is the picture's own scale)
 	var size := src.size * k
 	var lean := (_rand(seed * 11 + 4) - 0.5) * 0.5
+	if y + absf(size.x) + size.y + 2.0 < view_top:  # (above the screen's top)
+		return
 	if _rand(seed * 13 + 5) < 0.5:
 		size.x = -size.x  # mirrored in place
 	ci.draw_set_transform(Vector2(x, y), lean, Vector2.ONE)
@@ -319,66 +414,89 @@ func _draw() -> void:
 		return
 	var x0 := -view_left - SPAN
 	var x1 := view_width - view_left + SPAN
-	var h := TEXTURE.get_height() / float(VARIANTS)
 	var th := float(TEXTURE.get_height())
-	var white := PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE])
 	# 2026-11-13 (the blind judge: "a nearly ruler-straight, uniformly patterned rope … a tiled strip"; it asked for "an
 	# irregular, sagging liana"): one rope along the level, not spans of a picture side by side (each span's own thickness
 	# stepped at its knot, its leaves' tips cut by the rows drawn): the picture runs on in level x (vine.png tiles), its
 	# thickness swells and thins slowly along it, it is wound with a few wraps at uneven places
 	var top := 0.0
-	var bottom := ROPE_PX / th
-	var tw := float(TEXTURE.get_width()) / 2.0  # units the rope picture is long
-	var quads: Array[PackedVector2Array] = []  # (round 22: the rope's slices, worked out once: the ink under them all, then
-	var uvs: Array[PackedVector2Array] = []  # the rope, each in one batch: ink and rope taking turns broke the batch)
-	var step := 12.0
-	var a := floorf((x0 + scroll) / step) * step - scroll
-	var ha := _rope_h(a)
-	var ya := Y + _drawn_sag(a) + ROPE_PX * 0.25 - ha * 0.45  # (its middle where the old rope's was: his fists on it)
-	while a < x1:
-		var b := a + step
-		var hb := _rope_h(b)
-		var yb := Y + _drawn_sag(b) + ROPE_PX * 0.25 - hb * 0.45
-		var ua := _twist_u(a + scroll) / tw
-		var ub := _twist_u(b + scroll) / tw
-		quads.append(PackedVector2Array([Vector2(a, ya), Vector2(b, yb), Vector2(b, yb + hb), Vector2(a, ya + ha)]))
-		uvs.append(PackedVector2Array([Vector2(ua, top), Vector2(ub, top), Vector2(ub, bottom), Vector2(ua, bottom)]))
-		a = b
-		ya = yb
-		ha = hb
-	# (round 22: an ink line round the rope, as round the characters: a dark band a little wider behind it)
-	var ink := PackedColorArray([INK, INK, INK, INK])
-	var out := [Vector2(0, -1.3), Vector2(0, -1.3), Vector2(0, 1.3), Vector2(0, 1.3)]
-	for q in quads:
-		draw_primitive(PackedVector2Array([q[0] + out[0], q[1] + out[1], q[2] + out[2], q[3] + out[3]]), ink, PackedVector2Array())
-	for j in quads.size():
-		draw_primitive(quads[j], white, uvs[j], TEXTURE)
-	_draw_wraps(x0, x1)
-	# the knots where a strand is tied on (round 22: only those: a lump at every knot read as bunting pinned up): a
-	# lump of wound rope, a shade under it
-	var alt_first := floori((x0 + scroll) / ALT_SPAN) - 1
-	for i in range(alt_first, alt_first + int((x1 - x0) / ALT_SPAN) + 3):
-		if not _climbs(i):
-			continue
-		var kx := _alt_knot_x(i) - scroll
-		var ky := Y + _drawn_sag(kx) + ROPE_PX * 0.25
-		if not is_finite(ky):
-			continue
-		var r := ROPE_H * (0.42 + 0.1 * _rand(i * 7 + 3))
-		draw_set_transform(Vector2(kx + 1.0, ky + 2.0), 0.0, Vector2(1.25, 0.95))
-		draw_circle(Vector2.ZERO, r * 1.15, Color(0.1, 0.06, 0.05, 0.4))
-		draw_set_transform(Vector2(kx, ky), 0.25, Vector2(1.2, 0.9))
-		draw_circle(Vector2.ZERO, r + 1.2, INK)
-		draw_circle(Vector2.ZERO, r, Color(0.3, 0.19, 0.12))
-		draw_circle(Vector2(-r * 0.22, -r * 0.24), r * 0.66, Color(0.5, 0.35, 0.22))
-		draw_circle(Vector2(-r * 0.36, -r * 0.4), r * 0.28, Color(0.72, 0.56, 0.36))
-		draw_set_transform_matrix(Transform2D.IDENTITY)
+	var bottom := ROPE_PX / th  # (along it the picture is half its width in units long: _slice)
+	# (round 22: an ink line round the rope, as round the characters: a dark band a little wider behind it, under all
+	# its slices.) 2026-12-01: the slices are two strips, the ink's then the rope's, a draw command each; what is fixed
+	# of each slice is kept (_slice), his weight and the breeze worked out each frame
+	var n0 := floori((x0 + scroll) / STEP)
+	var a0 := n0 * STEP - scroll
+	var count := ceili((x1 - a0) / STEP)
+	var rope := PackedVector2Array()
+	rope.resize((count + 1) * 2)
+	var inked := PackedVector2Array()
+	inked.resize((count + 1) * 2)
+	var uv := PackedVector2Array()
+	uv.resize((count + 1) * 2)
+	var low := -INF
+	var wind := _clock * 1.3
+	for j in count + 1:
+		var a := a0 + j * STEP
+		var s := _slice(n0 + j)
+		var ha := s[1]
+		var breeze := sin(wind + (a + scroll) * 0.021) * 0.8
+		var sag := s[0] + breeze
+		var off := absf(a - _hero_x)
+		if off < NEAR:  # (_drawn_sag(a): round him the vine he hangs from, sag_at(), its fixed parts kept)
+			var to := a - _hold_x
+			var held := s[3] + s[4] * (1.0 - _taut * 0.85 * exp(-pow(to / TAUT_REACH, 2.0))) + dip * exp(-pow(to / REACH, 2.0)) + breeze
+			var away := smoothstep(70.0, NEAR, off)
+			sag = held if away <= 0.0 else lerpf(held, sag, away)
+		var ya := Y + sag + ROPE_PX * 0.25 - ha * 0.45  # (its middle where the old rope's was: his fists on it)
+		rope[j * 2] = Vector2(a, ya)
+		rope[j * 2 + 1] = Vector2(a, ya + ha)
+		inked[j * 2] = Vector2(a, ya - 1.3)
+		inked[j * 2 + 1] = Vector2(a, ya + ha + 1.3)
+		uv[j * 2] = Vector2(s[2], top)
+		uv[j * 2 + 1] = Vector2(s[2], bottom)
+		low = maxf(low, ya + ha)
+	if low + 14.0 >= view_top:  # (the rope, its wraps and its knots: none reaches 14 units under its lower edge)
+		var ci := get_canvas_item()
+		var idx := _strip(count)
+		RenderingServer.canvas_item_add_triangle_array(ci, idx, inked, PackedColorArray([INK]))
+		RenderingServer.canvas_item_add_triangle_array(ci, idx, rope, PackedColorArray([Color.WHITE]), uv, PackedInt32Array(),
+				PackedFloat32Array(), TEXTURE.get_rid())
+		_draw_wraps(x0, x1)
+		# the knots where a strand is tied on (round 22: only those: a lump at every knot read as bunting pinned up): a
+		# lump of wound rope, a shade under it
+		var alt_first := floori((x0 + scroll) / ALT_SPAN) - 1
+		for i in range(alt_first, alt_first + int((x1 - x0) / ALT_SPAN) + 3):
+			if not _climbs(i):
+				continue
+			var kx := _alt_knot_x(i) - scroll
+			var ky := Y + _sag_kept(i * 4 + 1, kx) + ROPE_PX * 0.25
+			if not is_finite(ky):
+				continue
+			var r := ROPE_H * (0.42 + 0.1 * _rand(i * 7 + 3))
+			var shade := Transform2D(0.0, Vector2(1.25, 0.95), 0.0, Vector2(kx + 1.0, ky + 2.0))
+			_dot(shade, Vector2.ZERO, r * 1.15, Color(0.1, 0.06, 0.05, 0.4))
+			var lump := Transform2D(0.25, Vector2(1.2, 0.9), 0.0, Vector2(kx, ky))
+			_dot(lump, Vector2.ZERO, r + 1.2, INK)
+			_dot(lump, Vector2.ZERO, r, Color(0.3, 0.19, 0.12))
+			_dot(lump, Vector2(-r * 0.22, -r * 0.24), r * 0.66, Color(0.5, 0.35, 0.22))
+			_dot(lump, Vector2(-r * 0.36, -r * 0.4), r * 0.28, Color(0.72, 0.56, 0.36))
+		_flat.flush(ci)
 	_draw_leaves(self, x0, x1, false)
 
 
 ## 2026-11-13: units the rope is thick at play x: it swells and thins slowly along the level (a liana, not a cord).
 func _rope_h(x: float) -> float:
-	return ROPE_H * (0.7 + 0.5 * _smooth_rand((x + scroll) / 170.0, 3) + 0.14 * _smooth_rand((x + scroll) / 47.0, 5))
+	return _rope_h_at(x + scroll)
+
+
+## ... at level x.
+func _rope_h_at(lx: float) -> float:
+	return ROPE_H * (0.7 + 0.5 * _smooth_rand(lx / 170.0, 3) + 0.14 * _smooth_rand(lx / 47.0, 5))
+
+
+## A disc as draw_circle draws it, through `xf` (draw_set_transform's), among the flat shapes.
+func _dot(xf: Transform2D, at: Vector2, r: float, colour: Color) -> void:
+	_flat.put(_disc, xf * Transform2D(0.0, Vector2(r, r), 0.0, at), colour)
 
 
 ## 2026-11-13: where along the rope picture level x reads: its twist tighter and looser along the level (no even pitch).
@@ -406,15 +524,18 @@ func _draw_wraps(x0: float, x1: float) -> void:
 		for t in turns:
 			var x := wx + t * (3.6 + _rand(i * 79 + t))
 			var h := _rope_h(x) + 1.6
-			var yt := Y + _drawn_sag(x) + ROPE_PX * 0.25 - h * 0.45
+			var yt := Y + _sag_kept((i * 4 + t) * 4 + 2, x) + ROPE_PX * 0.25 - h * 0.45
 			if not is_finite(yt):
 				continue
 			var lean := 2.6
-			var band := PackedVector2Array([Vector2(x - 1.7, yt), Vector2(x + 1.7, yt), Vector2(x + 1.7 + lean, yt + h), Vector2(x - 1.7 + lean, yt + h)])
-			draw_colored_polygon(band, INK)
-			band = PackedVector2Array([Vector2(x - 1.0, yt + 0.6), Vector2(x + 1.0, yt + 0.6), Vector2(x + 1.0 + lean, yt + h - 0.6), Vector2(x - 1.0 + lean, yt + h - 0.6)])
-			draw_colored_polygon(band, Color(0.42, 0.3, 0.16))
-			draw_line(Vector2(x - 0.3, yt + 1.0), Vector2(x - 0.3 + lean * 0.45, yt + h * 0.45), Color(0.72, 0.6, 0.36), 0.7)
+			# (2026-12-01: its two slanting bands and its glint were two polygons and a line, a draw call each: the unit
+			# square put where each was, among the flat shapes)
+			_flat.put(_square, Transform2D(Vector2(3.4, 0.0), Vector2(lean, h), Vector2(x - 1.7, yt)), INK)
+			_flat.put(_square, Transform2D(Vector2(2.0, 0.0), Vector2(lean, h - 1.2), Vector2(x - 1.0, yt + 0.6)), Color(0.42, 0.3, 0.16))
+			var from := Vector2(x - 0.3, yt + 1.0)
+			var along := Vector2(lean * 0.45, h * 0.45 - 1.0)
+			var side := along.normalized().orthogonal() * 0.35
+			_flat.put(_square, Transform2D(along, side * -2.0, from + side), Color(0.72, 0.6, 0.36))
 
 
 ## Whether a strand climbs from knot i out of the top of the screen (it is tied on there).
@@ -434,7 +555,7 @@ func _draw_leaves(ci: CanvasItem, x0: float, x1: float, behind: bool) -> void:
 		var x := j * LEAF_CELL + _rand(j * 97 + 3) * LEAF_CELL * 0.6 - scroll
 		if absf(x - _hero_x) < 190.0:  # (none round his head and hands: a tangent with him)
 			continue
-		var y := Y + _drawn_sag(x) + ROPE_H * 0.45
+		var y := Y + _sag_kept(j * 4 + 3, x) + ROPE_H * 0.45
 		if not is_finite(y):
 			continue
 		var tint := _leaf_tint(j * 3 + 1) * (Color(0.72, 0.72, 0.74) if behind else Color.WHITE)
@@ -443,6 +564,8 @@ func _draw_leaves(ci: CanvasItem, x0: float, x1: float, behind: bool) -> void:
 			var src: Rect2 = TENDRILS[pick]
 			var k := 0.45 + _rand(j * 7 + 4) * 0.2
 			var size := Vector2(src.size.x * k, src.size.y * k * (1.0 + _rand(j * 11 + 6) * 0.5))
+			if y + absf(size.x) + size.y < view_top:  # (above the screen's top)
+				continue
 			if _rand(j * 13 + 8) < 0.5:
 				size.x = -size.x
 			ci.draw_set_transform(Vector2(x, y - 2.0), sin(_clock * 0.9 + j) * 0.05, Vector2.ONE)

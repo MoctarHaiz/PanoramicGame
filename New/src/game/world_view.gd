@@ -460,6 +460,7 @@ func refresh(delta := 0.0) -> void:
 		layer.scroll = scroll
 		layer.view_left = view_left
 		layer.view_width = view_width
+	_vine.view_top = view_top
 	_canopy.dusk = _background.dusk
 	var lift := maxf(World.VIEW_H - view_bottom, 0.0) * BACKDROP_FOLLOW
 	_background.position.y = -lift
