@@ -601,6 +601,13 @@ func _draw_radio(safe: Rect2) -> void:
 	var f: Font = Ui.font_body
 	var fs := 24
 	var tw := f.get_string_size(_radio, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	# (the completeness pass of 2026-12-01, a tablet in French: "Larbaâ Nath Irathen : Avion de rechange prêt. Maintiens
+	# pour décoller." is 893 wide on a screen of 853, its plate's two ends off the screen, its last words cut when it
+	# stood at the left end: a line longer than the screen is set smaller, whole)
+	var room := safe.size.x - 24.0
+	if tw + 90.0 > room:
+		fs = maxi(int(fs * (room - 90.0) / tw), 16)
+		tw = f.get_string_size(_radio, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var box := Rect2(v.x * 0.5 - (tw + 90.0) * 0.5, safe.end.y - 66.0, tw + 90.0, 50.0)
 	# never over the villagers below: where it stands, else the middle, else the bottom's left or right end, the first
 	# clear of them all, with room on its right for the next one walking in (the polish pass, round 70: the first
