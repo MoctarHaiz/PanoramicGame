@@ -105,6 +105,10 @@ var _far_seeds: Array = []
 var _cloud_seeds: Array = []
 var _front_seeds: Array = []
 var _dot_tex: Texture2D  # a round dot: the landscape's many small round things, two triangles each (not a circle's fan)
+const HILL_STEP := 160.0  ## the hills' ridge: a point every so many of their units
+const HILL_SPAN := 16  ## a stretch of the hills, built once and kept (_build_hills): so many steps long
+var _hill_passes: Array[Node2D] = []  # under the hills' layer: what is drawn first, each stretch a child of each
+var _hills := {}  # a stretch's number -> its nodes, one under each pass
 
 
 func setup(w: FlightWorld) -> void:
@@ -158,7 +162,10 @@ func setup(w: FlightWorld) -> void:
 		add_child(n)
 		_layers[spec[0]] = [n, spec[1]]
 	(_layers[&"far"][0] as Node2D).draw.connect(_draw_far)
-	(_layers[&"hills"][0] as Node2D).draw.connect(_draw_hills)
+	for turn in 5:  # the hills: their ground, what is worked on it, its groves, its slopes' things, the near things
+		var n := Node2D.new()
+		(_layers[&"hills"][0] as Node2D).add_child(n)
+		_hill_passes.append(n)
 	(_layers[&"clouds"][0] as Node2D).draw.connect(_draw_clouds_back)
 	(_layers[&"sky"][0] as Node2D).draw.connect(_draw_storms)
 	(_layers[&"land"][0] as Node2D).draw.connect(_draw_land)
@@ -181,7 +188,9 @@ func update(delta: float) -> void:
 	for k: StringName in _layers:
 		var n: Node2D = _layers[k][0]
 		n.position = cam * (1.0 - float(_layers[k][1]))
-		n.queue_redraw()
+		if k != &"hills":  # (built a stretch at a time and kept: _tend_hills)
+			n.queue_redraw()
+	_tend_hills()
 	_age_puffs(delta)
 	_boom_age += delta
 	_bolt_age += delta
@@ -340,30 +349,49 @@ func _hill_y(x: float) -> float:
 ## white minaret here and there; olive trees dotted down its slopes, bigger the nearer; in the nearer bands its own
 ## things small with distance (olive and fig trees, prickly pears, limestone, each on its shadow): one ground going
 ## away, not a green wall.
-## (2026-11-24, the owner's "optimize") In four Brushes, one draw call each (they were ~600): the ground (its bands,
-## the terraces' walls, the warm patches), the groves on the terraces, the slopes' maquis, olive trees and villages
-## and the near things' shadows, then the near things. (The groves now stand over the warm patches of the next stretch,
-## as on the ground they grow from; a village's foot over the top terrace's olive trees, as before.)
-func _draw_hills() -> void:
-	var layer: Node2D = _layers[&"hills"][0]
+## (2026-11-24, the owner's "optimize") In Brushes, one draw call each (they were ~600 calls): the ground (its bands),
+## what is worked on it (the terraces' walls, the warm patches), the groves on the terraces, the slopes' maquis, olive
+## trees and villages and the near things' shadows, then the near things. (The groves now stand over the warm patches
+## of the next stretch, as on the ground they grow from; a village's foot over the top terrace's olive trees, as before.)
+## (2026-12-01, the rejection's "performance" pass) Built once, a stretch of HILL_SPAN steps at a time as it comes into
+## view, and kept while it is near: all of it is a matter of x alone, yet it was worked out again every frame, ~600
+## shapes in script: 2.6 ms of a 7.3 ms frame on a desktop (perf.tscn --hide=Hills). Each pass is a node, each stretch
+## a child of each: all the ground first, then what is on it, as when it was one picture.
+func _tend_hills() -> void:
+	var seen := _seen(0.4, 600.0)
+	var span := HILL_STEP * HILL_SPAN
+	var first := int(floorf(seen.position.x / span))
+	var last := int(floorf(seen.end.x / span))
+	for i in range(first, last + 1):
+		if not _hills.has(i):
+			_build_hills(i)
+	for i: int in _hills.keys():
+		if i < first - 1 or i > last + 1:
+			for n: Node2D in _hills[i]:
+				n.queue_free()
+			_hills.erase(i)
+
+
+## A stretch of the hills: its points from x0 to x0 + HILL_SPAN steps (its last point is the next stretch's first: the
+## bands meet edge to edge, the lines end to end, cut square).
+func _build_hills(stretch: int) -> void:
 	var ground := _flat()
 	var ci := ground
+	var worked := _flat()
 	var groves := Brush.new(_tex["props"])
 	var slopes := _flat()
 	var near := Brush.new(_tex["props"])
-	var seen := _seen(0.4, 600.0)
-	var x0 := floorf(seen.position.x / 160.0) * 160.0
+	var x0 := stretch * HILL_STEP * HILL_SPAN
 	var tones := [Color("a9b78e"), Color("96a978"), Color("839b65"), Color("718c54")]
 	var drops := [0.0, 70.0, 170.0, 320.0]
 	var ridge := PackedVector2Array()
 	var edges: Array[PackedVector2Array] = []
 	for b in tones.size():
 		var pts := PackedVector2Array()
-		var x := x0
-		while x <= seen.end.x + 160.0:
+		for s in HILL_SPAN + 1:
+			var x := x0 + s * HILL_STEP
 			var dy: float = drops[b] + (18.0 * sin(x / 520.0 + b * 1.7) if b > 0 else 0.0)
 			pts.append(Vector2(x, _hill_y(x) + dy * (1.0 + 0.25 * b)))
-			x += 160.0
 		if b == 0:
 			ridge = pts
 		edges.append(pts)
@@ -372,11 +400,12 @@ func _draw_hills() -> void:
 		poly.append(Vector2(pts[0].x, 6000.0))
 		ci.draw_colored_polygon(poly, tones[b])
 		if b > 0:
-			ci.draw_polyline(pts, Color(0.18, 0.26, 0.1, 0.3), 3.0, true)
-	ci.draw_polyline(ridge, Color("5f7045"), 3.5, true)
+			ci.line(pts, Color(0.18, 0.26, 0.1, 0.3), 3.0, false)
+	ci.line(ridge, Color("5f7045"), 3.5, false)
 	# the slopes worked by hand: stretches of terraces along the contour (a dry-stone wall, its light top over a dark
 	# foot) planted with olive groves in rows (the painted olive tree, small), and warm patches of dry grass and red
 	# earth between them
+	ci = worked
 	var tall := [87.0, 168.0, 305.0, 300.0]
 	for b in edges.size():
 		var e := edges[b]
@@ -391,7 +420,7 @@ func _draw_hills() -> void:
 		for i in e.size() - 1:
 			var a := e[i]
 			var c := e[i + 1]
-			var h := fposmod(floorf(a.x / 160.0) * 0.4137 + b * 0.53, 1.0)
+			var h := fposmod(floorf(a.x / HILL_STEP) * 0.4137 + b * 0.53, 1.0)
 			if h < 0.5:
 				for t in 2:
 					var off: float = tall[b] * (0.3 + 0.38 * t)
@@ -427,11 +456,12 @@ func _draw_hills() -> void:
 				var d := fposmod(h2 * 5.3 + q * 0.29, 1.0)
 				var at := e[i].lerp(e[i + 1], fposmod(u * 1.7 + q * 0.33, 1.0)) + Vector2(0, 8.0 + depth * d)
 				_far_olive(ci, at, (0.45 + 0.22 * b) * (0.8 + 0.4 * d), olive)
-	# the villages on the crests (each top of the ridge, and more along it), a few olive trees between them
-	for i in range(1, ridge.size() - 1):
+	# the villages on the crests (each top of the ridge, and more along it), a few olive trees between them (each
+	# stretch its own points but its last, the next one's first)
+	for i in ridge.size() - 1:
 		var p := ridge[i]
-		var seed := int(floorf(p.x / 160.0))
-		var top := p.y <= ridge[i - 1].y and p.y < ridge[i + 1].y
+		var seed := int(floorf(p.x / HILL_STEP))
+		var top := p.y <= _hill_y(p.x - HILL_STEP) and p.y < _hill_y(p.x + HILL_STEP)
 		if top or posmod(seed * 7, 10) < 2:
 			_village(ci, p + Vector2(0, 8.0), (1.25 if top else 1.0) + 0.1 * float(posmod(seed, 3)), seed, 0.15)
 			continue
@@ -452,8 +482,20 @@ func _draw_hills() -> void:
 			var w := size_of(kind).x * k
 			_dot(ci, at + Vector2(0, -2.0), w * 0.45, Color((tones[b] as Color).darkened(0.3), 0.7), 0.16)
 			_piece(near, kind, at, k, Vector2(0.5, 0.97), 0.0, h > 1.5, tint)
-	for brush: Brush in [ground, groves, slopes, near]:
-		brush.flush(layer.get_canvas_item())
+	var nodes: Array[Node2D] = []
+	var brushes: Array[Brush] = [ground, worked, groves, slopes, near]
+	for turn in brushes.size():
+		nodes.append(_kept(brushes[turn], _hill_passes[turn]))
+	_hills[stretch] = nodes
+
+
+## A node under `under` that shows what `brush` holds, and keeps it: painted again whenever the node is redrawn (on
+## entering the tree, on being shown again).
+func _kept(brush: Brush, under: Node2D) -> Node2D:
+	var n := Node2D.new()
+	n.draw.connect(func() -> void: brush.paint(n.get_canvas_item()))
+	under.add_child(n)
+	return n
 
 
 ## A far olive tree: a short trunk and a round, lumpy crown.

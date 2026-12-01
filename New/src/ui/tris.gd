@@ -97,9 +97,10 @@ func loop(pts: PackedVector2Array, colour: Color, width: float) -> void:
 	_stroke(pts, colour, width, true)
 
 
-## A smoothed line `width` wide through `pts`, open at both ends.
-func line(pts: PackedVector2Array, colour: Color, width: float) -> void:
-	_stroke(pts, colour, width, false)
+## A smoothed line `width` wide through `pts`, open at both ends. Without `caps` its ends are cut square at its first
+## and last points, not faded out past them: for a line made in pieces that meet end to end.
+func line(pts: PackedVector2Array, colour: Color, width: float, caps := true) -> void:
+	_stroke(pts, colour, width, false, true, caps)
 
 
 ## A line `width` wide through `pts` with hard edges (an unsmoothed polyline's: mitred joints, square ends at the points).
@@ -122,20 +123,27 @@ func is_empty() -> bool:
 	return indices.is_empty()
 
 
-func flush(ci: RID) -> void:
+## Draws what was gathered into the canvas item and keeps it: for a picture made once and drawn again whenever its
+## canvas item is (scenery built a stretch at a time).
+func paint(ci: RID) -> void:
 	if not indices.is_empty():
 		if texture:
 			RenderingServer.canvas_item_add_triangle_array(ci, indices, points, colours, uvs, PackedInt32Array(),
 					PackedFloat32Array(), texture.get_rid())
 		else:
 			RenderingServer.canvas_item_add_triangle_array(ci, indices, points, colours)
+
+
+## Draws what was gathered into the canvas item, and starts afresh.
+func flush(ci: RID) -> void:
+	paint(ci)
 	points = PackedVector2Array()
 	colours = PackedColorArray()
 	indices = PackedInt32Array()
 	uvs = PackedVector2Array()
 
 
-func _stroke(pts: PackedVector2Array, colour: Color, width: float, closed: bool, smooth := true) -> void:
+func _stroke(pts: PackedVector2Array, colour: Color, width: float, closed: bool, smooth := true, caps := true) -> void:
 	var n := pts.size()
 	if closed and n > 2 and pts[0].is_equal_approx(pts[n - 1]):
 		n -= 1  # (an outline closed by repeating its first point)
@@ -158,7 +166,7 @@ func _stroke(pts: PackedVector2Array, colour: Color, width: float, closed: bool,
 		var b := base + ((i + 1) % n) * 4
 		for k in 3:
 			indices.append_array([a + k, b + k, b + k + 1, a + k, b + k + 1, a + k + 1])
-	if closed:
+	if closed or not caps:
 		return
 	for end: Array in [[0, 1], [n - 1, n - 2]]:  # an open line's ends: its core stops there, then fades over the band
 		var at: Vector2 = pts[end[0]]
