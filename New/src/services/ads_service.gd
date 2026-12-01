@@ -86,7 +86,7 @@ func start() -> void:
 		_finish_consent()
 		return
 	if Config.is_debug and OS.get_environment("CHAKAZULU_TOUR") == "1":
-		_after_consent()  # unattended screenshots (tests/device_tour.gd): test ads, no forms
+		_after_consent()  # an unattended start in the Simulator (tools/build_ios.sh --shot): test ads, no forms
 		return
 	get_tree().create_timer(CONSENT_TIMEOUT).timeout.connect(_finish_consent)
 	var params := ConsentRequestParameters.new()

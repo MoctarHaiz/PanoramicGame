@@ -6,9 +6,12 @@
 #                                    then Product > Archive > Distribute App.
 #   tools/build_ios.sh --check       the same, then compiles it for iPhone without signing (no Team ID
 #                                    needed), to catch build problems early
-#   tools/build_ios.sh --simulator ["iPhone 18 Pro Max"] [--tour]
-#                                    builds and starts the game in the iOS Simulator. With --tour the
-#                                    bot plays and screenshots go to build/ios-sim/shots/.
+#   tools/build_ios.sh --simulator ["iPhone 18 Pro Max"] [--shot]
+#                                    builds and starts the game in the iOS Simulator. With --shot it
+#                                    starts without the consent forms (test ads) and a picture of its
+#                                    menu goes to build/ios-sim/shots/. The Simulator draws the pictures
+#                                    kept sharp with mipmaps (the two logos, the results' hero) as black
+#                                    boxes: a real iPhone draws them.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -16,19 +19,23 @@ GODOT=${GODOT:-/Applications/Godot.app/Contents/MacOS/Godot}
 export DEVELOPER_DIR=${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}
 MODE=${1:-}
 
-# Home screen name ("Chaka Zulu", as on Android) and Apple's tracking prompt in
-# the player's language, in the en/fr InfoPlist.strings that Godot writes.
+# Home screen name ("Chaka Zulu", as on Android), Apple's tracking prompt and the photos prompt (the share
+# menu's "Save Image": the picture of a run) in the player's language, in the en/fr InfoPlist.strings that Godot writes.
 localize_plist() {
 	local app="$1/ChakaZulu"
 	/usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Chaka Zulu" "$app/ChakaZulu-Info.plist"
-	local lang text
+	local lang text photos
 	for lang in en fr; do
 		[[ -f "$app/$lang.lproj/InfoPlist.strings" ]] || continue
 		text="This lets us show you ads that are more relevant to you. Ads keep the game free."
-		[[ $lang == fr ]] && text="Cela nous permet de te montrer des pubs plus adaptées à tes goûts. Les pubs gardent le jeu gratuit."
+		photos="This lets you save the picture of your run to your photos."
+		if [[ $lang == fr ]]; then
+			text="Cela nous permet de te montrer des pubs plus adaptées à tes goûts. Les pubs gardent le jeu gratuit."
+			photos="Cela te permet d’enregistrer l’image de ta partie dans tes photos."
+		fi
 		sed -i '' '/^CFBundleDisplayName = /d' "$app/$lang.lproj/InfoPlist.strings"
-		printf 'CFBundleDisplayName = "Chaka Zulu";\nNSUserTrackingUsageDescription = "%s";\n' "$text" \
-			>> "$app/$lang.lproj/InfoPlist.strings"
+		printf 'CFBundleDisplayName = "Chaka Zulu";\nNSUserTrackingUsageDescription = "%s";\nNSPhotoLibraryAddUsageDescription = "%s";\n' \
+			"$text" "$photos" >> "$app/$lang.lproj/InfoPlist.strings"
 	done
 }
 
@@ -80,9 +87,9 @@ fi
 
 # ------------------------------------------------------------------ Simulator
 DEVICE_NAME=${2:-iPhone 18 Pro Max}
-[[ "$DEVICE_NAME" == "--tour" ]] && DEVICE_NAME="iPhone 18 Pro Max"
-TOUR=false
-for arg in "$@"; do [[ "$arg" == "--tour" ]] && TOUR=true; done
+[[ "$DEVICE_NAME" == "--shot" ]] && DEVICE_NAME="iPhone 18 Pro Max"
+SHOT=false
+for arg in "$@"; do [[ "$arg" == "--shot" ]] && SHOT=true; done
 OUT=build/ios-sim
 rm -rf "$OUT" && mkdir -p "$OUT"
 "$GODOT" --headless --path . --export-debug "iOS Simulator" "$OUT/ChakaZulu.ipa"
@@ -124,28 +131,16 @@ xcrun simctl bootstatus "$UDID" -b >/dev/null
 open -g -b com.apple.iphonesimulator 2>/dev/null || true  # the Simulator window, when installed
 xcrun simctl terminate "$UDID" com.HaizStudio.ChakaZulu 2>/dev/null || true
 xcrun simctl install "$UDID" "$APP"
-if ! $TOUR; then
+if ! $SHOT; then
 	xcrun simctl launch "$UDID" com.HaizStudio.ChakaZulu
 	exit 0
 fi
 
-# Tour: the game writes "shot <name>" to user://tour.txt when a screen is ready (tests/device_tour.gd).
+# A picture of the menu, proof that the build starts: the Simulator is slow, the menu is up some 30 s after
+# the launch (CHAKAZULU_TOUR: no consent forms, test ads; see ads_service.gd).
 mkdir -p "$OUT/shots"
-DATA=$(xcrun simctl get_app_container "$UDID" com.HaizStudio.ChakaZulu data)
-rm -f "$DATA/Documents/tour.txt" "$DATA/Documents/tour_ack.txt"
 SIMCTL_CHILD_CHAKAZULU_TOUR=1 SIMCTL_CHILD_CHAKAZULU_NOT_EEA=1 xcrun simctl launch "$UDID" com.HaizStudio.ChakaZulu
+sleep 40
 TAG=$(echo "$DEVICE_NAME" | tr ' ' '_')
-taken=""
-for _ in $(seq 1 600); do  # up to 4 minutes
-	sleep 0.4
-	status=$(cat "$DATA/Documents/tour.txt" 2>/dev/null || true)
-	shot=${status#shot }
-	if [[ "$status" == shot* && " $taken " != *" $shot "* ]]; then
-		xcrun simctl io "$UDID" screenshot "$OUT/shots/${TAG}__$shot.png" >/dev/null 2>&1
-		echo "$shot" > "$DATA/Documents/tour_ack.txt"  # the tour can go on
-		taken="$taken $shot"
-		echo "screenshot: $shot"
-	fi
-	[[ "$status" == "done" ]] && break
-done
-echo "Screenshots in $OUT/shots/"
+xcrun simctl io "$UDID" screenshot "$OUT/shots/${TAG}__menu.png"
+echo "Picture in $OUT/shots/"

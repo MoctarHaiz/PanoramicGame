@@ -90,6 +90,8 @@ Your own step: declare your trader status in Play Console by February 2027.
    - ✅ 2026-11-22 `chaka.mp3` is your own work (now in the notes' answer 6).
    - Version page › *App Review Information*: paste the notes, *Choose File* the video, *Save*, then *Resubmit to
      App Review*.
+   - Optional, before resubmitting: on the version page, drop "90/120 Hz screens" from the description and What's New
+     in both languages (the iPhone build is held at 60 Hz since `3bd01a7`). The App Store wording is under *Store texts*.
 
 ## Checks on the iPhone
 
@@ -161,6 +163,8 @@ PILOTE DU CIEL : pilote un avion rouge au-dessus de la Kabylie, esquive les chas
 - Website and support URL: `https://haizstudio.github.io/chaka-zulu/privacy-policy.html`
 - Contact email: `studio.haiz@gmail.com`
 - Copyright (App Store): `2026 Haiz Studio`
+- App Store wording of the "Smooth…" line (description and What's New): `• Smooth on every iPhone and iPad` /
+  `• Fluide sur tous les iPhone et iPad`
 - App Review notes (App Store): `Free game with ads (AdMob, with Google's UMP consent form and Apple's tracking prompt). No account and no sign-in. All four worlds are open from the first launch: pick one on the menu, then PLAY.`
 
 ## Release notes
