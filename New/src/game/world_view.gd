@@ -48,6 +48,8 @@ var _splash_feet := {}  # -1 (Panoramic) or a bandit id -> feet y in the last fr
 var _home: HomeView  # the homestead on the last screen (its front is drawn above the actors)
 var _actors: Node2D
 var _bobs := {}  # Vector2i -> BobView
+const BOB_MARGIN := 3  ## the Red Bobs are awake this many columns past the view's sides
+var _bobs_awake := Vector2i(0, -1)  # the columns whose Red Bobs are awake now (first, last)
 const EDGE_REACH := 24.0  ## a Red Bob's reach under its middle (its float, its glow)
 const EDGE_CLEAR := 12.0  ## it is drawn whole with its foot this far clear of the frame's bottom edge
 var _edged: Array[Vector2i] = []  # the Bobs the frame's bottom edge would cut (_keep_bobs_whole())
@@ -124,6 +126,7 @@ func setup(w: World) -> void:
 				var bob := BobView.new(c, r)
 				bob.position = Vector2(c + 0.5, r + 0.5) * Level.TILE
 				_level_root.add_child(bob)
+				bob.asleep = true  # (until its column nears the view: _wake_bobs)
 				_bobs[Vector2i(c, r)] = bob
 
 	_vine = VineView.new()
@@ -454,8 +457,34 @@ func _keep_bobs_whole(scroll: float) -> void:
 				_edged.append(Vector2i(c, r))
 
 
+## The Red Bobs of the columns in or near the view awake, the others asleep (BobView.asleep): as the view moves, only
+## the columns it gains and loses are looked at.
+func _wake_bobs(scroll: float) -> void:
+	if view_width <= 0.0:
+		return
+	var c0 := floori((scroll - view_left) / Level.TILE) - BOB_MARGIN
+	var c1 := floori((scroll - view_left + view_width) / Level.TILE) + BOB_MARGIN
+	if c0 == _bobs_awake.x and c1 == _bobs_awake.y:
+		return
+	for c in range(_bobs_awake.x, _bobs_awake.y + 1):
+		if c < c0 or c > c1:
+			_set_column_asleep(c, true)
+	for c in range(c0, c1 + 1):
+		if c < _bobs_awake.x or c > _bobs_awake.y:
+			_set_column_asleep(c, false)
+	_bobs_awake = Vector2i(c0, c1)
+
+
+func _set_column_asleep(c: int, asleep: bool) -> void:
+	for r in Level.ROWS:
+		var bob: BobView = _bobs.get(Vector2i(c, r))
+		if bob:
+			bob.asleep = asleep
+
+
 func refresh(delta := 0.0) -> void:
 	var scroll := world.draw_scroll()
+	_wake_bobs(scroll)
 	for layer: Node in [_background, _vine, _canopy]:
 		layer.scroll = scroll
 		layer.view_left = view_left

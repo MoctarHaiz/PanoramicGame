@@ -90,6 +90,17 @@ var _glint_k := 0.0
 var _scale := 1.0
 var _unit := 1.0  # the scale that draws it SIZE wide
 var edge := 1.0  ## 0..1: how clear it is of the frame's bottom edge (WorldView: never drawn cut by it)
+## Asleep, far from the view (WorldView wakes the Bobs of the columns near it): it neither floats nor is drawn. A level
+## holds ~280 of them, some 30 in sight: awake all the way, they were 0.4 ms of script a frame and 1400 canvas items
+## for the renderer to pass over (perf.tscn, 2026-12-01).
+var asleep := false:
+	set(value):
+		if value == asleep:
+			return
+		asleep = value
+		set_process(not asleep)
+		if is_node_ready():
+			_place()
 var _tilt := 0.0  # its own lean (radians): no two alike
 var _face := Face.SMILE  # its own face (round 7: a row was "identical tomatoes"): happy, laughing, winking
 var _behind := 0.0  # round 20: how far it is hidden behind a bandit (round 23: eased quickly to 0 or 1)
@@ -248,6 +259,7 @@ func _ready() -> void:
 	for i in parts.size():
 		(layers.get_child(mini(i, 3)) if _apart else self).add_child(parts[i])
 	_place()
+	set_process(not asleep)
 
 
 func _exit_tree() -> void:
@@ -291,7 +303,7 @@ func _process(delta: float) -> void:
 func _place() -> void:
 	var base := transform if _apart else Transform2D.IDENTITY
 	var a := (1.0 - _behind) * edge
-	var shown := _behind < 0.999 and edge > 0.001 and visible
+	var shown := not asleep and _behind < 0.999 and edge > 0.001 and visible
 	_glow.transform = base * Transform2D(0.0, Vector2.ONE * (SIZE * GLOW_R * 2.0 / 64.0) * (_scale / _unit), 0.0, _ball.origin)
 	_rim.transform = base * Transform2D(0.0, Vector2.ONE * ((SIZE + 5.0) / 64.0) * (_ball_scale.x / _unit), 0.0, _ball.origin)
 	_sprite.transform = base * _ball
