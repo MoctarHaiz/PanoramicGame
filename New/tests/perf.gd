@@ -67,7 +67,7 @@ var _hq := []  # [path, 4/3 with mipmaps else 1]: high-quality VRAM pictures, wh
 var _cached := {}  # picture path -> true once in the resource cache
 var _late_loads := []  # [seconds into the run, path] of pictures first loaded during the run
 var _run_clock := -1.0  # seconds into the run (-1: not in the run)
-var _spikes := []  # frames of play over the budget (wall), or with 3/4 of it of own work: [s, work, script, render ms]
+var _spikes := []  # frames of play over the budget (wall), or with 3/4 of it of own work: [s, work, script, render, drawing code and deferred calls, rendering server ms, s since the launch]
 var _jumps := []  # texture memory jumps over 4 MB in a frame: [s, phase, MB, the nodes added then]
 var _added := {}  # what entered the tree since the last frame: script or class -> count
 var _added_before := {}  # ... and in the frame before (the one just drawn)
@@ -299,7 +299,8 @@ func _process(_delta: float) -> void:
 		_redraw_frames += 1
 	var render := RenderingServer.viewport_get_measured_render_time_cpu(rid) + RenderingServer.get_frame_setup_time_cpu()
 	if _phase == "run" and (frame_ms > FRAME_BUDGET_MS or scripts + render > FRAME_BUDGET_MS * 0.75):
-		_spikes.append([snappedf(_run_clock, 0.01), snappedf(frame_ms, 0.1), snappedf(scripts, 0.1), snappedf(render, 0.1)])
+		_spikes.append([snappedf(_run_clock, 0.01), snappedf(frame_ms, 0.1), snappedf(scripts, 0.1), snappedf(render, 0.1),
+				snappedf(drawing, 0.1), snappedf(server, 0.1), snappedf(Time.get_ticks_msec() / 1000.0, 0.01)])
 	var m: Dictionary = _samples.get_or_add(_phase, {})
 	for pair: Array in [
 			["work_ms", frame_ms],
@@ -531,7 +532,7 @@ func _report(device: String, px: Vector2i, out: String) -> bool:
 	print("loading the level: worst frame %.0f ms (not play: a screen change)" % table.get("load", {}).get("work_ms_max", 0.0))
 	print("texture memory through the run (s, MB, nodes, draw calls): ", _timeline)
 	print("pictures first loaded during the run (s, path): ", _late_loads)
-	print("frames of play over %.0f ms (s, work, script, render): %s" % [FRAME_BUDGET_MS, _spikes])
+	print("frames of play over %.0f ms (s, work, script, render, drawing + deferred, server, s since the launch): %s" % [FRAME_BUDGET_MS, _spikes])
 	print("texture memory jumps (s into the run, phase, MB, nodes added that frame): ")
 	for j: Array in _jumps:
 		print("  ", j)
