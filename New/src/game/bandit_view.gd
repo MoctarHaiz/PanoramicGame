@@ -237,9 +237,12 @@ static func load_kind(k: StringName) -> bool:
 	return _kinds.has(k)
 
 
-## The other world's kinds leave memory (GameArt.switch_world).
-static func drop_other_world(moon: bool) -> void:
-	var keep := world_kinds(moon)
+## The other world's kinds leave memory (GameArt.trim): every kind in a world without bandits (Star Weave, Sky Pilot).
+## A view keeps its own sheet, and a kind let go is loaded again when one is next made (load_kind()).
+static func drop_other_world() -> void:
+	var keep: Array[StringName] = []
+	if not (Worlds.is_stars() or Worlds.is_sky()):
+		keep = world_kinds(Worlds.is_moon())
 	for k: StringName in _kinds.keys():
 		if k not in keep:
 			_kinds.erase(k)

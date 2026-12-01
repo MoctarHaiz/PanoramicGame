@@ -61,6 +61,7 @@ func enter(data: Dictionary) -> void:
 	world = data.get("world", null)
 	if not world:
 		world = FlightWorld.load_level(Worlds.level_path())
+	GameArt.trim_soon(get_tree())  # (what this world never draws leaves memory once the screen left is gone)
 	_sky.texture = GameArt.fetch(SKY)
 	_sky.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_sky.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED

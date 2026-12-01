@@ -38,7 +38,13 @@ var _land_off := 0.0  # (pacing) the turn he had left when he landed (radians), 
 var _turning := false  # (pacing) he was turning in the air last frame
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		HeroView._base_users -= 1
+
+
 func _init() -> void:
+	HeroView._base_users += 1  # (his pages stay loaded under this view: HeroView.drop_pages())
 	var data := HeroView.frames_data()
 	_units = float(data.units_per_px)
 	_sprite.centered = false

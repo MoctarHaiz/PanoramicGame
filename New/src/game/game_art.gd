@@ -87,9 +87,28 @@ static func switch_world() -> void:
 		ResourceLoader.load_threaded_get(path)  # (a request must be collected before it can be dropped)
 	_pending.clear()
 	_kept.clear()
-	BanditView.drop_other_world(Worlds.is_moon())
 	TerrainView._spires = null  # (the last world's pinnacles, 3 MB: a world without them kept them all session)
+	trim()
 	preload_art()
+
+
+## What the chosen world never draws leaves memory: no bandit in Star Weave or Sky Pilot, none of his drawings in Sky
+## Pilot (he flies his racer), neither his shield ride nor his swim in Star Weave. After a Savanna run they stayed all
+## session: Sky Pilot held 24 MB it never drew, Star Weave 6. Asked for when the chosen world changes, and again the
+## frame after those two worlds' screens open: his pages are never let go under a view drawing him (the level left
+## by NEXT WORLD is still there when the choice changes), and by then that screen is gone.
+static func trim() -> void:
+	BanditView.drop_other_world()
+	if Worlds.is_sky():
+		HeroView.drop_pages(true)
+	elif Worlds.is_stars():
+		HeroView.drop_pages(false)
+
+
+## trim() at the next frame (a screen opening: the screen it replaces is gone by then).
+static func trim_soon(tree: SceneTree) -> void:
+	if not tree.process_frame.is_connected(trim):
+		tree.process_frame.connect(trim, CONNECT_ONE_SHOT)
 
 
 ## A picture now: if the menu's preload has it on a thread still, it is waited for and kept (a plain load() of a path

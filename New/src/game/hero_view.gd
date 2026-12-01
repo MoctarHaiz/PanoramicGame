@@ -223,6 +223,8 @@ static var _swim: Array = []  # (world 2) the swim cycle's frames (their page: o
 static var _swim_fps := 11.0
 static var _ride: Array = []  # (worlds 1 and 2) his shield ride's frames (their page: one of _pages' last)
 static var _extra := PackedStringArray()  # the jsons of the world pages loaded last in _pages (world_frames()), in order
+static var _views := 0  # the HeroViews that exist (they draw from any page): see drop_pages()
+static var _base_users := 0  # the others drawing from his own pages, never a world's (world 3's OrbitHero)
 static var _ride_fps := 10.0
 ## (polish round 27) his shield alone on the ride's page: its region, its origin (the point on the first ride drawing's
 ## origin) and its page (HeroView.shield_left())
@@ -293,12 +295,13 @@ var _sole_px: Array[Vector3] = []  # each sole: its two ends' x and its y (the f
 static func frames_data() -> Dictionary:
 	if _data.is_empty():
 		_data = (load(FRAMES) as JSON).data
-		for page: String in _data.pages:
-			_pages.append(load(DIR + page))
 		_units = float(_data.units_per_px)
 		var f: Dictionary = _data.anims.run.frames[0]
 		var feet := World.HERO_SIZE.y / 2 + GameArt.FEET_SINK
 		_hips_dy = feet - (float(f.origin[1]) - float(f.hips[1])) * _units
+	if _pages.is_empty():  # (the first time, and after drop_pages())
+		for page: String in _data.pages:
+			_pages.append(load(DIR + page))
 	return _data
 
 
@@ -310,6 +313,27 @@ static func frames(anim: StringName) -> Array:
 	return frames_data().anims[anim].frames
 
 
+static func _drop_world_pages() -> void:
+	for i in _extra.size():
+		_pages.pop_back()
+	_extra = PackedStringArray()
+	_swim = []
+	_ride = []
+	_ride_shield = {}
+
+
+## His drawings leave memory (GameArt.trim): the world pages alone (his ride, his swim) in a world that draws him but
+## not those, `all` of them in a world that never draws him on foot (18 MB). frames_data() and world_frames() load
+## them again. Never under a view that is drawing from them (its next frame would read a page that is gone): then
+## nothing is let go, and the next trim does it.
+static func drop_pages(all: bool) -> void:
+	if _views > 0 or (all and _base_users > 0):
+		return
+	_drop_world_pages()
+	if all:
+		_pages.clear()
+
+
 ## The pages of his drawings that not every world uses, loaded last in _pages, the others let go (out of memory: each
 ## world's textures are counted against 80 MB, world 2 sits at 79.9): his shield ride on the ground (the owner,
 ## 2026-11-16, on the savanna; round 22: on the Moon world's islands too, where a swipe down still left him kneeling
@@ -319,12 +343,7 @@ static func world_frames(moon: bool) -> void:
 	var want := PackedStringArray([RIDE_FRAMES, SWIM_FRAMES] if moon else [RIDE_FRAMES])
 	if _extra == want:
 		return
-	for i in _extra.size():
-		_pages.pop_back()
-	_extra = PackedStringArray()
-	_swim = []
-	_ride = []
-	_ride_shield = {}
+	_drop_world_pages()
 	for path in want:
 		if not ResourceLoader.exists(path):
 			continue
@@ -374,7 +393,13 @@ func shield_left() -> Sprite2D:
 	return s
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		_views -= 1
+
+
 func _init() -> void:
+	_views += 1
 	world_frames(Worlds.is_moon())
 	_cast = Sprite2D.new()  # (first: drawn under his own picture)
 	_cast.centered = false
