@@ -6,10 +6,10 @@ Commands run from `New/`. ✅ = done, with the date.
 
 | Store | State | Next |
 |---|---|---|
-| App Store | **Rejected** 2026-11-22: guideline 2.1, information needed (no fault found in the game). Build 12 and the six answers are saved on the version page (2026-12-01) | Record build 12 on your iPhone, attach the video and resubmit (step 7) |
+| App Store | **Waiting for Review**: 2.0.0 (12) resubmitted 2026-12-02 with the six answers and the iPhone recording (after the 2.1 "information needed" of 2026-11-22) | Wait for Apple (usually 1-2 days) |
 | Google Play | ✅ **Accepted**, live: release 2.0.0 (11), sent 2026-11-22 (no release notes on it) | Nothing |
 | Build 11 | 2.0.0 (11) from `e3c0051`: the 2017 theme `chaka.mp3`, no Godot logo at launch, the iPhone fixes. ✅ 2026-11-22 on TestFlight; live on Play | Share › *Save Image* closes it on iPhone (no permission text) and an iPad shows it between black bands: build 12 mends both |
-| Build 12 | 2.0.0 (12) from `c20ad92`, iOS only: the *Save Image* permission text, the privacy manifest's fourth API, the game full screen on iPad, frame work a third to a half lower, less memory, two French tablet texts. ✅ 2026-12-01 21:39 uploaded to App Store Connect (archive kept in `build/release/ChakaZulu-2.0.0-12.xcarchive`) | On the version page; install it from TestFlight for the recording |
+| Build 12 | 2.0.0 (12) from `c20ad92`, iOS only: the *Save Image* permission text, the privacy manifest's fourth API, the game full screen on iPad, frame work a third to a half lower, less memory, two French tablet texts. ✅ 2026-12-01 21:39 uploaded to App Store Connect (archive kept in `build/release/ChakaZulu-2.0.0-12.xcarchive`) | Resubmitted 2026-12-02, waiting for review |
 
 ## Before either store
 
@@ -88,13 +88,13 @@ Your own step: declare your trader status in Play Console by February 2027.
    - ✅ 2026-12-01 Build 12 uploaded (`xcodebuild -exportArchive`, options in `build/release/ExportOptions.plist`;
      Xcode must be signed in under *Settings › Apple Accounts*).
    - ✅ 2026-12-01 Build 12 replaces 11 on the version page and the Notes say "(12)" (saved, not resubmitted).
-   - Record on the iPhone (iOS 27.2.1, as the notes say): delete the game, install the build you submit from
-     TestFlight, then record from the launch (privacy screens, the four worlds, a results screen, Settings). AirDrop
-     the video to the Mac.
+   - ✅ 2026-12-02 Recorded on your iPhone (build 12, iOS 27.2.1): three clips joined into one 83 s video
+     (`docs/store/ChakaZulu_review_recording.mp4`, not tracked): launch, consent form, menu, Savanna, Star Weave and
+     its results, Sky Pilot. Home screen, Control Center and idle moments cut. Answer 1 of the notes says so.
    - ✅ 2026-11-22 `chaka.mp3` is your own work (now in the notes' answer 6).
-   - Version page › *App Review Information*: paste the notes, *Choose File* the video, *Save*, then *Resubmit to
-     App Review*.
-   - Optional, before resubmitting: on the version page, drop "90/120 Hz screens" from the description and What's New
+   - ✅ 2026-12-02 Notes and video saved under *App Review Information* (checked after a reload), then *Update Review*
+     › *Resubmit to App Review*: status **Waiting for Review**.
+   - Still open (next version): on the version page, drop "90/120 Hz screens" from the description and What's New
      in both languages (the iPhone build is held at 60 Hz since `3bd01a7`). The App Store wording is under *Store texts*.
 
 ## Checks on the iPhone
